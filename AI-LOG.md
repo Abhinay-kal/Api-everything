@@ -1,3 +1,11 @@
+## 2026-11-14 23:55 | Claude Code | v0.1 step 1: own repo, scaffold, config loader
+- Changed: .gitignore, pyproject.toml, .python-version, uv.lock, LICENSE (Apache-2.0), README.md, src/api_everything/{__init__,cli,config}.py, api-everything.example.yaml, tests/, .github/workflows/ci.yml
+- Why: first step of the approved v0.1 plan; config rules (loopback + token, token never in YAML, strict keys) come straight from the PRD
+- Verify: `uv sync && uv run ruff check && uv run pytest` (ran: lint clean, 35 tests passed). The CI workflow has not run yet (no remote)
+- Undo: `git switch main` then delete branch feature/v0-1-core (nothing pushed); `rm -rf .git` removes the repo entirely
+- Risks/unknown: CI tested nowhere yet; only Python 3.12 exercised locally; docs/PRD 2.md is an older stray copy, left untouched and uncommitted
+- Git: branch feature/v0-1-core, commits 6a1fe24..bfd8632 on top of an empty root commit 6bab9fd (a one-time raw-git bootstrap you approved); local only, no remote yet
+
 ## 2026-11-14 23:40 | Claude Code | Scenario-testing pass on the PRD (no code)
 - Changed: docs/PRD.md (check routes through running daemon, required check: block, recipe naming `<site>.<endpoint>`, bundled + user recipes, profile concurrency 1, PyPI name note)
 - Why: scenarios (scheduled check vs profile lock, PyPI install without a repo, shared-tab concurrency) exposed gaps
