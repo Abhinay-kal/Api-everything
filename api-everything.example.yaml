@@ -1,0 +1,44 @@
+# Example configuration. Copy to api-everything.yaml (git-ignored) and edit.
+# Every value shown is the built-in default, so first run works with no file at all.
+# Any single value can be overridden by an environment variable, for example
+#   API_EVERYTHING__POOL__NONE_SIZE=20
+# The API token is NEVER set here. Use API_EVERYTHING_TOKEN or API_EVERYTHING_TOKEN_FILE.
+
+server:
+  host: 127.0.0.1        # a non-loopback host requires an API token
+  port: 8787
+
+pool:
+  none_size: 10          # isolated contexts for `session: none` recipes
+  queue_depth: 20        # runs allowed to wait; beyond this the answer is 429
+  profile_concurrency: 1 # tabs at a time per logged-in profile
+  recycle_after_runs: 200
+  recycle_after_minutes: 60
+
+deadline:
+  default_seconds: 30    # one end-to-end limit per run (queue + rate limit + execution)
+  max_seconds: 60        # callers and recipes may lower the deadline, never exceed this
+
+limits:
+  max_body_bytes: 5242880   # a bigger captured body is an error, never truncated
+  max_collect_count: 50     # cap for `collect: all`
+
+rate_limit:              # default token bucket, applied per domain
+  rate_per_second: 1.0
+  burst: 2
+  max_wait_seconds: 5    # wait for a slot at most this long, then 429
+
+# Per-domain overrides, for example a fast local mock site for benchmarks:
+# rate_limits:
+#   "127.0.0.1":
+#     rate_per_second: 1000
+#     burst: 1000
+#     max_wait_seconds: 0
+
+# recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
+# profiles_dir: ~/.api-everything/profiles
+# profiles:                          # optional explicit locations by profile name
+#   quora: ~/.api-everything/profiles/quora
+
+allow_eval: false        # recipes using the `eval` action are refused unless true
+# notify_command: "osascript -e 'display notification \"a recipe check failed\"'"
