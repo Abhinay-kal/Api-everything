@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets and local state: never commit these
+.env
+.env.*
+*.key
+*.pem
+token
+*.token
+secrets/
+api-everything.yaml
+profiles/
+.api-everything/
+
+# Logs and debug captures
+*.log
+debug-capture/
+
+# OS and editor
+.DS_Store
+.idea/
+.vscode/
