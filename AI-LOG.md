@@ -1,0 +1,55 @@
+## 2026-11-14 23:40 | Claude Code | Scenario-testing pass on the PRD (no code)
+- Changed: docs/PRD.md (check routes through running daemon, required check: block, recipe naming `<site>.<endpoint>`, bundled + user recipes, profile concurrency 1, PyPI name note)
+- Why: scenarios (scheduled check vs profile lock, PyPI install without a repo, shared-tab concurrency) exposed gaps
+- Verify: read docs/PRD.md; PyPI 404 for api-everything was checked on 2026-11-14 and must be re-checked before release
+- Undo: revert the edits above; no files created or deleted this pass
+- Risks/unknown: profile concurrency default of 1 is a precaution, not measured; background-tab throttling in headless Chrome is unverified
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 23:10 | Claude Code | Autonomous recipe delivery/repair requirement and its home (no code)
+- Changed: ROADMAP.md (v0.4 delivery, v0.5 repair, where the loop runs, budget), docs/PRD.md (monitoring scope, non-goal for delivery/repair, check run by local scheduler only)
+- Why: user wants recipe updates and repair as automated as possible, within a free-to-$5/month budget using their GitHub Education, Claude and Antigravity plans
+- Verify: read ROADMAP.md's autonomy sections; the Claude OAuth-token and GitHub Education facts came from vendor docs on 2026-11-14 and should be re-checked before building
+- Undo: revert the edits above; no files created or deleted this pass
+- Risks/unknown: GitHub Acceptable Use wording about scrapers on hosted runners came from a forum snippet, not the policy itself; Claude plan usage limits are shared with interactive use; Antigravity headless use not verified
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 22:40 | Claude Code | Continued grilling: more PRD ambiguities resolved (no code)
+- Changed: docs/PRD.md (log privacy, platforms, recipe lifecycle, /v1 HTTP surface, write-action non-goal, no caching, token-gated mock site demo, live-recipe definition of done, JSON-only/size-cap rules, license set to Apache-2.0), ROADMAP.md (/v1 endpoints, Apache-2.0)
+- Why: user asked to keep asking questions until the PRD has no ambiguity
+- Verify: read docs/PRD.md and check each added item against the chat answers; not run (docs only)
+- Undo: revert the edits above; no files created or deleted this pass
+- Risks/unknown: the 'replay fails' demo depends on the mock being a fair stand-in; it proves the mechanism, not any real site
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 22:10 | Claude Code | Ambiguity pass: capture user requirements in the PRD (no code)
+- Changed: docs/PRD.md (reference recipes defined, adoption goals, daemon config, action list incl. opt-in eval, upstream errors and success definition), GLOSSARY.md (Action)
+- Why: user wants ambiguity removed and requirements captured; 5 ambiguous spots were found and resolved
+- Verify: read docs/PRD.md and check each ambiguity (recipes, adoption, config, actions, success) now has one answer; not run (docs only)
+- Undo: revert the edits listed above; no files created or deleted this pass
+- Risks/unknown: `eval` was the user's choice over the recommended option and weakens the read-only principle; contained by opt-in
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 21:40 | Claude Code | Second grilling pass on the PRD (no code)
+- Changed: docs/PRD.md (re-login rule, pool health/recycling, end-to-end deadline, response envelope, hook scope, benchmark config, observability), GLOSSARY.md (Deadline, Lease; Driver/Pool reworded), ROADMAP.md (daemon-mediated login, page-access hooks)
+- Why: close gaps found on re-reading: profile lock vs login command, unbounded waits, unnamed pool unit, hook trust, unspecified benchmark config
+- Verify: read docs/PRD.md and GLOSSARY.md against the chat answers; not run (docs only)
+- Undo: revert the edits above; no files created or deleted this pass
+- Risks/unknown: latency targets are unmeasured guesses until the benchmark exists
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 21:10 | Claude Code | Grill the PRD and fold decisions into docs (no code)
+- Changed: docs/PRD.md (session modes, collect modes, params, rate-limit behavior, endpoint access, headless + login command, testing, packaging), GLOSSARY.md (new), ROADMAP.md (Docker), docs/adr/0001-two-session-modes.md (new)
+- Why: the PRD contradicted itself (persistent profile vs N isolated contexts) and had gaps in run semantics
+- Verify: read docs/PRD.md and GLOSSARY.md and check they match the chat answers; not run (docs only)
+- Undo: delete GLOSSARY.md and revert the edits above; the first entry's three files are unaffected otherwise
+- Risks/unknown: the Playwright persistent-context limitation came from official docs snippets, not tested locally
+- Git: plain folder: daily backup (no commits made)
+
+## 2026-11-14 20:50 | Claude Code | Draft PRD and roadmap for Api-everything (no code)
+- Changed: docs/PRD.md (new), ROADMAP.md (new), AI-LOG.md (new)
+- Why: record the agreed v0.1 scope, metrics, non-goals and future stages so they are not lost
+- Verify: open the three files and check they match the decisions in the planning chat; not run (docs only)
+- Undo: delete docs/PRD.md, ROADMAP.md and AI-LOG.md
+- Risks/unknown: MIT license and the name are defaults, not explicitly confirmed; Unbrowse/neo claims came from marketing pages and were not checked against code
+- Git: plain folder: daily backup (folder sits inside the Projects backup repo; no commits made)

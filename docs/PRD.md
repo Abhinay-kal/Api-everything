@@ -1,0 +1,257 @@
+# PRD: Api-everything (v0.1)
+
+Status: draft, approved in discussion 2026-11-14. Nothing is implemented yet.
+
+## Problem
+
+Many sites have no public API, and their real data flows through the site's own
+internal JSON calls. Tools that replay those calls (HAR replay, cached routes) fail
+on sites that mint fresh per-request tokens or sit behind bot detection (for example
+Quora's `qu-formkey` and Turnstile). Tools that boot a browser and parse the DOM are
+slow, fragile, and costly when an LLM is in the loop. Developers cannot get a
+reliable, fast, structured feed from such sites without writing a one-off script per site.
+
+## Solution (bounded)
+
+A Python daemon that keeps a warm pool of real Chrome contexts open. A YAML recipe
+says: open this URL, perform these actions, capture the response that matches this
+pattern. The daemon returns the site's own JSON over HTTP.
+
+It only reads responses. It never forges or alters requests, so the real browser
+produces valid tokens itself.
+
+## Users
+
+1. Backend developers who want a clean JSON feed from a site with no API.
+2. Reviewers (hiring) who judge the repo's engineering quality.
+
+## Success metrics (v0.1)
+
+| Metric | Target |
+|---|---|
+| Latency on mock site, 20 concurrent (pool 10, queue 20, `none` mode) | p50 < 1s, p99 < 3s |
+| Success rate on mock site, same run | >= 99% |
+| Memory under load | Bounded: fixed pool size, plus recycling keeps RSS flat in a soak run |
+| Overload behavior (100 concurrent, same pool and queue) | Excess runs get 429; accepted runs keep bounded latency; nothing hangs |
+| Time to first JSON result from a fresh clone | < 5 minutes |
+| Time to write a new recipe | < 10 minutes |
+
+These metrics are the filter for later feature requests: if a request does not
+move one of them, it goes to ROADMAP.md.
+
+### Adoption goals (after going public)
+
+Leading indicators only; there is deliberately no star or download target, since stars
+depend on promotion, not on the code.
+
+- The README demo reproduces a result on a fresh machine (checked by following it).
+- At least 3 recipes contributed by someone other than the author within 2 months of
+  going public.
+- The 5-minute first-run and 10-minute new-recipe targets above hold for a newcomer.
+
+## Scope (v0.1)
+
+- `BrowserDriver` interface plus a real-Chrome driver (`channel="chrome"`), running
+  Chrome's new headless mode by default (no windows, works on a server). A per-recipe
+  `headed: true` opts into a visible window for sites that detect headless.
+- `api-everything login <profile>` command: opens a visible Chrome on that profile so
+  the user signs in manually once, then closes it. The daemon never sees credentials.
+  A running daemon holds its profile directory (a second Chrome cannot open it), so
+  `login` fails fast with a clear message if the daemon holds that profile: stop
+  `serve` first. A run that lands on a logged-out page returns a `login_required` error
+  that names the exact `login` command to run.
+- Pool of leases (see GLOSSARY.md) with two session modes, declared per recipe (`session: none` or
+  `session: profile:<name>`):
+  - `none`: one non-persistent Chrome, N isolated contexts, semaphore, bounded queue
+    (backpressure). This is what the mock-site benchmark measures.
+  - `profile:<name>`: one persistent-profile Chrome per profile, N tabs in its single
+    context, with its own queue. Concurrency defaults to 1 per profile (configurable):
+    runs on one profile go one at a time, avoiding shared-state interference and
+    possible background-tab throttling. A soak test on the mock site decides whether a
+    higher default (such as 3) is safe, and the result is recorded here. The session is
+    shared across tabs (acceptable for the user's own account).
+  - Health (both modes): each Chrome is recycled after a configurable number of runs or
+    minutes, drained first so no run is cut off (a profile's login survives because it
+    lives on disk). If Chrome dies, its in-flight runs return 502 and the pool relaunches
+    it, with a restart backoff cap.
+- Per-domain rate limiter (token bucket) on by default. A run waits for its slot up to a
+  configurable max wait; past that it is rejected with 429 and `Retry-After`. Limits are
+  configurable per domain and set high for the mock site, so benchmarks measure the
+  pool, not the politeness delay. A full pool queue also returns 429.
+- Pydantic-validated YAML recipes: a fixed list of actions (`goto`, `scroll` with a count
+  or until-end and a cap, `click` by selector, `type` selector plus text from a param,
+  `wait` with a capped fixed time, and `eval` for custom page JavaScript), a response
+  matcher (URL regex or GraphQL operationName), JSON-path extraction; optional Python
+  hooks. `eval` is off by default: config has `allow_eval: false`, the daemon refuses to
+  load a recipe that uses `eval` unless it is set, and recipes using it are flagged in
+  listings and logs. In `profile:<name>` mode a recipe using `eval` also needs a
+  per-recipe allow.
+  A hook is a pure post-processing function: it receives the captured JSON and the run's
+  params and returns reshaped data, with no page, browser or network access, so
+  read-only capture holds by construction. Hooks live in a local directory the user
+  controls, never inside shared YAML recipes; recipes stay declarative.
+  Recipes declare typed params (name, type, required, default), used as `{{name}}` in
+  the URL path/query and in actions; callers pass them as query string or JSON body,
+  validated with pydantic. A param may fill the path or query, never the host.
+  Each recipe declares `collect: first | all` (default `first`: return the first match
+  and stop early; `all`: return every match as an ordered list, capped at a max count).
+  If nothing matches before the run deadline, return 504 with a summary of what was
+  seen, never an empty 200.
+  Every run has one end-to-end deadline, starting when the request arrives and covering
+  queue wait, rate-limit wait and page execution. The default is configurable (about
+  30s); a recipe or caller may lower it but never exceed the server max. What the run
+  was doing when the deadline expired decides the error: 429 if still queued or
+  rate-limited, 504 if executing.
+- Recipe sources: the package bundles the reference recipes (`reddit.search`,
+  `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
+  setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
+  name overrides the bundled one. Further community recipes come through git until v0.4
+  delivery.
+- Recipe naming and layout: recipes are named `<site>.<endpoint>`, stored one folder per
+  site (`recipes/reddit/search.yaml` is `reddit.search`, called as
+  `/v1/run/reddit.search`). Validation enforces that the name matches the path. Revisions
+  go in `recipe_version`, never in the filename.
+- Live check definition: every recipe has a required `check:` block with sample param
+  values and `expect:` JSON-path assertions (a path exists, a list is non-empty, a field
+  has a given type). A check passes only if the run succeeds and every assertion holds,
+  so a 200 with the wrong shape fails. A recipe without a `check:` block is rejected at
+  validation, so nothing ships unmonitorable.
+- Recipe lifecycle: each recipe has a `schema_version` (the recipe format) and a
+  free-form `recipe_version` (the author's own revision). The daemon validates every
+  recipe at startup and refuses to start on a bad one, naming the file and field.
+  `api-everything validate` runs the same check without starting. A recipe with an
+  unknown future `schema_version` is rejected with a clear message.
+- Response shape: `{"data": <captured JSON or extracted fields>, "meta": {"recipe",
+  "matched_url", "status", "duration_ms", "count"}}`. The site's JSON stays untouched
+  inside `data` (an ordered list with `collect: all`). Errors use the same envelope
+  with an `error` code (`login_required`, `deadline_exceeded`, `queue_full`,
+  `upstream_error`, `browser_crashed`, ...). A matcher requires a 2xx response by
+  default (a recipe may set `accept_status` to allow others). If the only matches are
+  non-2xx, the run returns HTTP 502 with `error: upstream_error` and `meta.status` set to
+  what the site sent (plus `Retry-After` when the site gave one for a 429).
+  v0.1 captures JSON only: a matched response that is not valid JSON returns
+  `error: not_json`. Captured bodies are capped (default 5 MB, configurable); a larger one
+  returns `error: response_too_large` rather than being truncated, so callers never get
+  silently partial data. With `collect: all`, the total is also capped.
+  A run counts as successful only if it returns HTTP 200 with at least one matched
+  response; this is what the success-rate metric measures.
+- FastAPI HTTP surface, versioned under `/v1`: `POST|GET /v1/run/{recipe}` (params as
+  query string or JSON body), `GET /v1/recipes` (names, params, session mode, flags such
+  as eval), `GET /v1/recipes/{name}` (one recipe's definition, no secrets), and
+  `GET /v1/stats`; plus an unversioned `GET /healthz`. A future breaking change ships
+  as `/v2`. The server binds to 127.0.0.1 by default and refuses any
+  other bind address unless an API token is configured (then every request needs it).
+  `profile:<name>` recipes require the token even on loopback, because any web page
+  or local process could otherwise trigger runs as the logged-in user.
+- Configuration: one `api-everything.yaml` with documented defaults (pool size, queue
+  depth, per-domain rate limits, deadline default and max, recycle limits, profile
+  locations), so first run works with zero config. Environment variables override single
+  values. The API token is read only from an environment variable or secret file, never
+  from the YAML. User recipes live in a separate configured `recipes_dir`.
+- Observability: `GET /healthz`; a token-protected `GET /v1/stats` (queue depth, leases in
+  use, per-mode run counts, p50/p99 over a rolling window, Chrome restarts, RSS); and one
+  structured JSON log line per run with its outcome and timings. Logs and `/stats`
+  contain metadata only: recipe name, session mode, outcome and error code, status,
+  durations, queue wait, matched count and a hash of the params. Never response bodies,
+  cookies, tokens or raw param values. A `--debug-capture` flag, off by default and
+  warning when enabled, can write bodies to a file the user chooses for local
+  troubleshooting. The benchmark and soak run read `/stats`. Prometheus format is on the roadmap.
+- Two reference recipes, one read endpoint per site (public pages, or a profile the
+  user signed in to manually once):
+  - `reddit.search`: search a subreddit for a query (params: `subreddit`, `q`).
+  - `quora.answers`: get the answers on one question page (param: the question slug or
+    URL path).
+  More endpoints are added later as recipes, not code.
+  Definition of done: at release time each recipe passes `api-everything check` 5 times
+  in a row on the author's machine. A recipe that cannot is shipped labeled
+  `experimental`, with a README status table (date last verified, result), and v0.1
+  still ships, so the benchmarked core is not held hostage to third-party bot defenses.
+- Local mock site and benchmark harness (p50/p99 latency, throughput, success rate).
+  The mock page's JavaScript mints a fresh single-use token on each page load, and its
+  JSON endpoint rejects requests without a valid one. The repo includes a demo and a
+  test showing that replaying the captured request returns 403 while an Api-everything
+  run succeeds, so the core claim is proven locally without any third-party site. The
+  same mock endpoints feed the benchmark. No fake bot challenge is simulated, since that
+  would prove nothing about real ones.
+- Testing: all recipe features (matchers, params, collect modes, 504s, rate limits)
+  are tested against the mock site in CI, which is deterministic. An opt-in
+  `api-everything check <recipe>` live smoke command is run manually or by a local
+  scheduler, never in hosted CI.
+- `check` and the running daemon: `check` first looks for a running daemon on the
+  configured address. If one is up, it calls `/v1/run` with the API token, reusing the
+  daemon's warm Chrome and profile (no profile-lock clash) and going through the same
+  queue and rate limiter. If none is running, `check` launches its own Chrome.
+- Monitoring: `api-everything check --all` runs every recipe's live check and exits
+  non-zero on any failure, with an optional notification command in the config. The
+  README includes a launchd/cron example. Hosted GitHub Actions runs only recipe
+  validation and the mock-site tests on each pull request. Recipes are shared by pull
+  requests to the repo's `recipes/` directory.
+- Platforms: macOS and Linux are supported and tested (CI on Linux, the author's own
+  runs on macOS). Windows is best-effort: not tested or promised, and the README says so.
+- Packaging: Python 3.11+, managed with `uv` (`uv sync`, install Playwright and Chrome,
+  `api-everything serve`); published as a PyPI package for `uvx api-everything` once
+  public. Docker is deferred (see ROADMAP.md).
+- README with disclaimer, ROADMAP.md, Apache-2.0 license
+
+## Non-goals (v0.1)
+
+- Stealth Chromium and CDP-attach drivers (v0.2)
+- Record-to-YAML and MCP server (v0.3)
+- Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
+  (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
+- CAPTCHA solving of any kind
+- Automated login or any credential handling
+- Recipes that change state on a site (posting, deleting, submitting forms). This is
+  stated in the README and recipe guide but not technically enforced, because blocking
+  non-GET requests would break sites that read through POST GraphQL calls (such as
+  Quora). Users should review a recipe before using it in a `profile:` session.
+- Response caching
+- Hosted service, dashboard, multi-machine scaling
+
+## Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Core design | Browser-in-the-loop daemon | Works where replay gets 403s; pooling and backpressure are the backend showcase |
+| Stack | Python, FastAPI, async Playwright | Strongest backend stack for the author; clean asyncio concurrency |
+| Pool unit | Two session modes per recipe: `none` = one browser with N isolated contexts; `profile:<name>` = one persistent Chrome with N tabs | A persistent profile gives exactly one context and a profile dir cannot be shared by two Chrome instances, so logged-in recipes cannot also get isolated contexts |
+| Capture method | Read-only `page.on("response")` / `expect_response` | Never alters traffic, so no new fingerprints |
+| Benchmark target | Local mock site | Reproducible by anyone; live sites are ToS-sensitive and vary |
+| Browser source | Pluggable driver interface; real Chrome first | Real Chrome is blocked least; all three drivers eventually offered |
+| Recipes | YAML + Python hooks; record mode as fallback (v0.3) | Shareable and reviewable; recording emits the same YAML, so it stays deterministic |
+| Login | Manual one-time login in persistent profile | Daemon never sees credentials, so it is safe to publish |
+| Legal posture | Conservative defaults and disclaimer | Rate limits on, no CAPTCHA solving, own account and public data only |
+| Visibility | Private repo until v0.1 is benchmarked | Avoids a half-built public first impression |
+
+## Principles
+
+- Read-only capture: the daemon itself never forges or alters requests. `eval` is an
+  explicit opt-in that the user owns, since page JavaScript could change what the page
+  sends.
+- Conservative defaults. Users are responsible for each site's terms of service.
+- Benchmarks run on the mock site; live sites are demos only.
+
+## Risks
+
+- Bot detection may still block real Chrome on some sites.
+- `eval` weakens the read-only and share-safely guarantees; it is opt-in, flagged, and
+  needs a per-recipe allow in `profile:` mode.
+- Site changes break recipes, so recipes need versioning and tests.
+- A site's ToS may forbid use; the disclaimer and default rate limits address this.
+- Existing tools (Unbrowse, network-to-openapi) overlap; our difference is
+  browser-in-the-loop reliability plus engineering quality (pool, backpressure, benchmarks).
+
+## Timebox
+
+About 3 weeks part-time. Anything unfinished moves to ROADMAP.md.
+
+## Open items
+
+- Make Api-everything its own private git repo (the folder currently sits inside the
+  Projects backup repo). Needs explicit go-ahead at implementation time.
+- License: Apache-2.0 (confirmed).
+- PyPI name: `api-everything` returned a 404 on PyPI on 2026-11-14 (looks unclaimed), and
+  GitHub search showed no project with that exact name. It is claimed at the first public
+  release, after re-checking availability; if it is taken, the fallback is a different
+  distribution name (for example `api-everything-cli`).
+- No other open items besides the `git init` above.
