@@ -120,3 +120,47 @@ async def test_leasing_from_a_driver_that_was_never_started_is_a_clear_error(tmp
         with pytest.raises(RuntimeError, match="not started"):
             async with driver.lease_context():
                 pass
+
+
+# --- leases -----------------------------------------------------------------------------
+
+
+async def test_a_chrome_lease_is_a_fresh_context_with_a_blank_page_and_is_isolated(
+    driver, mock_site
+):
+    first = await driver.open_lease()
+    second = await driver.open_lease()
+    try:
+        assert first.page.url == "about:blank"
+        assert first.context is not second.context
+        await first.context.add_cookies([{"name": "k", "value": "v", "url": mock_site}])
+        assert await second.context.cookies() == []  # no state shared between leases
+    finally:
+        await driver.close_lease(first)
+        await driver.close_lease(second)
+
+
+async def test_releasing_a_lease_closes_its_context_and_never_raises(driver):
+    lease = await driver.open_lease()
+    await driver.close_lease(lease)
+    assert lease.page.is_closed()
+    await driver.close_lease(lease)  # releasing twice is harmless
+
+
+async def test_the_lease_helper_releases_when_the_block_ends(driver):
+    async with driver.lease() as lease:
+        assert not lease.page.is_closed()
+    assert lease.page.is_closed()
+
+
+async def test_a_profile_lease_shares_the_context_and_closes_only_its_tab(tmp_path):
+    profile = ChromeProfileDriver(tmp_path / "profile")
+    await start_or_skip(profile)
+    try:
+        first, second = await profile.open_lease(), await profile.open_lease()
+        assert first.context is second.context  # the profile's single shared context
+        await profile.close_lease(first)
+        assert first.page.is_closed() and not second.page.is_closed()
+        await profile.close_lease(second)
+    finally:
+        await profile.stop()

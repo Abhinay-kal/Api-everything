@@ -15,8 +15,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from playwright.async_api import BrowserContext, Playwright, async_playwright
+from playwright.async_api import Error as PlaywrightError
 
-from api_everything.driver.base import BrowserDriver
+from api_everything.driver.base import BrowserDriver, Lease
 
 
 class ChromeProfileDriver(BrowserDriver):
@@ -71,3 +72,13 @@ class ChromeProfileDriver(BrowserDriver):
         if self._context is None:
             raise RuntimeError("driver is not started: call start() or use 'async with'")
         yield self._context  # shared on purpose; never closed per run
+
+    async def open_lease(self) -> Lease:
+        if self._context is None:
+            raise RuntimeError("driver is not started: call start() or use 'async with'")
+        # The context is the profile's single shared one; the run owns only its tab.
+        return Lease(self._context, await self._context.new_page())
+
+    async def close_lease(self, lease: Lease) -> None:
+        with contextlib.suppress(PlaywrightError):
+            await lease.page.close()

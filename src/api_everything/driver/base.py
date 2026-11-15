@@ -8,10 +8,24 @@ interface, so the pool and engine never care which one is in use.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from contextlib import AbstractAsyncContextManager
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from types import TracebackType
 
-from playwright.async_api import BrowserContext
+from playwright.async_api import BrowserContext, Page
+
+
+@dataclass
+class Lease:
+    """What one run uses: a browser context and a page (tab) already open in it.
+
+    Opening a page costs far more than navigating one (hundreds of milliseconds against tens),
+    so the pool opens leases ahead of time and hands them out ready to use.
+    """
+
+    context: BrowserContext
+    page: Page
 
 
 class BrowserDriver(ABC):
@@ -31,6 +45,23 @@ class BrowserDriver(ABC):
         built on one persistent profile hands out its single shared context and leaves it
         open, so the run only owns the tab it opens in it.
         """
+
+    @abstractmethod
+    async def open_lease(self) -> Lease:
+        """Open a lease now: a context and a blank page, ready for one run."""
+
+    @abstractmethod
+    async def close_lease(self, lease: Lease) -> None:
+        """Release a lease. Never raises: a browser that is already gone is fine."""
+
+    @asynccontextmanager
+    async def lease(self) -> AsyncIterator[Lease]:
+        """Open a lease for one run and release it afterwards."""
+        lease = await self.open_lease()
+        try:
+            yield lease
+        finally:
+            await self.close_lease(lease)
 
     def is_alive(self) -> bool:
         """False once the browser has died (crashed, killed or closed under us)."""

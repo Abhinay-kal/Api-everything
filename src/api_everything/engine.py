@@ -23,7 +23,7 @@ import itertools
 import json
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -32,7 +32,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Frame, Page, Response
 
 from api_everything.config import LimitsConfig
-from api_everything.driver import BrowserDriver
+from api_everything.driver import BrowserDriver, Lease
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
 from api_everything.recipe import Recipe, bind_params, render
@@ -214,6 +214,16 @@ def precheck(
     return values
 
 
+@contextlib.asynccontextmanager
+async def _use_lease(driver: BrowserDriver, lease: Lease | None) -> AsyncIterator[Lease]:
+    """Use the lease the caller prepared, or open (and later release) one of our own."""
+    if lease is not None:
+        yield lease  # the caller owns it, usually a pre-warmed lease from the pool
+    else:
+        async with driver.lease() as own:
+            yield own
+
+
 async def run_recipe(
     driver: BrowserDriver,
     recipe: Recipe,
@@ -224,6 +234,7 @@ async def run_recipe(
     allow_eval: bool = False,
     hook: Hook | None = None,
     action_timeout_seconds: float = 10.0,
+    lease: Lease | None = None,
 ) -> RunResult:
     started = time.perf_counter()
     values = precheck(recipe, params, allow_eval)
@@ -237,24 +248,17 @@ async def run_recipe(
 
     try:
         async with asyncio.timeout(deadline_seconds):
-            async with driver.lease_context() as context:
-                page = await context.new_page()
+            async with _use_lease(driver, lease) as active:
+                page = active.page
+                page.set_default_timeout(action_timeout_seconds * 1000)
+                page.on("response", state.on_response)
+                page.on("framenavigated", state.on_navigated)
+                driving = asyncio.create_task(_drive(page, state, start_url, values))
                 try:
-                    page.set_default_timeout(action_timeout_seconds * 1000)
-                    page.on("response", state.on_response)
-                    page.on("framenavigated", state.on_navigated)
-                    driving = asyncio.create_task(_drive(page, state, start_url, values))
-                    try:
-                        await _wait_for_outcome(state, cap)
-                    finally:
-                        driving.cancel()
-                        await asyncio.gather(
-                            driving, *state.cancel_tasks(), return_exceptions=True
-                        )
+                    await _wait_for_outcome(state, cap)
                 finally:
-                    # A shared (profile) context outlives the run, so the tab must not.
-                    with contextlib.suppress(PlaywrightError):
-                        await page.close()
+                    driving.cancel()
+                    await asyncio.gather(driving, *state.cancel_tasks(), return_exceptions=True)
 
             ordered = [state.matches[key] for key in sorted(state.matches)][:cap]
             shaped = [_shape(recipe, match.data) for match in ordered]
