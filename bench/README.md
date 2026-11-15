@@ -69,7 +69,17 @@ flag used the older, lagging rule; they were not quiet by either measure.)
 | 2026-11-15, `2fdb1b3`, warm leases 0 | 160 runs at 20; 300 at 100 | 8.6 to 13.9 | p50 7301 ms, p99 8932 ms, 100% success; 260 of 300 got 429; accepted p99 9.7 s; a 429 p99 3.5 s |
 | same, warm leases 10 | same | 13.9 to 11.5 | p50 4575 ms, p99 9087 ms, 100% success; 259 of 300 got 429; accepted p99 8.4 s; a 429 p99 3.1 s |
 | same code, one overload run at lower load | 300 requests at 100 concurrent | about 6 | a 429 took p50 186 ms, p99 987 ms; accepted p50 3.5 s; daemon CPU 10% of a core |
+| 2026-11-15, `3acc816`, warm leases 4 (`--run-anyway`) | 400 runs at 20; 600 at 100 | **90% busy** before; load 37 to 116 | p50 18.0 s, p99 43.8 s, 97.0% success (7 `deadline_exceeded`, 3 `queue_timeout`, 2 `action_failed`); 559 of 600 overload requests got 429; accepted p99 32 s; a 429 p99 7.4 s |
+| same, warm leases 0 | same | **43% busy** before; load 26 to 51 | p50 14.2 s, p99 21.0 s, 100% success; 555 of 600 got 429; accepted p99 28.5 s; a 429 p99 7.6 s |
 | soak, 180 s, 4 concurrent, 4 warm leases, recycle every 150 runs | 695 runs, 4 Chrome restarts | about 5 | 100% success; p50 948 ms, p99 2597 ms; memory (daemon + Chrome) swung 530 MB to 1617 MB, last third 1.01x the first third, slope +38.6 MB/min |
+
+The last two rows are the most recent and the most pessimistic: with other apps keeping the CPU
+43% to 90% busy, throughput fell to 1.0 to 1.4 runs a second and the median to 14 to 18 s, against
+4.6 s earlier at moderate load. So how fast this runs depends heavily on how much CPU everything
+else is using; the two rows are also not comparable with each other (90% against 43% busy), so
+they say nothing about pre-warming. Even there every failure carried a precise error code
+(`deadline_exceeded`, `queue_timeout`, `action_failed`), nothing hung, and the daemon was healthy
+afterwards.
 
 Targets from the PRD against these runs: headline p50 under 1 s **failed** (best 4.6 s), p99 under
 3 s **failed** (best 8.9 s), success rate 99% **passed** when no run timed out, and the overload
