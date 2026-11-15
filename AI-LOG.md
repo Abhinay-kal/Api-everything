@@ -1,3 +1,11 @@
+## 2026-11-15 23:40 | Claude Code | Follow-up: quiet-machine benchmark option, clean-install and clean-clone checks, PRD audit
+- Changed: bench/ (--wait-for-quiet judged by CPU busy %, tests/test_bench_harness.py), bench/README.md (two more not-quiet runs, onboarding results), docs/PRD.md (audited against the code: marked unbuilt items headed, GraphQL operation matcher, --debug-capture, per-recipe deadline), README (cron and launchd examples), ROADMAP.md
+- Why: you asked to re-measure when quiet and to keep working; the machine never got quiet, so I made the benchmark able to wait for it and verified what could be verified without it
+- Verify: built the wheel and installed it into a clean venv with no repo (recipes and licence ship; first JSON about 30 s after install; a new recipe passed validate and check); fresh clone of the pushed branch: `uv sync`, `ruff check` and `pytest` -> 318 passed in 17 minutes under load above 200. Plist example parses. Not run: a real scheduler, a quiet-machine benchmark
+- Undo: revert the commits after a27e5ab on feature/benchmark-and-recipes
+- Risks/unknown: still no valid latency measurement (machine 43 to 90% busy even when idle); GitHub Actions still fails to start (account side); test_a_warm_run_skips_the_page_creation_cost compares timings and could flake on a slow runner
+- Git: branch feature/benchmark-and-recipes, PR 6
+
 ## 2026-11-15 21:30 | Claude Code | v0.1 step 5: benchmark, soak, warm leases, reference recipes, docs
 - Changed: bench/ (benchmark, soak, replay demo, harness, README), driver Lease API (open_lease/close_lease) and engine taking a ready lease, pool pre-warmed single-use leases (idle-only refill, config pool.warm_leases), recipe `status` field, check --include-experimental, bundled reddit.search and quora.answers (experimental), docs/RECIPES.md (+ tests that keep its examples valid), ADR 0002, README status table, PRD and ROADMAP updates, python -m api_everything
 - Why: step 5 of the approved plan: prove the claims (replay fails, capture works), measure latency and memory, and ship the reference recipes with their real status
