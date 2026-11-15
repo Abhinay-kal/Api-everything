@@ -70,6 +70,10 @@ depend on promotion, not on the code.
   was planned for sites that detect headless but is **not implemented**: a visible window
   was tested against Reddit on 2026-11-15 and was blocked exactly like headless, so it has
   no demonstrated use yet. It is revisited with the other drivers in v0.2.
+- A `browser: chrome | chromium` config setting (added after v0.1; ADR 0003) picks the shared
+  `none` lane's browser: installed Chrome (default) or Playwright's managed Chromium headless
+  shell, which needs `playwright install --only-shell chromium`. It does not apply to
+  `profile:<name>` lanes, which stay on real Chrome.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.
   A running daemon holds its profile directory (a second Chrome cannot open it), so
@@ -145,7 +149,8 @@ depend on promotion, not on the code.
   | `response_too_large` | 502 | The matched body (or total, for `all`) exceeds the cap |
   | `action_failed` | 502 | The page or an action failed; `meta.step` names it |
   | `browser_crashed` | 502 | Chrome died mid-run; it is restarted automatically |
-  | `browser_unavailable` | 503 | Chrome will not start; retried with a capped backoff |
+  | `browser_unavailable` | 503 | The browser will not start; retried with a capped backoff |
+  | `browser_not_installed` | 503 | The configured browser is not installed; the message names the install command; not retried with a backoff |
   | `deadline_exceeded` | 504 | The deadline ran out while executing; `meta.seen` lists response paths |
   | `login_required` | 401 | The run landed on a logged-out page (the recipe sets `logged_out_url_regex`); the message names the exact `login` command |
   | `unauthorized` | 401 | Missing or wrong API token (server) |
@@ -288,7 +293,7 @@ depend on promotion, not on the code.
 | Pool unit | Two session modes per recipe: `none` = one browser with N isolated contexts; `profile:<name>` = one persistent Chrome with N tabs | A persistent profile gives exactly one context and a profile dir cannot be shared by two Chrome instances, so logged-in recipes cannot also get isolated contexts |
 | Capture method | Read-only `page.on("response")` / `expect_response` | Never alters traffic, so no new fingerprints |
 | Benchmark target | Local mock site | Reproducible by anyone; live sites are ToS-sensitive and vary |
-| Browser source | Pluggable driver interface; real Chrome first | Real Chrome is blocked least; all three drivers eventually offered |
+| Browser source | Pluggable driver interface; real Chrome first, managed Chromium as an operator choice | Real Chrome is blocked least; Chromium works where Chrome is not installed. Neither hides automation |
 | Recipes | YAML + Python hooks; record mode as fallback (v0.3) | Shareable and reviewable; recording emits the same YAML, so it stays deterministic |
 | Login | Manual one-time login in persistent profile | Daemon never sees credentials, so it is safe to publish |
 | Legal posture | Conservative defaults and disclaimer | Rate limits on, no CAPTCHA solving, own account and public data only |

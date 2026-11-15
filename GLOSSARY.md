@@ -29,7 +29,7 @@ The rule in a recipe that decides which of the page's responses count as the cap
 _Avoid_: Filter, selector, interceptor
 
 **Driver**:
-A pluggable source of browsers (real Chrome, stealth Chromium, or attach to the user's Chrome).
+A pluggable source of browsers: your installed Chrome, Playwright's managed Chromium, or (planned) a Chrome the user started and the daemon attaches to. The `browser` setting picks the one for the shared lane.
 _Avoid_: Backend, engine, browser type
 
 **Pool**:
