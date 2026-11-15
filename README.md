@@ -18,7 +18,9 @@ measured yet; see [bench/README.md](bench/README.md) for every run, honestly rep
 
 ## Try it
 
-Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome.
+Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome. No Chrome (a Linux
+server, say)? Run `uv run playwright install --only-shell chromium` once and set
+`browser: chromium` in your config; see [Choosing a browser](#choosing-a-browser).
 
 ```bash
 uv sync
@@ -118,6 +120,22 @@ no credential handling) ship on by default, and recipes must not change state on
 (posting, deleting, submitting forms). Review any recipe before running it, especially
 in a logged-in profile.
 
+## Choosing a browser
+
+Runs that need no login (`session: none`) use one shared browser. Which one is the operator's
+choice, in the config file (or `API_EVERYTHING__BROWSER`), never in a recipe:
+
+| `browser:` | What runs | Needs |
+|---|---|---|
+| `chrome` (default) | your installed Google Chrome, in Chrome's new headless mode | Google Chrome |
+| `chromium` | Playwright's managed Chromium (the headless shell) | `uv run playwright install --only-shell chromium`, about 106 MB, once |
+
+If the chosen browser is missing, `serve` exits with one line naming the fix (and a request
+gets `503 browser_not_installed`) instead of retrying forever. Both options are plain
+automated browsers: neither hides that it is one. Logged-in `profile:<name>` recipes always use
+real Chrome, because Chrome and Chromium cannot share one profile's cookies. Speed is not a
+reason to pick `chromium`: it has not been measured against Chrome on a quiet machine.
+
 ## Development
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
@@ -130,6 +148,8 @@ uv run api-everything validate   # load and check every recipe, then exit
 ```
 
 The browser tests use your installed Google Chrome (or `uv run playwright install chrome`).
+The tests of the `chromium` setting also need `uv run playwright install --only-shell chromium`;
+locally they are skipped without it, in CI they fail.
 
 If your project folder is synced by iCloud Drive (macOS "Desktop & Documents"), keep the
 virtualenv outside it, for example `export UV_PROJECT_ENVIRONMENT=~/.venvs/api-everything`.

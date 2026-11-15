@@ -19,7 +19,7 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
@@ -91,6 +91,12 @@ class Config(BaseModel):
     rate_limit: RateLimitConfig = Field(default_factory=RateLimitConfig)
     # Per-domain overrides of `rate_limit`, keyed by host name, e.g. "www.reddit.com".
     rate_limits: dict[str, RateLimitConfig] = Field(default_factory=dict)
+
+    # Which browser the shared (`session: none`) lane launches: your installed Google Chrome,
+    # or Playwright's managed Chromium (needs `playwright install --only-shell chromium`).
+    # Logged-in `profile:<name>` recipes always use real Chrome: Chrome and Chromium keep
+    # their cookies in incompatible ways, so one profile cannot be shared between them.
+    browser: Literal["chrome", "chromium"] = "chrome"
 
     recipes_dir: Path | None = None
     # Local Python hooks (`<name>.py` with `transform(data, params)`). Code you wrote and keep.

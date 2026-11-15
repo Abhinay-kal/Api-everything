@@ -25,6 +25,8 @@ jobs:
         run: uv sync
       - name: Install real Chrome (the browser the tests use)
         run: uv run playwright install --with-deps chrome
+      - name: Install managed Chromium (for the tests of the chromium browser setting)
+        run: uv run playwright install --with-deps --only-shell chromium
       - name: Lint
         run: uv run ruff check
       - name: Test

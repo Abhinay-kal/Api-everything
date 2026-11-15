@@ -15,9 +15,12 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
 - README with disclaimer, Apache-2.0 license
 
 ## v0.2: more browser backends
-- Stealth Chromium driver (opt-in, for easy sites and headless use)
-- CDP-attach driver (use the user's already-running Chrome and its sessions)
-- Driver selection via config; document trade-offs of all three
+- Managed Chromium driver for the shared lane, chosen with `browser: chromium` (built; see
+  docs/adr/0003-browser-setting-and-managed-chromium.md). It is not a "stealth" browser: it does
+  not hide that it is automated
+- CDP-attach driver: attach to a Chrome the user started with `api-everything chrome <profile>`
+  (not their everyday Chrome: Chrome 136+ ignores remote debugging on the default profile)
+- Driver selection via config; document trade-offs (built for Chrome and Chromium)
 
 ## v0.3: adoption features
 - Record mode: browse once, generate a YAML recipe (deterministic output, same format as hand-written)

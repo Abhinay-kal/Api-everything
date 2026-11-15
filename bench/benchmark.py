@@ -23,6 +23,7 @@ from pathlib import Path
 
 import httpx
 from harness import (
+    add_browser_argument,
     add_quiet_arguments,
     closed_loop,
     dump,
@@ -68,7 +69,7 @@ def judge(headline: dict, overload: dict, healthy_after: bool) -> list[dict]:
 
 
 async def run(args: argparse.Namespace) -> dict:
-    info = system_info()
+    info = system_info(args.browser)
     if not info["machine_quiet"]:
         print(
             f"WARNING: the machine is {info['cpu_busy_percent_before']}% busy before the run "
@@ -77,7 +78,9 @@ async def run(args: argparse.Namespace) -> dict:
         )
     print(f"{info['platform']}, {info['chrome']}, commit {info['git_commit']}")
 
-    async with stack(none_size=10, queue_depth=20, warm_leases=args.warm_leases) as daemon:
+    async with stack(
+        none_size=10, queue_depth=20, warm_leases=args.warm_leases, browser=args.browser
+    ) as daemon:
         limits = httpx.Limits(max_connections=OVERLOAD_CONCURRENCY + 20)
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0), limits=limits) as client:
             url = f"{daemon.daemon_url}/v1/run/mock.items?q=Item"
@@ -151,6 +154,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=400, help="headline runs (default 400)")
     parser.add_argument("--overload-runs", type=int, default=600, help="overload requests")
     parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
+    add_browser_argument(parser)
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     add_quiet_arguments(parser)
     args = parser.parse_args()

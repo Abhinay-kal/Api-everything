@@ -101,6 +101,18 @@ async def test_a_run_answers_with_data_and_meta():
     assert pool.calls[0]["params"] == {} and pool.calls[0]["deadline"] is None
 
 
+async def test_a_missing_browser_is_a_503_with_the_fix_and_no_retry_after_header():
+    client, pool, _ = build()
+    pool.to_raise = RunError(
+        "browser_not_installed", "not installed. Run `install-it` once.", http_status=503
+    )
+    resp = await client.get("/v1/run/shop.search")
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "browser_not_installed"
+    assert "install-it" in resp.json()["error"]["message"]
+    assert "retry-after" not in resp.headers  # waiting cannot install a browser
+
+
 async def test_errors_use_the_same_envelope_with_status_and_retry_after():
     client, pool, _ = build()
     pool.to_raise = RunError("queue_full", "too busy", http_status=429, meta={"retry_after": 3})

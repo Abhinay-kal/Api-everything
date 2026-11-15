@@ -4,6 +4,12 @@
 #   API_EVERYTHING__POOL__NONE_SIZE=20
 # The API token is NEVER set here. Use API_EVERYTHING_TOKEN or API_EVERYTHING_TOKEN_FILE.
 
+# Which browser the shared (`session: none`) lane launches:
+#   chrome    your installed Google Chrome (the default)
+#   chromium  Playwright's managed Chromium; run `uv run playwright install --only-shell chromium`
+#             once first. Logged-in `profile:<name>` recipes always use real Chrome.
+browser: chrome
+
 server:
   host: 127.0.0.1        # a non-loopback host requires an API token
   port: 8750

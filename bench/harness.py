@@ -50,6 +50,48 @@ def chrome_version() -> str:
     return "unknown"
 
 
+def _headless_shell_revision() -> str | None:
+    """The headless-shell build this Playwright launches (older ones may sit in the cache)."""
+    import json
+
+    import playwright
+
+    listing = Path(playwright.__file__).parent / "driver" / "package" / "browsers.json"
+    for entry in json.loads(listing.read_text())["browsers"]:
+        if entry["name"] == "chromium-headless-shell":
+            return entry["revision"]
+    return None
+
+
+def chromium_version() -> str:
+    """Version of Playwright's managed Chromium: the headless shell the daemon launches."""
+    revision = _headless_shell_revision()
+    custom = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    roots = [Path(custom)] if custom else [
+        Path.home() / "Library" / "Caches" / "ms-playwright",
+        Path.home() / ".cache" / "ms-playwright",
+    ]
+    for root in roots:
+        for exe in root.glob(f"chromium_headless_shell-{revision}/*/chrome-headless-shell"):
+            out = subprocess.run([str(exe), "--version"], capture_output=True, text=True,
+                                 timeout=20)
+            return out.stdout.strip() or "unknown"
+    return "unknown"
+
+
+def browser_version(browser: str) -> str:
+    return chromium_version() if browser == "chromium" else chrome_version()
+
+
+def add_browser_argument(parser) -> None:
+    parser.add_argument(
+        "--browser",
+        choices=["chrome", "chromium"],
+        default="chrome",
+        help="which browser the daemon uses for the shared lane (default chrome)",
+    )
+
+
 def git_commit() -> str:
     out = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True
@@ -135,7 +177,7 @@ def ensure_quiet(args) -> bool:
     return False
 
 
-def system_info() -> dict:
+def system_info(browser: str = "chrome") -> dict:
     load1, load5, load15 = os.getloadavg()
     cores = os.cpu_count() or 1
     busy = cpu_busy_percent(5.0)  # measured now, not the lagging load average
@@ -143,7 +185,8 @@ def system_info() -> dict:
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python": platform.python_version(),
         "cpu_cores": cores,
-        "chrome": chrome_version(),
+        "browser": browser,
+        "browser_version": browser_version(browser),
         "git_commit": git_commit(),
         "cpu_busy_percent_before": round(busy, 1),
         "load_average_1m": round(load1, 2),
@@ -235,6 +278,7 @@ async def stack(
     recycle_after_runs: int = 200,
     deadline_seconds: int = 30,
     warm_leases: int = 4,
+    browser: str = "chrome",
 ) -> AsyncIterator[Stack]:
     """Start the mock site and a real daemon as processes; stop and clean up afterwards."""
     tmp = Path(tempfile.mkdtemp(prefix="api-everything-bench-"))
@@ -248,7 +292,12 @@ async def stack(
         "warm_leases": warm_leases,
     }
     config = _write_config(tmp, daemon_port, mock_port, settings)
-    env = dict(os.environ, API_EVERYTHING_TOKEN=token, MOCK_SITE_PORT=str(mock_port))
+    env = dict(
+        os.environ,
+        API_EVERYTHING_TOKEN=token,
+        MOCK_SITE_PORT=str(mock_port),
+        API_EVERYTHING__BROWSER=browser,
+    )
     # The daemon's own stdout holds one metadata-only line per run; keep it for inspection.
     log = (tmp / "daemon.log").open("w")
     mock = subprocess.Popen(

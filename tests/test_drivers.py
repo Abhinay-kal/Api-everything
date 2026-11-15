@@ -5,10 +5,18 @@ from __future__ import annotations
 import os
 import time
 
+import psutil
 import pytest
 
 from api_everything.config import LimitsConfig
-from api_everything.driver import ChromeDriver, ChromeProfileDriver
+from api_everything.driver import (
+    CHROMIUM_INSTALL_COMMAND,
+    BrowserNotInstalled,
+    ChromeDriver,
+    ChromeProfileDriver,
+    ChromiumDriver,
+)
+from api_everything.driver.chrome import is_missing_browser
 from api_everything.engine import run_recipe
 from api_everything.mock_site.app import ITEMS
 from api_everything.recipe import Recipe
@@ -164,3 +172,69 @@ async def test_a_profile_lease_shares_the_context_and_closes_only_its_tab(tmp_pa
         await profile.close_lease(second)
     finally:
         await profile.stop()
+
+
+# --- managed Chromium -------------------------------------------------------------------
+
+
+async def test_managed_chromium_runs_a_recipe_with_an_isolated_context_per_lease(mock_site):
+    chromium = ChromiumDriver()
+    await start_or_skip(chromium)
+    try:
+        assert chromium.is_alive()
+        # It really is Playwright's headless shell, not an installed Google Chrome.
+        launched = {p.name() for p in psutil.Process().children(recursive=True)}
+        assert "chrome-headless-shell" in launched, launched
+        async with chromium.lease_context() as first:
+            await first.add_cookies([{"name": "k", "value": "v", "url": mock_site}])
+        async with chromium.lease_context() as second:
+            assert await second.cookies() == []  # a new lease sees none of the last one's cookies
+
+        async with chromium.lease() as lease:
+            result = await run_recipe(
+                chromium, mock_recipe(mock_site), lease=lease,
+                limits=LimitsConfig(), deadline_seconds=30,
+            )
+        assert result.data == {"items": ITEMS}
+    finally:
+        await chromium.stop()
+    assert not chromium.is_alive()
+
+
+async def test_a_missing_managed_chromium_says_how_to_install_it(monkeypatch, tmp_path):
+    """Real Playwright, pointed at an empty browsers folder: no browser needs to be absent."""
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path))
+    with pytest.raises(BrowserNotInstalled) as err:
+        await ChromiumDriver().start()
+    assert CHROMIUM_INSTALL_COMMAND in str(err.value)
+    assert "--only-shell" in err.value.hint
+
+
+def test_only_a_missing_binary_counts_as_a_missing_browser():
+    from playwright.async_api import Error as PlaywrightError
+
+    assert is_missing_browser(PlaywrightError("BrowserType.launch: Executable doesn't exist at /x"))
+    assert is_missing_browser(PlaywrightError("Chromium distribution 'chrome' is not found at /x"))
+    assert not is_missing_browser(PlaywrightError("Target page or browser has been closed"))
+    assert not is_missing_browser(OSError("Executable doesn't exist"))  # not a Playwright error
+
+
+async def test_a_missing_installed_browser_channel_is_reported_the_same_way():
+    """Real Playwright asked for a channel that is not installed (Chrome Canary here).
+
+    This is what a machine without Google Chrome sees for `browser: chrome`: it must be a
+    `BrowserNotInstalled`, not a vague start failure that would be retried with a backoff.
+    """
+
+    class Canary(ChromeDriver):
+        channel = "chrome-canary"
+        browser_name = "Chrome Canary"
+
+    canary = Canary()
+    try:
+        await canary.start()
+    except BrowserNotInstalled as err:
+        assert "Chrome Canary is not installed" in str(err)
+    else:
+        await canary.stop()
+        pytest.skip("Chrome Canary happens to be installed here")
