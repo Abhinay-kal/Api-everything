@@ -43,6 +43,10 @@ no hangs and a healthy daemon afterwards all held. Single-use isolated leases ca
 throughput near 10 runs per second on this hardware, so the 20-caller closed-loop targets
 may need relaxing or redefining (for example as an open-loop arrival rate). See
 `bench/README.md` for every run, and `docs/adr/0002-warm-single-use-leases.md`.
+The onboarding targets were checked from a built wheel in a clean environment: first JSON
+about 30 s after install (target 5 minutes, met); a new recipe was written, validated and
+checked successfully by following the guide (target 10 minutes, workflow verified, a
+newcomer not yet timed).
 
 These metrics are the filter for later feature requests: if a request does not
 move one of them, it goes to ROADMAP.md.

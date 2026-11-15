@@ -85,6 +85,26 @@ Targets from the PRD against these runs: headline p50 under 1 s **failed** (best
 3 s **failed** (best 8.9 s), success rate 99% **passed** when no run timed out, and the overload
 targets passed except that turned-away callers did not always hear back fast on the busiest runs.
 
+## The two onboarding targets (checked 2026-11-15)
+
+Both were checked from a built wheel installed into a clean virtual environment in an empty
+directory, with no repo and no config file, on the same busy machine.
+
+- **A first JSON result within 5 minutes of installing: met.** The wheel built in 7 s and
+  contains the bundled recipes and the licence. Installing it took 3 s with a warm cache (one
+  cold attempt stalled for 180 s on a network timeout, which is outside this project's control).
+  `api-everything serve` was ready in 28 s (a cold Chrome on a busy machine) and the first JSON
+  came back 2.6 s later: about 30 s of the tool's own time.
+- **A new recipe in under 10 minutes: the workflow works, but a newcomer was not timed.**
+  Following `docs/RECIPES.md` on the clean install, a 20-line recipe was written, `validate`
+  found it in a custom recipes directory, and `api-everything check demo.feed` passed (a 3.6 s
+  run, 28 s including a cold Chrome). The author, who knows the project, wrote it in about a
+  minute; how long it takes someone new has not been measured.
+
+On that overloaded machine (load average up to 255) even `validate` took 12 s instead of under 1,
+and one first import stalled for more than 15 s compiling Python source, so absolute times here
+should be read as upper bounds.
+
 ## Where a run's time goes
 
 Measured with a plain Playwright script on the same machine (median milliseconds, one run at
