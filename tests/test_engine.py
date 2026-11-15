@@ -20,6 +20,7 @@ def recipe_for(base: str, target: str = "/api/items", **matcher) -> Recipe:
             "name": "mock.items",
             "url": f"{base}/page#{target}",
             "matcher": {"url_regex": r"/api/items", **matcher},
+            "check": {"expect": [{"path": "$.items"}]},
         }
     )
 
