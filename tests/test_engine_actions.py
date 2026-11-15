@@ -252,6 +252,15 @@ async def test_a_failing_hook_is_a_500_that_does_not_leak_details(driver, mock_s
     assert "secret detail" not in err.value.message
 
 
+async def test_nan_is_not_valid_json_even_though_python_would_parse_it(driver, mock_site):
+    recipe = items_recipe(mock_site, url=f"{mock_site}/page#/api/nan")
+    recipe = recipe.model_copy(update={"matcher": recipe.matcher.model_copy(
+        update={"url_regex": r"/api/nan"})})
+    with pytest.raises(RunError) as err:
+        await run(driver, recipe)
+    assert err.value.code == "not_json"
+
+
 # --- eval -------------------------------------------------------------------------------
 
 

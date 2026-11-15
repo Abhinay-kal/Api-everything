@@ -48,6 +48,12 @@ _TICK = 0.05
 __all__ = ["Hook", "RunError", "RunResult", "run_recipe"]
 
 
+def _reject_constant(name: str) -> None:
+    """Python's parser accepts NaN and Infinity, which JSON does not, and which would later
+    make serialising the answer fail. A body containing them is not valid JSON."""
+    raise ValueError(f"{name} is not valid JSON")
+
+
 @dataclass
 class RunResult:
     data: Any
@@ -124,7 +130,7 @@ class _RunState:
                 self._fail(self._too_large(url, status))
                 return
             try:
-                data = json.loads(body)
+                data = json.loads(body, parse_constant=_reject_constant)
             except ValueError:
                 self._fail(
                     RunError(

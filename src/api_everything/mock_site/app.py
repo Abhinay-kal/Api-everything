@@ -157,6 +157,13 @@ def create_app() -> FastAPI:
             return rejected()
         return Response("hello, this is not json", media_type="text/plain")
 
+    @app.get("/api/nan")
+    async def nan(request: Request):
+        """A body some JSON parsers accept (NaN) but the JSON standard does not."""
+        if not spend_token(request.headers.get(TOKEN_HEADER)):
+            return rejected()
+        return Response('{"x": NaN}', media_type="application/json")
+
     @app.get("/api/big")
     async def big(request: Request, bytes: int = 1000):
         """JSON whose body is roughly `bytes` long."""
