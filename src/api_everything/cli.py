@@ -5,6 +5,7 @@
     api-everything check NAME... | --all   run recipes' live checks
     api-everything login PROFILE       sign in by hand once, for `profile:<name>` recipes
     api-everything chrome PROFILE      start the Chrome an attached profile connects to
+    api-everything mcp                 expose recipes to an AI agent over MCP (stdio)
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
 3 the browser could not be started or the login could not proceed.
@@ -37,6 +38,7 @@ from api_everything.chrome_cmd import ChromeCommandError, start_chrome
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
+from api_everything.mcp_bridge import Bridge, Exposure, serve_stdio
 from api_everything.pool import Pool
 from api_everything.recipe.loader import (
     LoadedRecipes,
@@ -119,6 +121,25 @@ def build_parser() -> argparse.ArgumentParser:
     chrome.add_argument("profile", help="profile name, set up with `attach:` in your config")
     chrome.add_argument("--url", help="a page to open, for example the site's login page")
     _add_common(chrome, recipes=False)
+
+    mcp = commands.add_parser(
+        "mcp",
+        help="expose recipes as tools to an AI agent over MCP (stdio)",
+        description="Run an MCP server on stdio for agent apps such as Claude. It is a bridge "
+        "to a running daemon (`serve`): tool calls go to its /v1 API, so its browsers, rate "
+        "limits and token are shared. It never starts a daemon. By default it offers only "
+        "stable recipes that need no login.",
+    )
+    mcp.add_argument("--url", help="the daemon's address (default: from the config file)")
+    mcp.add_argument(
+        "--include-experimental", action="store_true", help="also offer experimental recipes"
+    )
+    mcp.add_argument(
+        "--include-profiles",
+        action="store_true",
+        help="also offer logged-in (profile:) recipes, which run as your account",
+    )
+    _add_common(mcp, recipes=False)
     return parser
 
 
@@ -328,6 +349,27 @@ def _chrome_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _mcp_command(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    base_url = args.url or daemon_base_url(config)
+    bridge = Bridge(
+        base_url,
+        token=config.token.get_secret_value() if config.token else None,
+        exposure=Exposure(args.include_experimental, args.include_profiles),
+    )
+    # stdout belongs to the MCP protocol, so anything said to a person goes to stderr.
+    print(f"api-everything mcp: bridging to the daemon at {base_url}", file=sys.stderr, flush=True)
+    try:
+        asyncio.run(serve_stdio(bridge))
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -337,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
         "check": _check_command,
         "login": _login_command,
         "chrome": _chrome_command,
+        "mcp": _mcp_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)

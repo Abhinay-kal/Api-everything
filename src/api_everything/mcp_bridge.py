@@ -1,0 +1,221 @@
+"""`api-everything mcp`: a stdio MCP server that exposes recipes as tools to an agent.
+
+It is a thin bridge to a running daemon, not a second pool: every tool call becomes
+`POST /v1/run/{recipe}`, so the warm Chrome pool, rate limits, API token and logged-in profiles
+are shared and nothing is duplicated. The bridge never starts a daemon or a browser. If no
+daemon answers, it still starts, and says so in the tool list and in every tool call.
+
+By default only recipes that are `stable` and need no login are offered. Experimental recipes
+and logged-in (`profile:`) recipes, which would act as you on an account, are opt-in.
+
+Nothing here writes to stdout: on stdio, stdout belongs to the protocol.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+import mcp_types as types
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+
+from api_everything import __version__
+
+# Offered instead of the recipe tools while the daemon cannot be reached, so an agent sees why.
+NOT_RUNNING_TOOL = "api_everything_not_running"
+RUN_TIMEOUT_SECONDS = 120.0  # longer than the daemon's own deadline cap, which stays in charge
+
+
+class BridgeProblem(Exception):
+    """The daemon cannot serve this request. The message says what to do."""
+
+
+def tool_name(recipe_name: str) -> str:
+    """Tool names allow letters, digits, `_` and `-`; recipe names are `site.endpoint`."""
+    return recipe_name.replace(".", "_")
+
+
+@dataclass(frozen=True)
+class Exposure:
+    include_experimental: bool = False
+    include_profiles: bool = False
+
+    def allows(self, summary: dict[str, Any]) -> bool:
+        if summary.get("status") != "stable" and not self.include_experimental:
+            return False
+        return summary.get("session") == "none" or self.include_profiles
+
+
+def input_schema(summary: dict[str, Any]) -> dict[str, Any]:
+    """JSON Schema for a recipe's parameters, from the daemon's recipe summary.
+
+    The daemon stays the authority: it re-checks every value (patterns, lengths) and answers
+    `invalid_params`, which the agent receives as the tool's error.
+    """
+    properties: dict[str, Any] = {}
+    required: list[str] = []
+    for name, spec in summary.get("params", {}).items():
+        prop: dict[str, Any] = {"type": spec["type"]}
+        if spec.get("description"):
+            prop["description"] = spec["description"]
+        if spec.get("default") is not None:
+            prop["default"] = spec["default"]
+        properties[name] = prop
+        if spec.get("required"):
+            required.append(name)
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+    }
+    if required:
+        schema["required"] = required
+    return schema
+
+
+def to_tool(summary: dict[str, Any]) -> types.Tool:
+    notes = []
+    if summary.get("status") != "stable":
+        notes.append("EXPERIMENTAL: may be blocked by the site or return nothing.")
+    if summary.get("session") != "none":
+        notes.append("Runs as your logged-in account.")
+    notes.append("Reads the site's own JSON through a real browser; can take several seconds.")
+    description = " ".join([summary.get("description") or summary["name"], *notes])
+    return types.Tool(
+        name=tool_name(summary["name"]),
+        title=summary["name"],
+        description=description,
+        input_schema=input_schema(summary),
+        annotations=types.ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=True,
+        ),
+    )
+
+
+def _error(text: str) -> types.CallToolResult:
+    return types.CallToolResult(content=[types.TextContent(text=text)], is_error=True)
+
+
+class Bridge:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        token: str | None = None,
+        exposure: Exposure | None = None,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._base = base_url.rstrip("/")
+        self._headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._exposure = exposure or Exposure()
+        self._client = client or httpx.AsyncClient()
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def _daemon(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        try:
+            return await self._client.request(
+                method, f"{self._base}{path}", headers=self._headers, **kwargs
+            )
+        except httpx.HTTPError as exc:
+            raise BridgeProblem(
+                f"no api-everything daemon is answering at {self._base} "
+                f"({type(exc).__name__}). Start it with `api-everything serve`, then try again."
+            ) from exc
+
+    async def recipes(self) -> list[dict[str, Any]]:
+        """The recipes the daemon serves that this bridge is allowed to offer."""
+        response = await self._daemon("GET", "/v1/recipes", timeout=10.0)
+        if response.status_code in (401, 403):
+            raise BridgeProblem(
+                f"the daemon at {self._base} refused the request ({response.status_code}). "
+                "Set API_EVERYTHING_TOKEN to the daemon's token for this bridge."
+            )
+        if response.status_code != 200:
+            raise BridgeProblem(f"the daemon at {self._base} answered {response.status_code}.")
+        listed = response.json().get("recipes", [])
+        return [summary for summary in listed if self._exposure.allows(summary)]
+
+    async def list_tools(self) -> list[types.Tool]:
+        try:
+            return [to_tool(summary) for summary in await self.recipes()]
+        except BridgeProblem as problem:
+            return [
+                types.Tool(
+                    name=NOT_RUNNING_TOOL,
+                    description=f"api-everything is not available: {problem}",
+                    input_schema={"type": "object", "properties": {}},
+                )
+            ]
+
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any] | None
+    ) -> types.CallToolResult:
+        try:
+            offered = {tool_name(s["name"]): s for s in await self.recipes()}
+        except BridgeProblem as problem:
+            return _error(str(problem))
+        summary = offered.get(name)
+        if summary is None:
+            return _error(f"unknown tool {name!r}: the recipes may have changed; list tools again")
+
+        params = {key: value for key, value in (arguments or {}).items() if value is not None}
+        try:
+            response = await self._daemon(
+                "POST", f"/v1/run/{summary['name']}", json=params, timeout=RUN_TIMEOUT_SECONDS
+            )
+        except BridgeProblem as problem:
+            return _error(str(problem))
+        try:
+            body = response.json()
+        except ValueError:
+            return _error(f"the daemon answered {response.status_code} without JSON")
+        if response.status_code != 200:
+            error = body.get("error", {})
+            text = f"{error.get('code', 'daemon_error')}: {error.get('message', 'run failed')}"
+            retry = (body.get("meta") or {}).get("retry_after")
+            if retry:
+                text += f" (retry after {retry}s)"
+            return _error(text)
+        meta = json.dumps(body.get("meta", {}), separators=(",", ":"))
+        return types.CallToolResult(
+            content=[
+                types.TextContent(text=json.dumps(body["data"], indent=2, ensure_ascii=False)),
+                types.TextContent(text=f"meta: {meta}"),
+            ]
+        )
+
+    def server(self) -> Server:
+        async def on_list_tools(ctx: Any, params: Any) -> types.ListToolsResult:
+            return types.ListToolsResult(tools=await self.list_tools())
+
+        async def on_call_tool(ctx: Any, params: types.CallToolRequestParams):
+            return await self.call_tool(params.name, params.arguments)
+
+        return Server(
+            "api-everything",
+            version=__version__,
+            instructions=(
+                "Each tool reads one website's own JSON through a real browser and returns "
+                "it. Calls can take several seconds and are rate limited per site; an error "
+                "such as rate_limited or queue_full says how long to wait."
+            ),
+            on_list_tools=on_list_tools,
+            on_call_tool=on_call_tool,
+        )
+
+
+async def serve_stdio(bridge: Bridge) -> None:
+    server = bridge.server()
+    try:
+        async with stdio_server() as (read_stream, write_stream):
+            await server.run(read_stream, write_stream, server.create_initialization_options())
+    finally:
+        await bridge.aclose()
