@@ -7,8 +7,10 @@ responses; it never forges or alters requests, so the browser itself produces an
 tokens the site needs.
 
 **Status: pre-alpha.** The core works end to end against the bundled local demo site: the
-daemon, the browser pool with backpressure, recipes, checks and logins. The Reddit and Quora
-reference recipes, the benchmark and the recipe guide are not written yet.
+daemon, the browser pool with backpressure, recipes, checks and logins. The two real-site
+reference recipes (Reddit and Quora) are **blocked by those sites for automated Chrome** and
+ship as experimental (see the table below). The latency targets have not been met or validly
+measured yet; see [bench/README.md](bench/README.md) for every run, honestly reported.
 
 - Design: [docs/PRD.md](docs/PRD.md)
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
@@ -34,7 +36,7 @@ curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
 
 The demo page mints a single-use token on every load, so replaying a captured request gets a
 403 (the tests prove this). Loading the page in a real browser and reading its own response
-works every time.
+works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
@@ -46,6 +48,20 @@ works every time.
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
 `api-everything.yaml` (see `api-everything.example.yaml`).
+
+## Reference recipes and their status
+
+| Recipe | Status | Last checked | Result |
+|---|---|---|---|
+| `mock.items` | stable | 2026-11-15 | Passes (the local demo site) |
+| `reddit.search` | experimental | 2026-11-15 | HTTP 403 block page for automated Chrome, headless and with a visible window |
+| `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
+
+The agreed rule was: a reference recipe must pass its live check five times in a row, or ship
+labelled experimental with its status written down. Neither real site passed even once, so both
+are experimental. This project deliberately does not solve CAPTCHAs or evade bot detection, so it
+does not try to get past those checks. `check --all` skips experimental recipes unless you pass
+`--include-experimental`. To write a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md).
 
 ## Safe by default
 

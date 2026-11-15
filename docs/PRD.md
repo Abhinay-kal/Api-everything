@@ -85,7 +85,9 @@ depend on promotion, not on the code.
   - Pre-warmed leases (`none` mode, `pool.warm_leases`, default 2): a few isolated contexts,
     each with a blank page already open, are kept ready; each run takes one and it is
     discarded afterwards, so isolation is unchanged. This hides the 200 to 700 ms cost of
-    opening a page (see ADR 0002). Each ready lease costs memory; 0 turns it off.
+    opening a page (see ADR 0002). They are opened only while a Chrome is idle, never while
+    its runs are in flight (doing so slowed bursts down). Each ready lease costs memory;
+    0 turns it off.
 - Per-domain rate limiter (token bucket) on by default. A run waits for its slot up to a
   configurable max wait; past that it is rejected with 429 and `Retry-After`. Limits are
   configurable per domain and set high for the mock site, so benchmarks measure the
@@ -215,6 +217,10 @@ depend on promotion, not on the code.
   - `quora.answers`: get the answers on one question page (param: the question slug or
     URL path).
   More endpoints are added later as recipes, not code.
+  **Result (2026-11-15): neither passed; both ship `experimental`.** Reddit answered HTTP 403
+  to automated Chrome (headless and headed); Quora answered 403 with a Cloudflare
+  verification page, so its matcher is an unverified placeholder. The recipes carry a
+  `status: experimental` field, and `check --all` skips them unless asked.
   Definition of done: at release time each recipe passes `api-everything check` 5 times
   in a row on the author's machine. A recipe that cannot is shipped labeled
   `experimental`, with a README status table (date last verified, result), and v0.1

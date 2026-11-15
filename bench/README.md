@@ -32,8 +32,12 @@ What the runs do show, and what is solid regardless of load:
   20 callers then settles near 2 seconds per run however good the pool is. Pages inside one
   shared context are about four times cheaper (24 ms each) but would share cookies
   (see `docs/adr/0002-warm-single-use-leases.md`).
-- **Pre-warming helps.** Keeping isolated leases ready moved the headline median from 7.3 s to
-  4.6 s in a back-to-back comparison (and the second run was on the busier machine).
+- **Pre-warming helps only in quiet moments.** In one back-to-back comparison, 10 ready leases
+  moved the headline median from 7.3 s to 4.6 s. But refilling leases while runs were in
+  flight made a burst of 8 concurrent runs slower (6.7 to 14.8 s against 2.3 to 4.6 s without),
+  because opening pages slows pages that are navigating. Leases are now opened only while the
+  Chrome is idle. That change is reasoned and unit-tested but not re-confirmed by timing,
+  because the machine was too busy afterwards (load 48 to 84).
 - **The daemon itself is not the bottleneck.** At moderate load its Python process used about
   10% of one core during an overload run; Chrome and its driver used about 1.2 cores.
 - **Memory is bounded but noisy.** See the soak result below.

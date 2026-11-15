@@ -18,3 +18,12 @@ to a small number and 0 turns the feature off. Pre-warming hides the creation co
 background refill keeps up; under sustained saturation, throughput is still bounded by how fast
 Chrome can create pages. Profile lanes do not pre-warm: they share one context and run one at a
 time.
+
+Update, same day: the first version refilled ready leases in the background as soon as one was
+handed out. Measured on the author's machine (load 5 to 8), 8 concurrent runs then took 6.7 to
+14.8 s with pre-warming against 2.3 to 4.6 s without, and one pool test went from 4.7 s to 33 s.
+Opening pages while other pages are navigating slows those navigations down, so refilling during
+a burst made the burst slower. Ready leases are now opened only while the Chrome has no run in
+flight (and topped up again as soon as it goes quiet). That fix was reasoned from the
+measurement and checked with the fake-browser tests, but could not be re-confirmed by timing,
+because the machine was too busy afterwards (load average 48 to 84).
