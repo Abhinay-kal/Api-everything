@@ -106,17 +106,23 @@ class Harness:
         return RunResult(data={"ok": True}, meta={"recipe": recipe.name})
 
 
-def make_recipe(session="none", host="example.com", name="mock.items") -> Recipe:
-    return Recipe.model_validate(
-        {
-            "schema_version": 1,
-            "name": name,
-            "session": session,
-            "url": f"https://{host}/x",
-            "matcher": {"url_regex": "/api"},
-            "check": {"expect": [{"path": "$.x"}]},
-        }
-    )
+CONTROLS = ("hold", "advance", "crash", "boom")  # optional params the fake runner obeys
+
+
+def make_recipe(session="none", host="example.com", name="mock.items", eval_=False) -> Recipe:
+    query = "&".join(f"{c}={{{{{c}}}}}" for c in CONTROLS)
+    data = {
+        "schema_version": 1,
+        "name": name,
+        "session": session,
+        "params": {c: {"required": False} for c in CONTROLS},
+        "url": f"https://{host}/x?{query}",
+        "matcher": {"url_regex": "/api"},
+        "check": {"expect": [{"path": "$.x"}]},
+    }
+    if eval_:
+        data["actions"] = [{"action": "eval", "script": "1"}]
+    return Recipe.model_validate(data)
 
 
 async def settle() -> None:
@@ -228,6 +234,45 @@ async def test_a_rate_limited_run_is_a_429_and_frees_its_slot():
     lane = h.pool.stats()["lanes"]["none"]
     assert lane["running"] == 0  # the rejection did not hold the lane
     assert (await h.pool.run(make_recipe(host="other.com"))).data == {"ok": True}
+
+
+# --- fail fast --------------------------------------------------------------------------
+
+
+async def test_bad_params_fail_instantly_without_using_a_slot_a_token_or_chrome():
+    slow = RateLimitConfig(rate_per_second=0.001, burst=1, max_wait_seconds=0)
+    h = Harness(rate=slow, pool=PoolConfig(none_size=1, queue_depth=0))
+    await h.pool.run(make_recipe())  # spends the only rate-limit token for example.com
+    calls_before, drivers_before = len(h.calls), len(h.drivers)
+
+    with pytest.raises(RunError) as err:
+        await h.pool.run(make_recipe(), {"not_a_param": 1})
+    # invalid_params, not rate_limited: the limiter was never consulted
+    assert (err.value.code, err.value.http_status) == ("invalid_params", 400)
+    assert len(h.calls) == calls_before and len(h.drivers) == drivers_before
+    assert h.pool.stats()["lanes"]["none"]["running"] == 0
+
+
+async def test_bad_params_are_rejected_even_when_the_lane_is_full():
+    h = Harness(pool=PoolConfig(none_size=1, queue_depth=0))
+    busy = start(h, params={"hold": 1})
+    await settle()
+    with pytest.raises(RunError) as err:
+        await h.pool.run(make_recipe(), {"nope": 1})
+    assert err.value.code == "invalid_params"  # not queue_full: it never tried for a place
+    h.gate.set()
+    await busy
+
+
+async def test_a_forbidden_eval_is_refused_before_any_waiting():
+    h = Harness(pool=PoolConfig(none_size=1, queue_depth=0))
+    busy = start(h, params={"hold": 1})
+    await settle()
+    with pytest.raises(RunError) as err:
+        await h.pool.run(make_recipe(eval_=True))
+    assert (err.value.code, err.value.http_status) == ("eval_not_allowed", 403)
+    h.gate.set()
+    await busy
 
 
 # --- recycling -------------------------------------------------------------------------

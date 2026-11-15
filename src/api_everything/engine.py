@@ -45,7 +45,7 @@ _SEEN_LIMIT = 20
 # How often the waiting loop re-checks its end conditions when nothing has happened.
 _TICK = 0.05
 
-__all__ = ["Hook", "RunError", "RunResult", "run_recipe"]
+__all__ = ["Hook", "RunError", "RunResult", "precheck", "run_recipe"]
 
 
 def _reject_constant(name: str) -> None:
@@ -195,6 +195,25 @@ class _RunState:
         )
 
 
+def precheck(
+    recipe: Recipe, params: Mapping[str, Any] | None, allow_eval: bool
+) -> dict[str, str]:
+    """Reject, before any waiting or browser work, what can be rejected without a browser.
+
+    Bad parameters and a forbidden `eval` fail instantly and cost nothing: no queue place, no
+    rate-limit token, no Chrome lease. Returns the validated parameter values as text.
+    """
+    values = bind_params(recipe.params, params or {})
+    if recipe.uses_eval and not allow_eval:
+        raise RunError(
+            "eval_not_allowed",
+            "this recipe uses the eval action, which is off unless allow_eval is true",
+            http_status=403,
+            meta={"recipe": recipe.name},
+        )
+    return values
+
+
 async def run_recipe(
     driver: BrowserDriver,
     recipe: Recipe,
@@ -207,14 +226,7 @@ async def run_recipe(
     action_timeout_seconds: float = 10.0,
 ) -> RunResult:
     started = time.perf_counter()
-    values = bind_params(recipe.params, params or {})
-    if recipe.uses_eval and not allow_eval:
-        raise RunError(
-            "eval_not_allowed",
-            "this recipe uses the eval action, which is off unless allow_eval is true",
-            http_status=403,
-            meta={"recipe": recipe.name},
-        )
+    values = precheck(recipe, params, allow_eval)
 
     start_url = render(recipe.url, values, url_encode=True)
     cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1

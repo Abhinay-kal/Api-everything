@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 
 from api_everything.config import Config
 from api_everything.driver import BrowserDriver, ChromeDriver, ChromeProfileDriver
-from api_everything.engine import RunResult, run_recipe
+from api_everything.engine import RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
 from api_everything.ratelimit import RateLimiter
@@ -310,6 +310,8 @@ class Pool:
         hook: Hook | None,
         info: _RunInfo,
     ) -> RunResult:
+        # Fail fast: bad parameters or a forbidden eval cost no queue place, token or Chrome.
+        precheck(recipe, params, self._config.allow_eval)
         lane = self._lane_for(recipe)
         host = urlsplit(recipe.url).hostname or ""
 
