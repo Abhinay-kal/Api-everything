@@ -18,6 +18,7 @@ Shape of a run, all inside one end-to-end deadline:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import itertools
 import json
 import re
@@ -193,16 +194,23 @@ async def run_recipe(
 
     try:
         async with asyncio.timeout(deadline_seconds):
-            async with driver.isolated_context() as context:
+            async with driver.lease_context() as context:
                 page = await context.new_page()
-                page.set_default_timeout(action_timeout_seconds * 1000)
-                page.on("response", state.on_response)
-                driving = asyncio.create_task(_drive(page, state, start_url, values))
                 try:
-                    await _wait_for_outcome(state, cap)
+                    page.set_default_timeout(action_timeout_seconds * 1000)
+                    page.on("response", state.on_response)
+                    driving = asyncio.create_task(_drive(page, state, start_url, values))
+                    try:
+                        await _wait_for_outcome(state, cap)
+                    finally:
+                        driving.cancel()
+                        await asyncio.gather(
+                            driving, *state.cancel_tasks(), return_exceptions=True
+                        )
                 finally:
-                    driving.cancel()
-                    await asyncio.gather(driving, *state.cancel_tasks(), return_exceptions=True)
+                    # A shared (profile) context outlives the run, so the tab must not.
+                    with contextlib.suppress(PlaywrightError):
+                        await page.close()
 
             ordered = [state.matches[key] for key in sorted(state.matches)][:cap]
             shaped = [_shape(recipe, match.data) for match in ordered]

@@ -1,7 +1,8 @@
 """The real-Chrome driver: the user's installed Google Chrome, in Chrome's new headless mode.
 
 Real Chrome is blocked by bot detection far less often than bundled Chromium, and it needs
-no extra browser download when Chrome is already installed.
+no extra browser download when Chrome is already installed. Every run gets its own isolated
+context (separate cookies and storage) from one shared browser process.
 """
 
 from __future__ import annotations
@@ -32,15 +33,20 @@ class ChromeDriver(BrowserDriver):
             raise
 
     async def stop(self) -> None:
-        if self._browser is not None:
-            await self._browser.close()
-            self._browser = None
-        if self._playwright is not None:
-            await self._playwright.stop()
-            self._playwright = None
+        browser, playwright = self._browser, self._playwright
+        self._browser = self._playwright = None
+        try:
+            if browser is not None:
+                await browser.close()
+        finally:
+            if playwright is not None:
+                await playwright.stop()
+
+    def is_alive(self) -> bool:
+        return self._browser is not None and self._browser.is_connected()
 
     @asynccontextmanager
-    async def isolated_context(self) -> AsyncIterator[BrowserContext]:
+    async def lease_context(self) -> AsyncIterator[BrowserContext]:
         if self._browser is None:
             raise RuntimeError("driver is not started: call start() or use 'async with'")
         context = await self._browser.new_context()

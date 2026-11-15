@@ -37,7 +37,7 @@ async def test_capture_returns_the_json_the_page_received(driver, mock_site):
 async def test_replaying_the_captured_request_fails_but_capture_keeps_working(driver, mock_site):
     """The core claim: a replayed request is rejected, a fresh browser load is not."""
     # What a HAR-replay tool sees: the exact request the browser sent, token included.
-    async with driver.isolated_context() as context:
+    async with driver.lease_context() as context:
         page = await context.new_page()
         async with page.expect_response(lambda r: "/api/items" in r.url, timeout=15000) as pending:
             await page.goto(f"{mock_site}/page#/api/items", wait_until="commit")
@@ -99,27 +99,29 @@ async def test_accept_status_allows_a_deliberate_non_2xx_capture(driver, mock_si
 
 async def test_no_match_returns_a_deadline_error_that_lists_what_was_seen(driver, mock_site):
     recipe = recipe_for(mock_site, url_regex=r"/never-requested")
+    # The deadline must be long enough for the page to load even on a busy machine, or
+    # nothing has been "seen" yet when it expires. It is still the deadline that ends the run.
     with pytest.raises(RunError) as err:
-        await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=2)
+        await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=6)
     assert err.value.code == "deadline_exceeded"
     assert err.value.http_status == 504
     assert "/api/items" in err.value.meta["seen"]
-    assert err.value.meta["duration_ms"] < 4000
+    assert 5500 <= err.value.meta["duration_ms"] < 9000
 
 
 async def test_a_page_that_makes_no_call_hits_the_deadline(driver, mock_site):
     recipe = recipe_for(mock_site)
     recipe = recipe.model_copy(update={"url": f"{mock_site}/page-empty"})
     with pytest.raises(RunError) as err:
-        await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=1.5)
+        await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=6)
     assert err.value.code == "deadline_exceeded"
     assert err.value.meta["seen"] == ["/page-empty"]
 
 
 async def test_runs_do_not_share_cookies(driver, mock_site):
     """Each run gets its own isolated context."""
-    async with driver.isolated_context() as first:
+    async with driver.lease_context() as first:
         await first.add_cookies([{"name": "k", "value": "v", "url": mock_site}])
         assert len(await first.cookies()) == 1
-    async with driver.isolated_context() as second:
+    async with driver.lease_context() as second:
         assert await second.cookies() == []

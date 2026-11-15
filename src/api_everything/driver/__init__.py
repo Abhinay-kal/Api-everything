@@ -2,5 +2,6 @@
 
 from api_everything.driver.base import BrowserDriver
 from api_everything.driver.chrome import ChromeDriver
+from api_everything.driver.profile import ChromeProfileDriver
 
-__all__ = ["BrowserDriver", "ChromeDriver"]
+__all__ = ["BrowserDriver", "ChromeDriver", "ChromeProfileDriver"]

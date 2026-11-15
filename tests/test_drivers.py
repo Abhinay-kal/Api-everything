@@ -1,0 +1,122 @@
+"""The two real-Chrome drivers: isolated contexts versus one persistent profile."""
+
+from __future__ import annotations
+
+import os
+import time
+
+import pytest
+
+from api_everything.config import LimitsConfig
+from api_everything.driver import ChromeDriver, ChromeProfileDriver
+from api_everything.engine import run_recipe
+from api_everything.mock_site.app import ITEMS
+from api_everything.recipe import Recipe
+
+
+def mock_recipe(base: str) -> Recipe:
+    return Recipe.model_validate(
+        {
+            "schema_version": 1,
+            "name": "mock.items",
+            "url": f"{base}/page#/api/items",
+            "matcher": {"url_regex": r"/api/items"},
+            "check": {"expect": [{"path": "$.items"}]},
+        }
+    )
+
+
+async def start_or_skip(driver):
+    try:
+        await driver.start()
+    except Exception as exc:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"real Chrome is not available: {exc}")
+
+
+async def test_chrome_driver_reports_when_its_browser_dies(driver):
+    own = ChromeDriver()
+    await start_or_skip(own)
+    try:
+        assert own.is_alive()
+        await own._browser.close()  # what a crash looks like from the outside
+        assert not own.is_alive()
+    finally:
+        await own.stop()
+    assert not own.is_alive()
+
+
+async def test_chrome_driver_hands_each_lease_its_own_context(driver, mock_site):
+    async with driver.lease_context() as first:
+        await first.add_cookies([{"name": "k", "value": "v", "url": mock_site}])
+    async with driver.lease_context() as second:
+        assert await second.cookies() == []
+
+
+async def test_a_profile_driver_runs_recipes_and_closes_its_tab(tmp_path, mock_site):
+    profile = ChromeProfileDriver(tmp_path / "profile")
+    await start_or_skip(profile)
+    try:
+        async with profile.lease_context() as context:
+            tabs_before = len(context.pages)
+        result = await run_recipe(
+            profile, mock_recipe(mock_site), limits=LimitsConfig(), deadline_seconds=20
+        )
+        assert result.data == {"items": ITEMS}
+        async with profile.lease_context() as context:
+            assert len(context.pages) == tabs_before  # the run's tab was closed
+    finally:
+        await profile.stop()
+
+
+async def test_a_profile_shares_its_session_between_runs(tmp_path, mock_site):
+    profile = ChromeProfileDriver(tmp_path / "profile")
+    await start_or_skip(profile)
+    try:
+        async with profile.lease_context() as first:
+            await first.add_cookies([{"name": "login", "value": "abc", "url": mock_site}])
+        async with profile.lease_context() as second:
+            assert [c["name"] for c in await second.cookies()] == ["login"]
+    finally:
+        await profile.stop()
+
+
+async def test_a_profile_login_survives_a_restart(tmp_path, mock_site):
+    directory = tmp_path / "profile"
+    cookie = {"name": "login", "value": "abc", "url": mock_site, "expires": time.time() + 3600}
+
+    first = ChromeProfileDriver(directory)
+    await start_or_skip(first)
+    try:
+        async with first.lease_context() as context:
+            await context.add_cookies([cookie])
+    finally:
+        await first.stop()
+
+    second = ChromeProfileDriver(directory)  # a new Chrome on the same profile directory
+    await start_or_skip(second)
+    try:
+        async with second.lease_context() as context:
+            assert [c["name"] for c in await context.cookies()] == ["login"]
+    finally:
+        await second.stop()
+
+
+async def test_a_profile_driver_reports_when_its_browser_dies(tmp_path):
+    profile = ChromeProfileDriver(tmp_path / "profile")
+    await start_or_skip(profile)
+    try:
+        assert profile.is_alive()
+        await profile._context.close()  # the context closing is how Playwright reports a crash
+        assert not profile.is_alive()
+    finally:
+        await profile.stop()
+    assert not profile.is_alive()
+
+
+async def test_leasing_from_a_driver_that_was_never_started_is_a_clear_error(tmp_path):
+    for driver in (ChromeDriver(), ChromeProfileDriver(tmp_path / "p")):
+        with pytest.raises(RuntimeError, match="not started"):
+            async with driver.lease_context():
+                pass
