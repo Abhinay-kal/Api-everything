@@ -6,7 +6,7 @@
     api-everything login PROFILE       sign in by hand once, for `profile:<name>` recipes
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
-3 Chrome could not be started or the login could not proceed.
+3 the browser could not be started or the login could not proceed.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from api_everything.check import (
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
+from api_everything.pool import Pool
 from api_everything.recipe.loader import (
     LoadedRecipes,
     RecipeLoadError,
@@ -71,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = commands.add_parser(
         "serve",
         help="run the daemon",
-        description="Start the HTTP daemon: a warm pool of real Chrome browsers serving "
+        description="Start the HTTP daemon: a warm pool of browsers serving "
         "recipes on /v1. The address and every limit come from the config file.",
     )
     _add_common(serve)
@@ -180,30 +181,52 @@ def _serve(args: argparse.Namespace) -> int:
     runs.addHandler(handler)
     runs.setLevel(logging.INFO)
 
-    profile_recipes = [n for n, r in loaded.recipes.items() if r.profile_name]
-    print(
-        f"api-everything {__version__}: {len(loaded.recipes)} recipe(s), listening on "
-        f"http://{config.server.host}:{config.server.port}",
-        flush=True,
-    )
-    if profile_recipes and config.token is None:
+    return asyncio.run(_serve_async(config, loaded))
+
+
+async def _serve_async(config: Config, loaded: LoadedRecipes) -> int:
+    """Start the browser first, then the HTTP server, so a missing browser is one clear line.
+
+    Starting the pool before uvicorn means a browser that cannot launch (for example Chromium
+    that was never downloaded) is reported here and the daemon never claims to be listening.
+    """
+    pool = Pool(config)
+    try:
+        await pool.start()
+    except RunError as exc:
+        print(f"cannot start: {exc.message}", file=sys.stderr)
+        return 3
+    try:
+        profile_recipes = [n for n, r in loaded.recipes.items() if r.profile_name]
         print(
-            f"note: no API token is set, so these logged-in recipes will be refused: "
-            f"{', '.join(sorted(profile_recipes))}. Set API_EVERYTHING_TOKEN to enable them.",
+            f"api-everything {__version__}: {len(loaded.recipes)} recipe(s), listening on "
+            f"http://{config.server.host}:{config.server.port}",
             flush=True,
         )
-    try:
-        uvicorn.run(
-            create_app(config, loaded),
+        if profile_recipes and config.token is None:
+            print(
+                f"note: no API token is set, so these logged-in recipes will be refused: "
+                f"{', '.join(sorted(profile_recipes))}. Set API_EVERYTHING_TOKEN to enable them.",
+                flush=True,
+            )
+        await serve_until_stopped(create_app(config, loaded, pool=pool), config)
+    finally:
+        await pool.stop()
+    return 0
+
+
+async def serve_until_stopped(app, config: Config) -> None:
+    """Run uvicorn until Ctrl-C or a termination signal. Its access log is always off."""
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
             host=config.server.host,
             port=config.server.port,
             access_log=False,
             log_level="warning",
         )
-    except RunError as exc:  # Chrome would not start during startup
-        print(f"cannot start: {exc.message}", file=sys.stderr)
-        return 3
-    return 0
+    )
+    await server.serve()
 
 
 async def _check(config: Config, loaded: LoadedRecipes, recipes) -> list:

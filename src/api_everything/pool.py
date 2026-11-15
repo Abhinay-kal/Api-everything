@@ -31,7 +31,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from api_everything.config import Config
-from api_everything.driver import BrowserDriver, ChromeDriver, ChromeProfileDriver, Lease
+from api_everything.driver import (
+    BrowserDriver,
+    BrowserNotInstalled,
+    ChromeProfileDriver,
+    Lease,
+    shared_driver_class,
+)
 from api_everything.engine import RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
@@ -192,6 +198,11 @@ class _BrowserHolder:
         new = _Browser(self._factory(), now, self._warm_leases)
         try:
             await new.driver.start()
+        except BrowserNotInstalled as exc:
+            # Retrying cannot install a browser, so there is no backoff: every run says so.
+            if self._exclusive:
+                self._current = None
+            raise RunError("browser_not_installed", str(exc), http_status=503) from exc
         except Exception as exc:
             self._failures += 1
             backoff = min(2.0 ** (self._failures - 1), MAX_RESTART_BACKOFF)
@@ -289,7 +300,7 @@ class Pool:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._config = config
-        self._driver_factory = driver_factory or ChromeDriver
+        self._driver_factory = driver_factory or shared_driver_class(config.browser)
         self._profile_factory = profile_driver_factory or ChromeProfileDriver
         self._runner = runner
         self._clock = clock
