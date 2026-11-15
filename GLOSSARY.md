@@ -32,6 +32,10 @@ _Avoid_: Filter, selector, interceptor
 A pluggable source of browsers: your installed Chrome, Playwright's managed Chromium, or a Chrome the user started with `api-everything chrome` and the daemon attaches to (an *attached profile*). The `browser` setting picks the one for the shared lane.
 _Avoid_: Backend, engine, browser type
 
+**MCP bridge**:
+The `api-everything mcp` program an AI agent launches over stdio. It offers each exposed recipe as a tool and forwards calls to a running daemon; it owns no browser.
+_Avoid_: MCP server (it serves tools, but the daemon is the server that does the work)
+
 **Pool**:
 The bounded set of leases the daemon keeps ready, backed by warm browsers, and hands out to runs.
 _Avoid_: Cluster, farm

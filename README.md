@@ -47,6 +47,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
+| `api-everything mcp` | Let an AI agent call your recipes as tools over MCP (see below) |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
@@ -123,6 +124,39 @@ this machine that can reach that port can control that Chrome, which is why only
 addresses are accepted. It is still an automated browser and does not hide that: sites that
 block automation can block it too. If it is closed, runs answer `503 browser_unavailable` with
 the command to start it again.
+
+## Use it from an AI agent (MCP)
+
+`api-everything mcp` is an [MCP](https://modelcontextprotocol.io) server on stdio. It is a thin
+bridge to a **running daemon**: each recipe becomes one tool with typed parameters, and a call
+goes to the daemon's `/v1` API, so the browsers, rate limits and token are shared. It never
+starts a daemon or a browser.
+
+```bash
+uv run api-everything serve     # in one terminal, and leave it running
+# Claude Code:
+claude mcp add api-everything -- uv run --project /path/to/api-everything api-everything mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "api-everything": {
+      "command": "uv",
+      "args": ["run", "--project", "/path/to/api-everything", "api-everything", "mcp"]
+    }
+  }
+}
+```
+
+By default an agent is offered only recipes that are `stable` and need no login. Add
+`--include-experimental` for experimental ones and `--include-profiles` for logged-in recipes,
+which run as your account, so turn that on only on purpose. If the daemon uses an API token, give
+the bridge the same one with `API_EVERYTHING_TOKEN_FILE` (a path to a file holding it) rather than
+pasting the token into an app's config. If the daemon is not running, the bridge still starts and
+tells the agent to start it. The tool list comes from the daemon, so new recipes appear without restarting the bridge.
 
 ## Safe by default
 

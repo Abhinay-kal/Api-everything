@@ -79,6 +79,13 @@ depend on promotion, not on the code.
   `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
   everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
   `503 browser_unavailable` naming the command, retried with the usual capped backoff.
+- MCP bridge (added after v0.1; ADR 0005): `api-everything mcp` runs an MCP server on stdio that
+  calls a running daemon's `/v1` API. One tool per recipe, with a typed parameter schema built
+  from `GET /v1/recipes`. By default it offers only `status: stable`, `session: none` recipes;
+  `--include-experimental` and `--include-profiles` opt in. It never starts a daemon: with none
+  running it still starts and offers one tool, `api_everything_not_running`, whose description
+  and every call say how to start it. Tool results are the recipe's JSON plus a `meta` line;
+  failures carry the daemon's error code and any wait time.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.
   A running daemon holds its profile directory (a second Chrome cannot open it), so
@@ -279,7 +286,7 @@ depend on promotion, not on the code.
 
 - A browser that hides automation (never planned: the managed Chromium and attached Chrome are
   plain automated browsers)
-- Record-to-YAML and MCP server (v0.3)
+- Record-to-YAML (v0.3, second PR)
 - Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
 - CAPTCHA solving of any kind

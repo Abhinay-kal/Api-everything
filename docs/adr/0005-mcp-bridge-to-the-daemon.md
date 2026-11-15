@@ -1,0 +1,43 @@
+# An MCP bridge to the daemon, one tool per recipe, safe by default
+
+Agents such as Claude call tools over the Model Context Protocol (MCP). `api-everything mcp` is an
+MCP server on stdio that offers recipes as tools. It is a thin bridge to a running daemon: a tool
+call becomes `POST /v1/run/{recipe}`, so the warm Chrome pool, per-domain rate limits, API token
+and logged-in profiles are the daemon's and are shared, not duplicated. Each exposed recipe is one
+tool (`reddit.search` becomes `reddit_search`) whose parameter schema and description come from
+`GET /v1/recipes`, so new recipes appear without code changes or a restart.
+
+Decisions:
+
+- **Bridge, not a second pool.** A profile's Chrome can be opened by one process only, so a
+  second pool next to `serve` would clash on logged-in profiles, and two pools mean two rate
+  limiters for the same site. The bridge needs the daemon running and says so when it is not.
+- **Never starts a daemon.** Spawning Chrome and a server as a side effect of an agent app
+  opening would hide a process and its lifecycle. With no daemon the bridge still starts (agent
+  apps often show only a generic failure for a server that exits) and offers one tool,
+  `api_everything_not_running`, whose description and every call explain how to start it. The
+  next tool-list request re-reads the daemon, so tools appear when it does.
+- **Safe by default.** Only `status: stable` recipes with `session: none` are offered.
+  Experimental recipes and logged-in `profile:` recipes (which would act as the user on an
+  account) need `--include-experimental` and `--include-profiles`. A call is checked against the
+  same filter, so guessing a hidden tool's name does not run it.
+- **The daemon stays the authority.** The bridge builds only a basic JSON Schema (types,
+  required, defaults). Patterns, lengths, rate limits and deadlines are enforced by the daemon,
+  and its errors (`invalid_params`, `queue_full`, `rate_limited`, `login_required`) reach the agent
+  with their code and wait time.
+- **Results** are the recipe's JSON as text plus a separate `meta` line, which every client can
+  read. Tools are annotated read-only and open-world: recipes only read, from outside sites.
+
+Considered and rejected: a bridge that owns its own pool (clashes above); auto-starting the
+daemon (hidden processes, ports, profile lock); an MCP endpoint inside the daemon (a new network
+surface on the daemon, and most agent apps launch stdio servers anyway); two generic tools
+`list_recipes` and `run_recipe` (the agent gets no typed schema per recipe, so wrong calls are
+likelier); exposing every recipe by default (an agent could run a logged-in recipe as the user
+without that being a deliberate choice on the MCP side).
+
+Consequences, stated plainly: the bridge forwards whatever values an agent sends, so a hostile or
+confused agent can use any exposed recipe up to the daemon's limits; that is why logged-in recipes
+are opt-in. A token given to the bridge travels in the agent app's environment, so prefer
+`API_EVERYTHING_TOKEN_FILE`. The SDK is the official `mcp` package (version 2.x, a newer major than
+much existing documentation); it was used through its public `Server`, `stdio_server` and
+`Client` classes and verified against a real stdio subprocess. Linux and CI are not verified.
