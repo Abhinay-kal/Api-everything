@@ -1,0 +1,46 @@
+# Search one subreddit for a query. Public posts only; no login.
+#
+# STATUS: experimental. Last checked 2026-11-15: Reddit answers HTTP 403 (an HTML block page) to
+# automated Chrome from the author's machine, both headless and with a visible window. The
+# recipe is correct in shape (Reddit serves the JSON behind its search page at the page's
+# `.json` address, so the capture is the document response), but it will not pass its check
+# unless Reddit lets your browser through. This project does not evade bot detection, so this
+# recipe is shipped as a reference for how a recipe looks, not as a working integration.
+#
+# Reddit's terms restrict automated access. Use it sparingly and with your own judgement.
+schema_version: 1
+name: reddit.search
+recipe_version: "1"
+status: experimental
+description: >-
+  EXPERIMENTAL, blocked by Reddit (HTTP 403) for automated Chrome when last checked. Search a
+  subreddit for a query and return Reddit's JSON listing of matching posts.
+session: none
+
+params:
+  subreddit:
+    type: string
+    pattern: '[A-Za-z0-9_]{2,21}'
+    description: The subreddit name, without the r/ prefix.
+  q:
+    type: string
+    max_length: 100
+    description: What to search for.
+
+url: "https://www.reddit.com/r/{{subreddit}}/search.json?q={{q}}&restrict_sr=1&sort=relevance&limit=10"
+
+matcher:
+  url_regex: 'reddit\.com/r/[^/]+/search\.json'
+
+collect: first
+
+check:
+  params:
+    subreddit: python
+    q: asyncio
+  expect:
+    - path: "$.data.children"
+      non_empty: true
+      type: list
+    - path: "$.data.children[*].data.title"
+      type: string

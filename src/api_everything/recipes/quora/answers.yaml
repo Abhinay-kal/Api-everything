@@ -1,0 +1,46 @@
+# The answers on one public Quora question page. Needs a logged-in profile.
+#
+# STATUS: experimental and UNVERIFIED. Last checked 2026-11-15: Quora answers HTTP 403 with a
+# Cloudflare "Just a moment... security verification" page to automated Chrome from the author's
+# machine, so no data call was ever observed and the `matcher` below is a PLACEHOLDER, not a
+# confirmed endpoint. This project does not solve CAPTCHAs or evade bot detection.
+#
+# How it is meant to be used: stop the daemon, run `api-everything login quora --url
+# https://www.quora.com/` and pass any verification yourself in the visible Chrome, then open
+# a question in that window and use DevTools (Network tab, Fetch/XHR) to find the call that
+# carries the answers. Replace the `matcher` and `check` below with what you see, then remove
+# the experimental status. See docs/RECIPES.md.
+#
+# Quora's terms forbid automated access. Only use your own account, sparingly, and at your own
+# risk.
+schema_version: 1
+name: quora.answers
+recipe_version: "0"
+status: experimental
+description: >-
+  EXPERIMENTAL and UNVERIFIED starter recipe: blocked by Cloudflare when last checked, so its
+  matcher is a placeholder. Meant to return the answers on one Quora question once adapted.
+session: profile:quora
+
+params:
+  slug:
+    type: string
+    pattern: '[A-Za-z0-9-]{3,250}'
+    description: >-
+      The question's address slug, the last part of its URL, for example
+      How-do-I-learn-Python-as-a-beginner-with-zero-experience.
+
+url: "https://www.quora.com/{{slug}}"
+
+# Placeholder: Quora's internal data calls went through GraphQL when last seen by others, but
+# this has not been confirmed here. Replace it with the real call.
+matcher:
+  url_regex: 'quora\.com/graphql'
+
+collect: first
+
+check:
+  params:
+    slug: How-do-I-learn-Python-as-a-beginner-with-zero-experience
+  expect:
+    - path: "$.data"

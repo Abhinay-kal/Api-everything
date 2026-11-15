@@ -113,6 +113,9 @@ class Recipe(BaseModel):
     # The author's own revision label; free-form.
     recipe_version: str = "1"
     description: str = ""
+    # `experimental` recipes are known not to work reliably (a site blocks automated access,
+    # or the recipe is unverified). `check --all` skips them unless asked.
+    status: Literal["stable", "experimental"] = "stable"
     # Whose identity the run uses: `none` (a fresh isolated context, no saved login) or
     # `profile:<name>` (a named persistent profile the operator signed in to by hand).
     session: str = "none"

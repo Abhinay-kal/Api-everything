@@ -173,6 +173,7 @@ def _summary(recipe) -> dict[str, Any]:
     return {
         "name": recipe.name,
         "description": recipe.description,
+        "status": recipe.status,
         "session": recipe.session,
         "collect": recipe.collect,
         "uses_eval": recipe.uses_eval,

@@ -89,6 +89,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --all, also check recipes that point at this machine (the mock-site demo)",
     )
+    check.add_argument(
+        "--include-experimental",
+        action="store_true",
+        help="with --all, also check experimental recipes (they may hit sites that block bots)",
+    )
     _add_common(check)
 
     login = commands.add_parser(
@@ -133,7 +138,10 @@ def _validate(args: argparse.Namespace) -> int:
     _, loaded = loaded_or_code
     print(f"OK: {len(loaded.recipes)} recipe(s) valid")
     for name in sorted(loaded.recipes):
-        flags = " [eval]" if loaded.recipes[name].uses_eval else ""
+        recipe = loaded.recipes[name]
+        flags = (" [eval]" if recipe.uses_eval else "") + (
+            " [experimental]" if recipe.status == "experimental" else ""
+        )
         print(f"  {name}{flags}  ({loaded.sources[name]})")
     return 0
 
@@ -216,13 +224,20 @@ def _check_command(args: argparse.Namespace) -> int:
     config, loaded = loaded_or_code
     try:
         recipes = select_recipes(
-            loaded, args.names, everything=args.all, include_local=args.include_local
+            loaded,
+            args.names,
+            everything=args.all,
+            include_local=args.include_local,
+            include_experimental=args.include_experimental,
         )
     except CheckSelectionError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if not recipes:
-        print("nothing to check (use --include-local to include recipes for this machine)")
+        print(
+            "nothing to check (--include-local adds recipes for this machine, "
+            "--include-experimental adds experimental ones)"
+        )
         return 0
     try:
         results = asyncio.run(_check(config, loaded, recipes))

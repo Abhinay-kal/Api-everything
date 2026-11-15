@@ -39,9 +39,14 @@ def test_a_valid_recipe_loads_and_remembers_its_file(tmp_path):
     assert loaded.sources["shop.search"] == path
 
 
-def test_the_bundled_recipes_are_valid():
+def test_the_bundled_recipes_are_valid_and_the_blocked_ones_are_labelled_experimental():
     loaded = load_recipes(bundled_recipes_dir())
-    assert "mock.items" in loaded.recipes
+    assert {"mock.items", "reddit.search", "quora.answers"} <= set(loaded.recipes)
+    assert loaded.recipes["mock.items"].status == "stable"
+    # Both real sites blocked automated Chrome when last checked, so they must say so.
+    for name in ("reddit.search", "quora.answers"):
+        assert loaded.recipes[name].status == "experimental"
+    assert loaded.recipes["quora.answers"].profile_name == "quora"
 
 
 def test_a_user_recipe_overrides_a_bundled_one_by_name(tmp_path):

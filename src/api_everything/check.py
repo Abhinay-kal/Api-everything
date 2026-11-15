@@ -55,6 +55,7 @@ def select_recipes(
     *,
     everything: bool,
     include_local: bool,
+    include_experimental: bool = False,
 ) -> list[Recipe]:
     names = list(names)
     if names and everything:
@@ -67,7 +68,11 @@ def select_recipes(
             raise CheckSelectionError(f"unknown recipe(s): {', '.join(unknown)}")
         return [loaded.recipes[name] for name in names]
     chosen = [loaded.recipes[name] for name in sorted(loaded.recipes)]
-    return chosen if include_local else [r for r in chosen if not is_local(r)]
+    if not include_local:
+        chosen = [r for r in chosen if not is_local(r)]
+    if not include_experimental:
+        chosen = [r for r in chosen if r.status != "experimental"]
+    return chosen
 
 
 async def check_recipes(recipes: Iterable[Recipe], run: Runner) -> list[CheckResult]:

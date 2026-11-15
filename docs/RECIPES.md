@@ -52,6 +52,7 @@ check:
 | `name` | yes | `<site>.<endpoint>`, lowercase. Must match the file path `<site>/<endpoint>.yaml`. |
 | `recipe_version` | no | Your own revision label; free text. |
 | `description` | no | Shown by `GET /v1/recipes`. |
+| `status` | no | `stable` (default) or `experimental`: known not to work reliably, for example because the site blocks automated access. `check --all` skips experimental recipes unless you pass `--include-experimental`. |
 | `session` | no | `none` (default: a fresh isolated browser context) or `profile:<name>` (a persistent profile you signed in to by hand). |
 | `params` | no | The inputs a caller may pass. See below. |
 | `url` | yes | The page to open. Must start with a literal `http://` or `https://` and host. |

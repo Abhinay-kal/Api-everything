@@ -135,6 +135,30 @@ def test_check_needs_names_or_all_and_rejects_unknown_recipes(capsys):
     assert main(["check", "mock.items", "--all"]) == 2
 
 
+def test_validate_flags_experimental_recipes(capsys):
+    assert main(["validate"]) == 0
+    out = capsys.readouterr().out
+    assert "reddit.search [experimental]" in out and "quora.answers [experimental]" in out
+    assert "mock.items  (" in out  # the stable demo carries no flag
+
+
+def test_check_all_includes_experimental_recipes_only_when_asked(monkeypatch, capsys):
+    import api_everything.cli as cli
+    from api_everything.check import CheckResult
+
+    seen = []
+
+    async def fake_check(config, loaded, recipes):
+        seen.append([r.name for r in recipes])
+        return [CheckResult(r.name, True, "ok", 1) for r in recipes]
+
+    monkeypatch.setattr(cli, "_check", fake_check)
+    assert main(["check", "--all"]) == 0  # nothing left: mock is local, the others experimental
+    assert seen == []
+    assert main(["check", "--all", "--include-experimental"]) == 0
+    assert seen == [["quora.answers", "reddit.search"]]
+
+
 def test_check_all_skips_recipes_for_this_machine_unless_asked(capsys):
     assert main(["check", "--all"]) == 0  # only the bundled demo, which points at localhost
     assert "nothing to check" in capsys.readouterr().out

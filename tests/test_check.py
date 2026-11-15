@@ -28,10 +28,11 @@ from api_everything.server import create_app
 pytestmark = pytest.mark.timeout(30)
 
 
-def make(name="shop.search", host="example.com", expect=None, params=None) -> Recipe:
+def make(name="shop.search", host="example.com", expect=None, params=None, status="stable"):
     data = {
         "schema_version": 1,
         "name": name,
+        "status": status,
         "url": f"https://{host}/s" + ("?q={{q}}" if params else ""),
         "matcher": {"url_regex": "/api"},
         "check": {
@@ -66,6 +67,18 @@ def test_all_means_every_recipe_except_ones_pointing_at_this_machine():
     assert [r.name for r in chosen] == ["a.one", "c.three"]
     everything = select_recipes(loaded, [], everything=True, include_local=True)
     assert [r.name for r in everything] == ["a.one", "c.three", "mock.items"]
+
+
+def test_all_skips_experimental_recipes_unless_asked_but_naming_one_runs_it():
+    loaded = loaded_with(make("a.stable"), make("b.blocked", status="experimental"))
+    default = select_recipes(loaded, [], everything=True, include_local=False)
+    assert [r.name for r in default] == ["a.stable"]
+    asked = select_recipes(
+        loaded, [], everything=True, include_local=False, include_experimental=True
+    )
+    assert [r.name for r in asked] == ["a.stable", "b.blocked"]
+    named = select_recipes(loaded, ["b.blocked"], everything=False, include_local=False)
+    assert [r.name for r in named] == ["b.blocked"]
 
 
 def test_naming_a_local_recipe_checks_it_even_without_include_local():

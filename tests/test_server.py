@@ -273,6 +273,7 @@ async def test_the_recipe_listing_shows_params_session_and_flags():
         "type": "string", "required": True, "default": None, "description": "",
     }
     assert by_name["shop.search"]["session"] == "none"
+    assert by_name["shop.search"]["status"] == "stable"
 
 
 async def test_a_recipe_definition_is_returned_and_unknown_is_404():

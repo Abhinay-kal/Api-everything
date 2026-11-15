@@ -72,6 +72,13 @@ def test_accept_status_replaces_the_default():
 # --- session ----------------------------------------------------------------------------
 
 
+def test_status_is_stable_by_default_and_may_be_experimental():
+    assert make().status == "stable"
+    assert make(status="experimental").status == "experimental"
+    with pytest.raises(ValidationError, match="status"):
+        make(status="beta")
+
+
 def test_session_none_has_no_profile_and_profile_sessions_name_one():
     assert make().profile_name is None
     recipe = make(session="profile:quora")
