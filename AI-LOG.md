@@ -1,3 +1,11 @@
+## 2026-11-15 14:30 | Claude Code | v0.1 step 3: pool, queue backpressure, rate limiter, profile lanes
+- Changed: pool.py, ratelimit.py, driver/profile.py (+ liveness, lease_context rename), engine.py (closes its tab), recipe schema/loader/config (profile sessions, allow_eval_in_profiles), docs/PRD.md (error-code table, known gaps), pytest-timeout dependency, tests (pool, ratelimit, drivers, pool_chrome)
+- Why: step 3 of the approved plan: bounded concurrency with a bounded queue, one deadline over every phase, per-domain limits, Chrome recycling and crash recovery, and persistent-profile lanes
+- Verify: `export UV_PROJECT_ENVIRONMENT=~/.venvs/api-everything && uv run ruff check && uv run pytest`. Ran: lint clean; 172 browser-free tests passed; 9 real-Chrome tests passed (8 concurrent runs on one Chrome, recovery after Chrome was killed, profile run); 2 loosened engine tests passed. Did NOT re-run the whole suite in one go (it takes several minutes on this machine)
+- Undo: delete branch feature/pool-and-limits (stacked on feature/recipe-actions-params)
+- Risks/unknown: the machine's load average was above 170, so timings are not representative (benchmarks need a quiet machine); mutation checks on the pool (3 deliberate bugs) were all caught; RSS stats, per-recipe deadline and login_required are not done yet (listed in the PRD); GitHub CI still unverified
+- Git: branch feature/pool-and-limits (base feature/recipe-actions-params); PR to follow
+
 ## 2026-11-15 13:10 | Claude Code | v0.1 step 2b: params, actions, collect modes, extract, hooks, loader, validate
 - Changed: recipe/{params,actions,jsonpath,loader,schema}.py, errors.py, hooks.py, engine.py (rewritten), mock_site/app.py (interactive page + feed), recipes/mock/items.yaml, cli.py (validate), config.py + example (hooks_dir), tests (4 new files), README dev note, jsonpath-ng dependency
 - Why: the rest of step 2 of the approved plan: everything a recipe needs except the pool, server and live recipes
