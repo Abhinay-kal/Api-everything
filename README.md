@@ -29,7 +29,16 @@ Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run pytest
 uv run ruff check
+uv run api-everything validate   # load and check every recipe, then exit
 ```
+
+The browser tests use your installed Google Chrome (or `uv run playwright install chrome`).
+
+If your project folder is synced by iCloud Drive (macOS "Desktop & Documents"), keep the
+virtualenv outside it, for example `export UV_PROJECT_ENVIRONMENT=~/.venvs/api-everything`.
+Synced files can be marked `hidden` (Python then silently skips the editable install) or
+`dataless` (reading them blocks while macOS downloads them), which looks like missing
+imports or tests that hang.
 
 ## License
 
