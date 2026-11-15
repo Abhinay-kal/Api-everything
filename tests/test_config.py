@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from api_everything.config import ConfigError, load_config
+from api_everything.config import AttachProfile, ConfigError, load_config
 
 EXAMPLE = Path(__file__).parent.parent / "api-everything.example.yaml"
 
@@ -193,3 +193,45 @@ def test_env_key_cannot_mix_a_value_and_a_section():
     }
     with pytest.raises(ConfigError):
         load_config(env=env)
+
+
+def test_a_profile_may_be_a_folder_or_an_attach_address(tmp_path):
+    path = write(
+        tmp_path,
+        f"profiles:\n  quora: {tmp_path}/q\n  reddit:\n    attach: http://127.0.0.1:9333\n",
+    )
+    cfg = load_config(path, env={})
+    assert cfg.profile_attach("quora") is None and cfg.profile_dir("quora") == tmp_path / "q"
+    attach = cfg.profile_attach("reddit")
+    assert isinstance(attach, AttachProfile) and attach.port == 9333
+    assert attach.url == "http://127.0.0.1:9333"
+    # an attached profile still has a folder: where `api-everything chrome` keeps it
+    assert cfg.profile_dir("reddit") == Path("~/.api-everything/profiles/reddit").expanduser()
+    assert cfg.profile_attach("never-mentioned") is None
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://example.com:9222",  # not this machine
+        "http://192.168.1.5:9222",
+        "http://0.0.0.0:9222",
+        "http://127.0.0.1",  # no port
+        "https://127.0.0.1:9222",
+        "ws://127.0.0.1:9222",
+        "http://127.0.0.1:9222/json",
+        "http://127.0.0.1:9222?x=1",
+        "127.0.0.1:9222",
+        "",
+    ],
+)
+def test_an_attach_address_must_be_this_machine_with_a_port(tmp_path, address):
+    path = write(tmp_path, f"profiles:\n  reddit:\n    attach: '{address}'\n")
+    with pytest.raises(ConfigError, match="attach"):
+        load_config(path, env={})
+
+
+def test_an_attach_profile_rejects_unknown_keys(tmp_path):
+    path = write(tmp_path, "profiles:\n  reddit:\n    attach: http://[::1]:9222\n    port: 1\n")
+    with pytest.raises(ConfigError):
+        load_config(path, env={})

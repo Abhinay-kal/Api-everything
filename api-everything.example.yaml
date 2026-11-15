@@ -42,6 +42,13 @@ rate_limit:              # default token bucket, applied per domain
 #     burst: 1000
 #     max_wait_seconds: 0
 
+# Logged-in profiles. A plain path means the daemon launches Chrome on that folder; an `attach`
+# address means a Chrome you start with `api-everything chrome <name>` (this machine only).
+# profiles:
+#   quora: ~/.api-everything/profiles/quora
+#   reddit:
+#     attach: http://127.0.0.1:9222
+
 # recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
 # hooks_dir: ~/my-hooks              # <name>.py files defining transform(data, params)
 # profiles_dir: ~/.api-everything/profiles

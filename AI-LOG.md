@@ -1,3 +1,11 @@
+## 2026-11-16 12:10 | Claude Code | v0.2 PR 2: attach to a Chrome you start (`attach:` profiles, `chrome` command)
+- Changed: config.py (AttachProfile, profile_attach), driver/attach.py (new), chrome_cmd.py (new), pool.py (attach lanes, clearer messages), cli.py (`chrome`), login.py, tests (test_attach.py, config, pool), README, PRD, ROADMAP, GLOSSARY, RECIPES, example config, ADR 0004, reddit recipe header
+- Why: second approved v0.2 PR: let a logged-in profile run on a long-lived Chrome the user set up and signed in; no disguise of automation
+- Verify: `uv run ruff check && uv run pytest` -> 356 passed (before the last doc edits; docs tests re-run: pass), none skipped; real headless Chrome tests (attach, tabs kept, Chrome left open, reconnect), two mutation checks; one live check of reddit.search through an attached Chrome: HTTP 403
+- Undo: revert the commits after 7b77f6b on feature/cdp-attach (stacked on PR 7); with no `attach:` profile nothing changes
+- Risks/unknown: stacked on PR 7, merge it first; Linux/CI unverified; quora.answers not attempted (needs a human sign-in and Cloudflare check); the attach port is reachable by any local program; a visible `chrome` window was only started headless in tests
+- Git: branch feature/cdp-attach (from feature/chromium-driver)
+
 ## 2026-11-16 10:30 | Claude Code | v0.2 PR 1: `browser: chrome | chromium` setting and a managed-Chromium driver
 - Changed: driver/chrome.py (ChromeDriver + ChromiumDriver, BrowserNotInstalled), config.py, pool.py (driver per setting, fail-fast browser_not_installed), cli.py (pool starts before uvicorn), bench/ (--browser), CI install step, tests (config, pool, drivers, server, cli), README, PRD, ROADMAP, GLOSSARY, ADR 0003
 - Why: the daemon could not run without Google Chrome; PR 1 of the approved v0.2 plan adds Playwright's managed Chromium for the shared lane (no disguise of automation)

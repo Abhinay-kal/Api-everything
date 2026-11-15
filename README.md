@@ -46,6 +46,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
+| `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
@@ -56,7 +57,7 @@ Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{nam
 | Recipe | Status | Last checked | Result |
 |---|---|---|---|
 | `mock.items` | stable | 2026-11-15 | Passes (the local demo site) |
-| `reddit.search` | experimental | 2026-11-15 | HTTP 403 block page for automated Chrome, headless and with a visible window |
+| `reddit.search` | experimental | 2026-11-16 | HTTP 403 block page for automated Chrome: headless, with a visible window, and through an attached Chrome (fresh profile) |
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
 The agreed rule was: a reference recipe must pass its live check five times in a row, or ship
@@ -99,6 +100,29 @@ and load it with `launchctl load`:
 Both examples follow the standard formats but have not been run under a real scheduler by the
 author. A recipe that is blocked by its site (the experimental ones) is skipped unless you add
 `--include-experimental`.
+
+## Attaching to a Chrome you start
+
+For a logged-in profile you can start the Chrome yourself and let the daemon attach to it,
+instead of the daemon launching one:
+
+```yaml
+profiles:
+  reddit:
+    attach: http://127.0.0.1:9222   # this machine only; pick any free port
+```
+
+```bash
+uv run api-everything chrome reddit   # a visible Chrome on its own folder; sign in by hand
+uv run api-everything serve           # attaches to it; stopping the daemon leaves it open
+```
+
+Things to know. It is **not** your everyday Chrome: Chrome 136 and later ignores remote
+debugging on the default profile, so this is a separate Chrome with its own folder. Anything on
+this machine that can reach that port can control that Chrome, which is why only loopback
+addresses are accepted. It is still an automated browser and does not hide that: sites that
+block automation can block it too. If it is closed, runs answer `503 browser_unavailable` with
+the command to start it again.
 
 ## Safe by default
 

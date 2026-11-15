@@ -153,7 +153,9 @@ logged_out_url_regex: '/login'
    without one, even on localhost.
 
 A profile runs one request at a time. If the session expires, the run fails with
-`login_required` and the message names the exact `login` command.
+`login_required` and the message names the exact `login` command. (A profile set up with
+`attach:` in the config uses `api-everything chrome <name>` instead, and the daemon can keep
+running: see the README.)
 
 ## The check block
 

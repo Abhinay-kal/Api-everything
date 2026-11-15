@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from api_everything.driver.attach import BrowserNotRunning, ChromeAttachDriver
 from api_everything.driver.base import BrowserDriver, Lease
 from api_everything.driver.chrome import (
     CHROMIUM_INSTALL_COMMAND,
@@ -26,6 +27,8 @@ __all__ = [
     "BrowserChoice",
     "BrowserDriver",
     "BrowserNotInstalled",
+    "BrowserNotRunning",
+    "ChromeAttachDriver",
     "ChromeDriver",
     "ChromeProfileDriver",
     "ChromiumDriver",

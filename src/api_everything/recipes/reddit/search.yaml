@@ -4,7 +4,9 @@
 # automated Chrome from the author's machine, both headless and with a visible window. The
 # recipe is correct in shape (Reddit serves the JSON behind its search page at the page's
 # `.json` address, so the capture is the document response), but it will not pass its check
-# unless Reddit lets your browser through. This project does not evade bot detection, so this
+# unless Reddit lets your browser through. Re-checked 2026-11-16 through a Chrome attached with
+# `api-everything chrome` (fresh profile, visible window): still HTTP 403. This project does not
+# evade bot detection, so this
 # recipe is shipped as a reference for how a recipe looks, not as a working integration.
 #
 # Reddit's terms restrict automated access. Use it sparingly and with your own judgement.

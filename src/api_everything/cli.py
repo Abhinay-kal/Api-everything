@@ -4,6 +4,7 @@
     api-everything serve               run the daemon
     api-everything check NAME... | --all   run recipes' live checks
     api-everything login PROFILE       sign in by hand once, for `profile:<name>` recipes
+    api-everything chrome PROFILE      start the Chrome an attached profile connects to
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
 3 the browser could not be started or the login could not proceed.
@@ -32,6 +33,7 @@ from api_everything.check import (
     run_locally,
     select_recipes,
 )
+from api_everything.chrome_cmd import ChromeCommandError, start_chrome
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
@@ -106,6 +108,17 @@ def build_parser() -> argparse.ArgumentParser:
     login.add_argument("profile", help="profile name (lowercase letters, digits, - and _)")
     login.add_argument("--url", help="a page to open, for example the site's login page")
     _add_common(login, recipes=False)
+
+    chrome = commands.add_parser(
+        "chrome",
+        help="start the Chrome an attached profile connects to",
+        description="Start a visible Chrome on an attached profile's own folder, listening on "
+        "this machine only at the port in its `attach` address. Sign in by hand and leave it "
+        "open: `serve` attaches to it. Your everyday Chrome cannot be used for this.",
+    )
+    chrome.add_argument("profile", help="profile name, set up with `attach:` in your config")
+    chrome.add_argument("--url", help="a page to open, for example the site's login page")
+    _add_common(chrome, recipes=False)
     return parser
 
 
@@ -297,6 +310,24 @@ def _login_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _chrome_command(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        asyncio.run(start_chrome(config, args.profile))
+    except ChromeCommandError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+    print(
+        "Sign in to the site in that window and leave it open. `api-everything serve` "
+        "attaches to it; close the window to detach."
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -305,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         "serve": _serve,
         "check": _check_command,
         "login": _login_command,
+        "chrome": _chrome_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)
