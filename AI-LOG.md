@@ -1,3 +1,11 @@
+## 2026-11-16 15:20 | Claude Code | v0.3 PR 1: MCP bridge (`api-everything mcp`)
+- Changed: mcp_bridge.py (new), cli.py (`mcp` command, lazy SDK import), pyproject.toml + uv.lock (mcp), login.py (zombie fix), tests (test_mcp_bridge.py, cli, login), README, PRD, ROADMAP, GLOSSARY, ADR 0005
+- Why: first approved v0.3 PR: let an AI agent call stable, no-login recipes as typed tools through a thin stdio bridge to the running daemon
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; real stdio subprocess against a real daemon with real Chrome; documented `uv run --project ... mcp` command run from another folder; four mutation checks (exposure filter, hidden-tool guard, list-changed publish, zombie fix)
+- Undo: revert the commits after e0aa9e3 on feature/mcp-server (the dependency goes with them); nothing changes unless `api-everything mcp` is run
+- Risks/unknown: mcp SDK added 18 packages; whether real agent apps act on list-changed is unverified; Claude Desktop snippet untried; token reaches whatever --url names; Linux/CI unverified; also fixed a flaky attach test from PR 8 (zombie process held the profile lock)
+- Git: branch feature/mcp-server, PR below
+
 ## 2026-11-16 12:10 | Claude Code | v0.2 PR 2: attach to a Chrome you start (`attach:` profiles, `chrome` command)
 - Changed: config.py (AttachProfile, profile_attach), driver/attach.py (new), chrome_cmd.py (new), pool.py (attach lanes, clearer messages), cli.py (`chrome`), login.py, tests (test_attach.py, config, pool), README, PRD, ROADMAP, GLOSSARY, RECIPES, example config, ADR 0004, reddit recipe header
 - Why: second approved v0.2 PR: let a logged-in profile run on a long-lived Chrome the user set up and signed in; no disguise of automation
