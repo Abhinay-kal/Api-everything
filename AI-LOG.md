@@ -1,3 +1,11 @@
+## 2026-11-15 00:40 | Claude Code | v0.1 step 2a: mock site, driver, recipe schema, capture engine
+- Changed: src/api_everything/{mock_site,driver,recipe}/, engine.py, tests/{conftest,test_engine,test_recipe_schema}.py, pyproject.toml + uv.lock (fastapi, uvicorn, playwright, pytest-asyncio, httpx), .github/workflows/ci.yml, docs/PRD.md (matcher note)
+- Why: vertical slice from the plan: one recipe through real Chrome end to end, proving that replaying a captured request gets 403 while capture keeps working
+- Verify: `uv run ruff check && uv run pytest` (ran 4 times: 57 tests passed each time, 10-16s, no leaked Chrome). Not verified: CI on GitHub
+- Undo: delete branch feature/recipe-engine-slice (stacked on feature/v0-1-core); nothing else depends on it yet
+- Risks/unknown: GitHub Actions runs show startup_failure for every run, including GitHub's own Dependency Graph job, so probably an account/billing issue; one earlier test run stalled and was not reproduced in 4 later runs; matcher regex searches the full URL (a loose pattern can match the page itself)
+- Git: branch feature/recipe-engine-slice (base feature/v0-1-core); commits 1aaff83..d4fc265 plus docs; PR to follow
+
 ## 2026-11-14 23:55 | Claude Code | v0.1 step 1: own repo, scaffold, config loader
 - Changed: .gitignore, pyproject.toml, .python-version, uv.lock, LICENSE (Apache-2.0), README.md, src/api_everything/{__init__,cli,config}.py, api-everything.example.yaml, tests/, .github/workflows/ci.yml
 - Why: first step of the approved v0.1 plan; config rules (loopback + token, token never in YAML, strict keys) come straight from the PRD
