@@ -38,7 +38,6 @@ from api_everything.chrome_cmd import ChromeCommandError, start_chrome
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
-from api_everything.mcp_bridge import Bridge, Exposure, serve_stdio
 from api_everything.pool import Pool
 from api_everything.recipe.loader import (
     LoadedRecipes,
@@ -350,6 +349,9 @@ def _chrome_command(args: argparse.Namespace) -> int:
 
 
 def _mcp_command(args: argparse.Namespace) -> int:
+    # Imported here: the MCP SDK is slow to import and no other command needs it.
+    from api_everything.mcp_bridge import Bridge, Exposure, serve_stdio
+
     try:
         config = load_config(args.config)
     except ConfigError as exc:

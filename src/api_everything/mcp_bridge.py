@@ -13,14 +13,16 @@ Nothing here writes to stdout: on stdio, stdout belongs to the protocol.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
 import mcp_types as types
-from mcp.server import Server
+from mcp.server import NotificationOptions, Server
 from mcp.server.stdio import stdio_server
+from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ToolsListChanged
 
 from api_everything import __version__
 
@@ -84,15 +86,16 @@ def to_tool(summary: dict[str, Any]) -> types.Tool:
         notes.append("Runs as your logged-in account.")
     notes.append("Reads the site's own JSON through a real browser; can take several seconds.")
     description = " ".join([summary.get("description") or summary["name"], *notes])
+    read_only = summary.get("session") == "none" and not summary.get("uses_eval")
     return types.Tool(
         name=tool_name(summary["name"]),
         title=summary["name"],
         description=description,
         input_schema=input_schema(summary),
         annotations=types.ToolAnnotations(
-            read_only_hint=True,
-            destructive_hint=False,
-            idempotent_hint=True,
+            # Only a recipe with no login and no custom JavaScript is certainly read-only. A
+            # logged-in or `eval` recipe can click and type as the user, so it makes no claim.
+            read_only_hint=True if read_only else None,
             open_world_hint=True,
         ),
     )
@@ -115,6 +118,10 @@ class Bridge:
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._exposure = exposure or Exposure()
         self._client = client or httpx.AsyncClient()
+        # True after a call showed the agent's tool list is out of date (see `call_tool`).
+        self.tools_stale = False
+        # Newer clients ask to be told about changes through `subscriptions/listen`.
+        self._bus = InMemorySubscriptionBus()
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -158,12 +165,21 @@ class Bridge:
     async def call_tool(
         self, name: str, arguments: dict[str, Any] | None
     ) -> types.CallToolResult:
+        self.tools_stale = False
         try:
             offered = {tool_name(s["name"]): s for s in await self.recipes()}
         except BridgeProblem as problem:
             return _error(str(problem))
         summary = offered.get(name)
         if summary is None:
+            # The daemon answers, so the agent's list is stale: it was built while the daemon
+            # was down, or recipes changed. Tell the client to list again.
+            self.tools_stale = True
+            if name == NOT_RUNNING_TOOL:
+                return _error(
+                    "the api-everything daemon is running now; the tool list has changed, "
+                    "refresh it (or reconnect this MCP server) to see the recipe tools"
+                )
             return _error(f"unknown tool {name!r}: the recipes may have changed; list tools again")
 
         params = {key: value for key, value in (arguments or {}).items() if value is not None}
@@ -192,12 +208,23 @@ class Bridge:
             ]
         )
 
+    @staticmethod
+    def options(server: Server):
+        """Tell clients the tool list can change (it follows the daemon's recipes)."""
+        return server.create_initialization_options(NotificationOptions(tools_changed=True))
+
     def server(self) -> Server:
         async def on_list_tools(ctx: Any, params: Any) -> types.ListToolsResult:
             return types.ListToolsResult(tools=await self.list_tools())
 
         async def on_call_tool(ctx: Any, params: types.CallToolRequestParams):
-            return await self.call_tool(params.name, params.arguments)
+            result = await self.call_tool(params.name, params.arguments)
+            if self.tools_stale:  # best effort: a client that ignores it can still re-list
+                with contextlib.suppress(Exception):
+                    await self._bus.publish(ToolsListChanged())  # newer protocol era
+                with contextlib.suppress(Exception):
+                    await ctx.session.send_tool_list_changed()  # handshake-era clients
+            return result
 
         return Server(
             "api-everything",
@@ -209,6 +236,7 @@ class Bridge:
             ),
             on_list_tools=on_list_tools,
             on_call_tool=on_call_tool,
+            on_subscriptions_listen=ListenHandler(self._bus),
         )
 
 
@@ -216,6 +244,6 @@ async def serve_stdio(bridge: Bridge) -> None:
     server = bridge.server()
     try:
         async with stdio_server() as (read_stream, write_stream):
-            await server.run(read_stream, write_stream, server.create_initialization_options())
+            await server.run(read_stream, write_stream, bridge.options(server))
     finally:
         await bridge.aclose()

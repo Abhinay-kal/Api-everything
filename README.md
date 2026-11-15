@@ -156,7 +156,7 @@ By default an agent is offered only recipes that are `stable` and need no login.
 which run as your account, so turn that on only on purpose. If the daemon uses an API token, give
 the bridge the same one with `API_EVERYTHING_TOKEN_FILE` (a path to a file holding it) rather than
 pasting the token into an app's config. If the daemon is not running, the bridge still starts and
-tells the agent to start it. The tool list comes from the daemon, so new recipes appear without restarting the bridge.
+tells the agent to start it. The tool list comes from the daemon. If you start the daemon after the agent app, the agent may still show only the "not running" tool: the bridge announces the change to clients that listen for it, and otherwise refreshing the tools (or reconnecting the MCP server) picks the recipes up. GUI apps often lack your shell's `PATH`, so in Claude Desktop give `command` as the full path to `uv` (the Claude Desktop snippet above has not been tried in the app).
 
 ## Safe by default
 

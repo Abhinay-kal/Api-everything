@@ -326,7 +326,6 @@ def test_port_in_use_tells_busy_from_free():
 
 
 def test_mcp_passes_the_flags_the_daemon_address_and_the_token_to_the_bridge(monkeypatch, capsys):
-    import api_everything.cli as cli
 
     seen = {}
 
@@ -334,7 +333,7 @@ def test_mcp_passes_the_flags_the_daemon_address_and_the_token_to_the_bridge(mon
         seen["base"], seen["exposure"] = bridge._base, bridge._exposure
         seen["auth"] = bridge._headers
 
-    monkeypatch.setattr(cli, "serve_stdio", fake_serve)
+    monkeypatch.setattr("api_everything.mcp_bridge.serve_stdio", fake_serve)
     monkeypatch.setenv("API_EVERYTHING_TOKEN", "t0ken")
     monkeypatch.setenv("API_EVERYTHING__SERVER__PORT", "9911")
     assert main(["mcp", "--include-experimental"]) == 0

@@ -15,8 +15,12 @@ Decisions:
 - **Never starts a daemon.** Spawning Chrome and a server as a side effect of an agent app
   opening would hide a process and its lifecycle. With no daemon the bridge still starts (agent
   apps often show only a generic failure for a server that exits) and offers one tool,
-  `api_everything_not_running`, whose description and every call explain how to start it. The
-  next tool-list request re-reads the daemon, so tools appear when it does.
+  `api_everything_not_running`, whose description and every call explain how to start it. Every
+  tool-list request re-reads the daemon, so tools appear when it does. Many agent apps list
+  tools only once per connection, so when a call finds the daemon up after all, the bridge also
+  announces a list change (a `subscriptions/listen` event for new-era clients, the older
+  list-changed notification for others) and the call tells the agent to refresh. Whether a given
+  app acts on that is not verified; refreshing or reconnecting always works.
 - **Safe by default.** Only `status: stable` recipes with `session: none` are offered.
   Experimental recipes and logged-in `profile:` recipes (which would act as the user on an
   account) need `--include-experimental` and `--include-profiles`. A call is checked against the
@@ -26,7 +30,9 @@ Decisions:
   and its errors (`invalid_params`, `queue_full`, `rate_limited`, `login_required`) reach the agent
   with their code and wait time.
 - **Results** are the recipe's JSON as text plus a separate `meta` line, which every client can
-  read. Tools are annotated read-only and open-world: recipes only read, from outside sites.
+  read. Tools are annotated open-world, and read-only only for recipes with no login and no
+  `eval`: a logged-in or custom-JavaScript recipe can click and type as the user, and some
+  clients relax confirmation for read-only tools.
 
 Considered and rejected: a bridge that owns its own pool (clashes above); auto-starting the
 daemon (hidden processes, ports, profile lock); an MCP endpoint inside the daemon (a new network
@@ -35,7 +41,12 @@ surface on the daemon, and most agent apps launch stdio servers anyway); two gen
 likelier); exposing every recipe by default (an agent could run a logged-in recipe as the user
 without that being a deliberate choice on the MCP side).
 
-Consequences, stated plainly: the bridge forwards whatever values an agent sends, so a hostile or
+Consequences, stated plainly: the `mcp` SDK is a heavy dependency: it added 18 packages to the
+lock (among them `cryptography`, `cffi`, `jsonschema`, `pyjwt`, `sse-starlette` and a second HTTP
+client), not the few shared ones first expected, and it adds about 150 ms to importing the CLI,
+so the command imports it only when `mcp` runs. Recipe output is third-party site content that
+enters an agent's context, and results can be large (the daemon's 5 MB cap, pretty-printed). The
+token is sent in cleartext to whatever `--url` names, so keep that on this machine. The bridge forwards whatever values an agent sends, so a hostile or
 confused agent can use any exposed recipe up to the daemon's limits; that is why logged-in recipes
 are opt-in. A token given to the bridge travels in the agent app's environment, so prefer
 `API_EVERYTHING_TOKEN_FILE`. The SDK is the official `mcp` package (version 2.x, a newer major than

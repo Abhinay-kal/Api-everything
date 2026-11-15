@@ -84,7 +84,8 @@ depend on promotion, not on the code.
   from `GET /v1/recipes`. By default it offers only `status: stable`, `session: none` recipes;
   `--include-experimental` and `--include-profiles` opt in. It never starts a daemon: with none
   running it still starts and offers one tool, `api_everything_not_running`, whose description
-  and every call say how to start it. Tool results are the recipe's JSON plus a `meta` line;
+  and every call say how to start it. When a call shows the daemon is up after all, the bridge
+  tells clients the tool list changed (clients that listen), and the call says to refresh. Tool results are the recipe's JSON plus a `meta` line;
   failures carry the daemon's error code and any wait time.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.

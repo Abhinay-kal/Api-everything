@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import socket
@@ -36,7 +37,9 @@ TOKEN = "bridge-token"
 FAST = RateLimitConfig(rate_per_second=100_000, burst=100_000, max_wait_seconds=0)
 
 
-def make(name, *, session="none", status="stable", params=None, description=None) -> Recipe:
+def make(
+    name, *, session="none", status="stable", params=None, description=None, eval_=False
+) -> Recipe:
     query = "&".join(f"{p}={{{{{p}}}}}" for p in (params or {}))
     data = {
         "schema_version": 1,
@@ -56,6 +59,8 @@ def make(name, *, session="none", status="stable", params=None, description=None
             "expect": [{"path": "$.x"}],
         },
     }
+    if eval_:
+        data["actions"] = [{"action": "eval", "script": "1"}]
     return Recipe.model_validate(data)
 
 
@@ -90,6 +95,7 @@ RECIPES = [
     make("blog.latest", description="Latest posts."),
     make("flaky.thing", status="experimental"),
     make("acct.inbox", session="profile:acct"),
+    make("calc.run", eval_=True),
 ]
 
 
@@ -117,7 +123,7 @@ async def test_by_default_only_stable_recipes_that_need_no_login_are_offered():
     client, _ = daemon()
     async with Client(bridge_for(client).server()) as agent:
         names = sorted(t.name for t in (await agent.list_tools()).tools)
-    assert names == ["blog_latest", "shop_search"]  # not flaky_thing, not acct_inbox
+    assert names == ["blog_latest", "calc_run", "shop_search"]  # not flaky, not acct_inbox
 
 
 @pytest.mark.parametrize(
@@ -132,7 +138,7 @@ async def test_experimental_and_logged_in_recipes_are_opt_in(exposure, extra):
     client, _ = daemon()
     async with Client(bridge_for(client, exposure=exposure).server()) as agent:
         names = {t.name for t in (await agent.list_tools()).tools}
-    assert names == {"blog_latest", "shop_search"} | extra
+    assert names == {"blog_latest", "calc_run", "shop_search"} | extra
 
 
 async def test_each_recipe_is_a_typed_read_only_tool_with_its_description():
@@ -150,10 +156,13 @@ async def test_each_recipe_is_a_typed_read_only_tool_with_its_description():
         "required": ["q"],
         "additionalProperties": False,
     }
-    assert search.annotations.read_only_hint and search.annotations.destructive_hint is False
+    assert search.annotations.read_only_hint is True and search.annotations.open_world_hint
     assert "EXPERIMENTAL" in tools["flaky_thing"].description
     assert "logged-in account" in tools["acct_inbox"].description
     assert "logged-in" not in search.description
+    # A logged-in or custom-JavaScript recipe can act as the user, so it never claims read-only.
+    assert tools["acct_inbox"].annotations.read_only_hint is None
+    assert tools["calc_run"].annotations.read_only_hint is None
 
 
 def test_tool_names_are_valid_and_a_recipe_with_no_params_has_an_empty_schema():
@@ -254,7 +263,43 @@ async def test_the_tools_appear_once_the_daemon_does_without_restarting_the_brid
         ]
         bridge._client = client  # the daemon was started
         names = {t.name for t in (await agent.list_tools(cache_mode="refresh")).tools}
-        assert names == {"blog_latest", "shop_search"}
+        assert names == {"blog_latest", "calc_run", "shop_search"}
+
+
+async def test_a_call_after_the_daemon_starts_tells_a_listening_client_the_tools_changed():
+    from mcp.client.subscriptions import ToolsListChanged
+
+    client, _ = daemon()
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("nothing is listening")
+
+    bridge = Bridge(BASE, client=httpx.AsyncClient(transport=httpx.MockTransport(refuse)))
+    async with Client(bridge.server()) as agent:
+        assert [t.name for t in (await agent.list_tools()).tools] == [NOT_RUNNING_TOOL]
+        async with agent.listen(tools_list_changed=True) as events:
+            down = await agent.call_tool(NOT_RUNNING_TOOL, {})  # still down: nothing to announce
+            assert down.is_error and "api-everything serve" in await text_of(down)
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(anext(events), 0.3)
+
+            bridge._client = client  # the daemon was started after the agent connected
+            stale = await agent.call_tool(NOT_RUNNING_TOOL, {})
+            assert stale.is_error and "refresh" in await text_of(stale)
+            assert isinstance(await asyncio.wait_for(anext(events), 5), ToolsListChanged)
+
+            await agent.call_tool("blog_latest", {})  # a normal call does not nag the client
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(anext(events), 0.3)
+
+        names = {t.name for t in (await agent.list_tools()).tools}  # and listing again works
+        assert names == {"blog_latest", "calc_run", "shop_search"}
+
+
+def test_the_bridge_advertises_that_its_tool_list_can_change():
+    bridge = Bridge(BASE)
+    options = bridge.options(bridge.server())
+    assert options.capabilities.tools.list_changed is True
 
 
 # --- the real thing: a stdio subprocess against a daemon with real Chrome -----------------
