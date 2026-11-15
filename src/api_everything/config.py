@@ -20,6 +20,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
@@ -44,6 +45,47 @@ class _Section(BaseModel):
 class ServerConfig(_Section):
     host: str = "127.0.0.1"
     port: int = Field(default=8750, ge=1, le=65535)
+
+
+class AttachProfile(_Section):
+    """A profile served by a Chrome you started yourself (`api-everything chrome <name>`).
+
+    The daemon attaches to it over the Chrome DevTools Protocol instead of launching Chrome.
+    Anything that can reach that port can control the browser, so only this machine is allowed.
+    """
+
+    attach: str
+
+    @model_validator(mode="after")
+    def _loopback_http_with_port(self) -> AttachProfile:
+        parts = urlsplit(self.attach)
+        try:
+            port = parts.port
+        except ValueError:
+            port = None
+        ok = (
+            parts.scheme == "http"
+            and parts.hostname is not None
+            and _is_loopback(parts.hostname)
+            and port is not None
+            and parts.path in ("", "/")
+            and not parts.query
+            and not parts.fragment
+        )
+        if not ok:
+            raise ValueError(
+                f"attach must look like http://127.0.0.1:9222 (this machine only, with a "
+                f"port), got {self.attach!r}"
+            )
+        return self
+
+    @property
+    def port(self) -> int:
+        return urlsplit(self.attach).port or 0
+
+    @property
+    def url(self) -> str:
+        return self.attach.rstrip("/")
 
 
 class PoolConfig(_Section):
@@ -102,7 +144,9 @@ class Config(BaseModel):
     # Local Python hooks (`<name>.py` with `transform(data, params)`). Code you wrote and keep.
     hooks_dir: Path | None = None
     profiles_dir: Path = Path("~/.api-everything/profiles")
-    profiles: dict[str, Path] = Field(default_factory=dict)
+    # Per profile name: a directory (Chrome launched by the daemon on it), or
+    # `{attach: "http://127.0.0.1:9222"}` (a Chrome you started with `api-everything chrome`).
+    profiles: dict[str, Path | AttachProfile] = Field(default_factory=dict)
 
     # Recipes using the `eval` action are refused unless this is true.
     allow_eval: bool = False
@@ -136,9 +180,20 @@ class Config(BaseModel):
             raise ConfigError(
                 f"invalid profile name {name!r}: use lowercase letters, digits, '-' and '_'"
             )
-        if name in self.profiles:
-            return self.profiles[name].expanduser()
+        entry = self.profiles.get(name)
+        if isinstance(entry, Path):
+            return entry.expanduser()
+        # An attached profile still has a folder: where `api-everything chrome` keeps it.
         return (self.profiles_dir / name).expanduser()
+
+    def profile_attach(self, name: str) -> AttachProfile | None:
+        """The attach setting of a profile, or None when the daemon launches its own Chrome."""
+        if not _PROFILE_NAME.match(name):
+            raise ConfigError(
+                f"invalid profile name {name!r}: use lowercase letters, digits, '-' and '_'"
+            )
+        entry = self.profiles.get(name)
+        return entry if isinstance(entry, AttachProfile) else None
 
 
 def _is_loopback(host: str) -> bool:

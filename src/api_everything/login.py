@@ -56,6 +56,11 @@ async def run_login(
         directory = config.profile_dir(name)
     except ConfigError as exc:
         raise LoginError(str(exc)) from exc
+    if config.profile_attach(name) is not None:
+        raise LoginError(
+            f"profile {name!r} attaches to a Chrome you start yourself. Run "
+            f"`api-everything chrome {name}`, sign in in that window and leave it open."
+        )
     holder = profile_lock_pid(directory)
     if holder is not None:
         raise LoginError(

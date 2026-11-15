@@ -34,6 +34,8 @@ from api_everything.config import Config
 from api_everything.driver import (
     BrowserDriver,
     BrowserNotInstalled,
+    BrowserNotRunning,
+    ChromeAttachDriver,
     ChromeProfileDriver,
     Lease,
     shared_driver_class,
@@ -209,9 +211,13 @@ class _BrowserHolder:
             self._retry_at = now + backoff
             if self._exclusive:
                 self._current = None
-            raise self._unavailable(
-                f"the browser could not be started ({type(exc).__name__})", backoff
-            ) from exc
+            # A Chrome the user must start says exactly how; other failures give only the type.
+            what = (
+                str(exc)
+                if isinstance(exc, BrowserNotRunning)
+                else f"the browser could not be started ({type(exc).__name__})"
+            )
+            raise self._unavailable(what, backoff) from exc
         self._failures = 0
         self._retry_at = 0.0
         self._current = new
@@ -295,6 +301,7 @@ class Pool:
         *,
         driver_factory: Callable[[], BrowserDriver] | None = None,
         profile_driver_factory: Callable[[Path], BrowserDriver] | None = None,
+        attach_driver_factory: Callable[[str, str], BrowserDriver] | None = None,
         runner: Runner = run_recipe,
         limiter: RateLimiter | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -302,6 +309,7 @@ class Pool:
         self._config = config
         self._driver_factory = driver_factory or shared_driver_class(config.browser)
         self._profile_factory = profile_driver_factory or ChromeProfileDriver
+        self._attach_factory = attach_driver_factory or ChromeAttachDriver
         self._runner = runner
         self._clock = clock
         self._limiter = limiter or RateLimiter(config.rate_limit_for, clock=clock)
@@ -341,10 +349,19 @@ class Pool:
             return self._lanes["none"]
         label = f"profile:{name}"
         if label not in self._lanes:
+            attach = self._config.profile_attach(name)
             directory = self._config.profile_dir(name)
-            self._lanes[label] = self._new_lane(
-                label, lambda: self._profile_factory(directory), profile=True
-            )
+            if attach is not None:  # a Chrome the user started: connect, never launch
+                url = attach.url
+
+                def make() -> BrowserDriver:
+                    return self._attach_factory(url, name)
+            else:
+
+                def make() -> BrowserDriver:
+                    return self._profile_factory(directory)
+
+            self._lanes[label] = self._new_lane(label, make, profile=True)
         return self._lanes[label]
 
     async def run(
@@ -411,6 +428,18 @@ class Pool:
         finally:
             lane.leave()
 
+    @staticmethod
+    def _attached_login_required(recipe: Recipe, err: RunError) -> RunError:
+        """The engine names `login`; for an attached profile the right command is `chrome`."""
+        name = recipe.profile_name
+        return RunError(
+            "login_required",
+            f"the site showed a logged-out page; sign in in the Chrome started by "
+            f"`api-everything chrome {name}` (it stays open, no need to stop the daemon)",
+            http_status=err.http_status,
+            meta=err.meta,
+        )
+
     async def _call_runner(
         self,
         browser: _Browser,
@@ -435,6 +464,9 @@ class Pool:
         except RunError as err:
             if not browser.driver.is_alive():
                 raise self._crashed(recipe) from err
+            if err.code == "login_required" and recipe.profile_name:
+                if self._config.profile_attach(recipe.profile_name) is not None:
+                    raise self._attached_login_required(recipe, err) from err
             raise
         except Exception as exc:
             if not browser.driver.is_alive():
