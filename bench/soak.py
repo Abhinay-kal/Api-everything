@@ -21,7 +21,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from harness import Sample, add_quiet_arguments, dump, ensure_quiet, stack, summarise, system_info
+from harness import (
+    Sample,
+    add_browser_argument,
+    add_quiet_arguments,
+    dump,
+    ensure_quiet,
+    stack,
+    summarise,
+    system_info,
+)
 
 WARMUP_SECONDS = 30
 SAMPLE_EVERY = 5.0
@@ -64,7 +73,7 @@ async def drive(client: httpx.AsyncClient, url: str, headers: dict, until: float
 
 
 async def run(args: argparse.Namespace) -> dict:
-    info = system_info()
+    info = system_info(args.browser)
     if not info["machine_quiet"]:
         print(f"WARNING: the machine is {info['cpu_busy_percent_before']}% busy; memory numbers "
               "are less trustworthy on a busy machine. Use --wait-for-quiet.\n")
@@ -74,7 +83,8 @@ async def run(args: argparse.Namespace) -> dict:
 
     timeline: list[dict] = []
     async with stack(
-        none_size=10, queue_depth=20, recycle_after_runs=recycle, warm_leases=args.warm_leases
+        none_size=10, queue_depth=20, recycle_after_runs=recycle, warm_leases=args.warm_leases,
+        browser=args.browser,
     ) as daemon:
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0)) as client:
             url = f"{daemon.daemon_url}/v1/run/mock.items?q=Item"
@@ -160,6 +170,7 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
     parser.add_argument("--no-recycle", action="store_true", help="turn Chrome recycling off")
+    add_browser_argument(parser)
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     add_quiet_arguments(parser)
     args = parser.parse_args()
