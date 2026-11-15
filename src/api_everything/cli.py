@@ -236,7 +236,7 @@ async def _check(config: Config, loaded: LoadedRecipes, recipes) -> list:
             print(f"running through the daemon at {base_url}", flush=True)
             token = config.token.get_secret_value() if config.token else None
             return await check_recipes(recipes, daemon_runner(client, base_url, token))
-    print("no daemon is running; starting Chrome just for these checks", flush=True)
+    print("no daemon is running; starting a browser just for these checks", flush=True)
     return await run_locally(config, loaded, recipes)
 
 

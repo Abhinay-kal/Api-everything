@@ -188,7 +188,7 @@ class _BrowserHolder:
         now = self._clock()
         if now < self._retry_at:
             raise self._unavailable(
-                "Chrome failed to start recently; backing off", self._retry_at - now
+                "the browser failed to start recently; backing off", self._retry_at - now
             )
         if old is not None:
             old.retiring = True
@@ -210,7 +210,7 @@ class _BrowserHolder:
             if self._exclusive:
                 self._current = None
             raise self._unavailable(
-                f"Chrome could not be started ({type(exc).__name__})", backoff
+                f"the browser could not be started ({type(exc).__name__})", backoff
             ) from exc
         self._failures = 0
         self._retry_at = 0.0

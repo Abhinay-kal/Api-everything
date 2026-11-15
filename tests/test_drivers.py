@@ -217,3 +217,24 @@ def test_only_a_missing_binary_counts_as_a_missing_browser():
     assert is_missing_browser(PlaywrightError("Chromium distribution 'chrome' is not found at /x"))
     assert not is_missing_browser(PlaywrightError("Target page or browser has been closed"))
     assert not is_missing_browser(OSError("Executable doesn't exist"))  # not a Playwright error
+
+
+async def test_a_missing_installed_browser_channel_is_reported_the_same_way():
+    """Real Playwright asked for a channel that is not installed (Chrome Canary here).
+
+    This is what a machine without Google Chrome sees for `browser: chrome`: it must be a
+    `BrowserNotInstalled`, not a vague start failure that would be retried with a backoff.
+    """
+
+    class Canary(ChromeDriver):
+        channel = "chrome-canary"
+        browser_name = "Chrome Canary"
+
+    canary = Canary()
+    try:
+        await canary.start()
+    except BrowserNotInstalled as err:
+        assert "Chrome Canary is not installed" in str(err)
+    else:
+        await canary.stop()
+        pytest.skip("Chrome Canary happens to be installed here")
