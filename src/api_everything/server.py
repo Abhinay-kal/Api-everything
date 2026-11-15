@@ -41,7 +41,7 @@ from fastapi.responses import JSONResponse
 from api_everything import __version__
 from api_everything.config import Config
 from api_everything.errors import RunError
-from api_everything.hooks import Hook, load_hook
+from api_everything.hooks import load_hooks
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.runlog import log_run
@@ -192,11 +192,7 @@ def create_app(
     config: Config, recipes: LoadedRecipes, *, pool: Pool | None = None
 ) -> FastAPI:
     pool = pool or Pool(config)
-    hooks: dict[str, Hook] = {
-        recipe.name: load_hook(config.hooks_dir, recipe.hook)
-        for recipe in recipes.recipes.values()
-        if recipe.hook is not None
-    }
+    hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
     started_at = time.monotonic()
 
     @asynccontextmanager
