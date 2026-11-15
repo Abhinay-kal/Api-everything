@@ -82,3 +82,120 @@ def test_validate_follows_allow_eval_from_the_config(tmp_path, capsys):
     args = ["validate", "--config", str(config), "--recipes-dir", str(tmp_path / "recipes")]
     assert main(args) == 0
     assert "shop.risky [eval]" in capsys.readouterr().out
+
+
+# --- serve, check, login ----------------------------------------------------------------
+
+
+def test_serve_starts_uvicorn_from_the_config_with_the_access_log_off(monkeypatch, capsys):
+    import api_everything.cli as cli
+
+    captured = {}
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: captured.update(kw))
+    assert main(["serve"]) == 0
+    # Uvicorn's access log prints query strings, which can hold personal search terms.
+    assert captured == {
+        "host": "127.0.0.1", "port": 8787, "access_log": False, "log_level": "warning",
+    }
+    assert "listening on http://127.0.0.1:8787" in capsys.readouterr().out
+
+
+def test_serve_warns_when_logged_in_recipes_will_be_refused(monkeypatch, tmp_path, capsys):
+    import api_everything.cli as cli
+
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: None)
+    profile_recipe = RECIPE.replace("name: {name}\n", "name: {name}\nsession: profile:quora\n")
+    write_recipe(tmp_path, "shop", "private", text=profile_recipe)
+    assert main(["serve", "--recipes-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "no API token is set" in out and "shop.private" in out
+
+
+def test_serve_reports_bad_recipes_and_a_chrome_that_will_not_start(monkeypatch, tmp_path, capsys):
+    import api_everything.cli as cli
+    from api_everything.errors import RunError
+
+    write_recipe(tmp_path, "shop", "search", name="shop.wrong")
+    assert main(["serve", "--recipes-dir", str(tmp_path)]) == 1
+    capsys.readouterr()
+
+    def boom(app, **kw):
+        raise RunError("browser_unavailable", "Chrome could not be started", http_status=503)
+
+    monkeypatch.setattr(cli.uvicorn, "run", boom)
+    assert main(["serve"]) == 3
+    assert "cannot start: Chrome could not be started" in capsys.readouterr().err
+
+
+def test_check_needs_names_or_all_and_rejects_unknown_recipes(capsys):
+    assert main(["check"]) == 2
+    assert "name the recipes" in capsys.readouterr().err
+    assert main(["check", "no.such"]) == 2
+    assert "unknown recipe" in capsys.readouterr().err
+    assert main(["check", "mock.items", "--all"]) == 2
+
+
+def test_check_all_skips_recipes_for_this_machine_unless_asked(capsys):
+    assert main(["check", "--all"]) == 0  # only the bundled demo, which points at localhost
+    assert "nothing to check" in capsys.readouterr().out
+
+
+def test_check_prints_each_result_and_exits_1_when_any_fail(monkeypatch, tmp_path, capsys):
+    import api_everything.cli as cli
+    from api_everything.check import CheckResult
+
+    async def fake_check(config, loaded, recipes):
+        return [
+            CheckResult("mock.items", True, "ok", 12),
+            CheckResult("shop.search", False, "$.items: nothing found", 340),
+        ]
+
+    monkeypatch.setattr(cli, "_check", fake_check)
+    write_recipe(tmp_path, "shop", "search")
+    assert main(["check", "mock.items", "shop.search", "--recipes-dir", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "PASS  mock.items  (12ms)  ok" in out
+    assert "FAIL  shop.search  (340ms)  $.items: nothing found" in out
+    assert "1 passed, 1 failed" in out
+
+
+def test_check_runs_the_notify_command_only_on_failure(monkeypatch, tmp_path, capsys):
+    import api_everything.cli as cli
+    from api_everything.check import CheckResult
+
+    marker = tmp_path / "notified.txt"
+    config = tmp_path / "config.yaml"
+    config.write_text(f'notify_command: \'echo "$API_EVERYTHING_FAILED_RECIPES" > "{marker}"\'\n')
+    outcome = {"ok": True}
+
+    async def fake_check(cfg, loaded, recipes):
+        return [CheckResult("mock.items", outcome["ok"], "x", 1)]
+
+    monkeypatch.setattr(cli, "_check", fake_check)
+    assert main(["check", "mock.items", "--config", str(config)]) == 0
+    assert not marker.exists()  # everything passed, nobody is told
+    outcome["ok"] = False
+    assert main(["check", "mock.items", "--config", str(config)]) == 1
+    assert marker.read_text().strip() == "mock.items"
+
+
+def test_login_passes_the_profile_and_reports_problems(monkeypatch, capsys):
+    import api_everything.cli as cli
+    from api_everything.login import LoginError
+
+    seen = {}
+
+    async def fake_login(config, name, *, url=None, **kwargs):
+        seen.update(name=name, url=url)
+
+    monkeypatch.setattr(cli, "run_login", fake_login)
+    assert main(["login", "quora", "--url", "https://example.com/login"]) == 0
+    assert seen == {"name": "quora", "url": "https://example.com/login"}
+    assert "Done." in capsys.readouterr().out
+
+    async def refuse(config, name, **kwargs):
+        raise LoginError("profile 'quora' is in use by a running Chrome")
+
+    monkeypatch.setattr(cli, "run_login", refuse)
+    assert main(["login", "quora"]) == 3
+    assert "in use by a running Chrome" in capsys.readouterr().err
