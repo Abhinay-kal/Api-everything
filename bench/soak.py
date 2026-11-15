@@ -73,7 +73,9 @@ async def run(args: argparse.Namespace) -> dict:
           f"{'NO recycling' if args.no_recycle else f'recycle every {recycle} runs'}")
 
     timeline: list[dict] = []
-    async with stack(none_size=10, queue_depth=20, recycle_after_runs=recycle) as daemon:
+    async with stack(
+        none_size=10, queue_depth=20, recycle_after_runs=recycle, warm_leases=args.warm_leases
+    ) as daemon:
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0)) as client:
             url = f"{daemon.daemon_url}/v1/run/mock.items?q=Item"
             start = time.monotonic()
@@ -121,6 +123,7 @@ async def run(args: argparse.Namespace) -> dict:
         "when": datetime.now(UTC).isoformat(timespec="seconds"),
         "system": info,
         "config": {"seconds": args.seconds, "concurrency": args.concurrency,
+                   "warm_leases": args.warm_leases,
                    "recycle_after_runs": None if args.no_recycle else recycle},
         "load": summary,
         "memory": {"first_third_mb": round(first, 1), "last_third_mb": round(last, 1),
@@ -154,6 +157,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seconds", type=int, default=180)
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
     parser.add_argument("--no-recycle", action="store_true", help="turn Chrome recycling off")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     args = parser.parse_args()

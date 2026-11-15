@@ -113,6 +113,7 @@ def _write_config(tmp: Path, daemon_port: int, mock_port: int, settings: dict) -
                 "pool:",
                 f"  none_size: {settings['none_size']}",
                 f"  queue_depth: {settings['queue_depth']}",
+                f"  warm_leases: {settings['warm_leases']}",
                 f"  recycle_after_runs: {settings['recycle_after_runs']}",
                 "deadline:",
                 f"  default_seconds: {settings['deadline_seconds']}",
@@ -152,6 +153,7 @@ async def stack(
     queue_depth: int = 20,
     recycle_after_runs: int = 200,
     deadline_seconds: int = 30,
+    warm_leases: int = 4,
 ) -> AsyncIterator[Stack]:
     """Start the mock site and a real daemon as processes; stop and clean up afterwards."""
     tmp = Path(tempfile.mkdtemp(prefix="api-everything-bench-"))
@@ -162,6 +164,7 @@ async def stack(
         "queue_depth": queue_depth,
         "recycle_after_runs": recycle_after_runs,
         "deadline_seconds": deadline_seconds,
+        "warm_leases": warm_leases,
     }
     config = _write_config(tmp, daemon_port, mock_port, settings)
     env = dict(os.environ, API_EVERYTHING_TOKEN=token, MOCK_SITE_PORT=str(mock_port))

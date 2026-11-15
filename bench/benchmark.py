@@ -69,7 +69,7 @@ async def run(args: argparse.Namespace) -> dict:
         )
     print(f"{info['platform']}, {info['chrome']}, commit {info['git_commit']}")
 
-    async with stack(none_size=10, queue_depth=20) as daemon:
+    async with stack(none_size=10, queue_depth=20, warm_leases=args.warm_leases) as daemon:
         limits = httpx.Limits(max_connections=OVERLOAD_CONCURRENCY + 20)
         async with httpx.AsyncClient(timeout=httpx.Timeout(120.0), limits=limits) as client:
             url = f"{daemon.daemon_url}/v1/run/mock.items?q=Item"
@@ -100,7 +100,12 @@ async def run(args: argparse.Namespace) -> dict:
     return {
         "when": datetime.now(UTC).isoformat(timespec="seconds"),
         "system": info,
-        "config": {"pool_size": 10, "queue_depth": 20, "rate_limit": "disabled for 127.0.0.1"},
+        "config": {
+            "pool_size": 10,
+            "queue_depth": 20,
+            "warm_leases": args.warm_leases,
+            "rate_limit": "disabled for 127.0.0.1",
+        },
         "headline": {"concurrency": HEADLINE_CONCURRENCY, **headline},
         "overload": {"concurrency": OVERLOAD_CONCURRENCY, **overload},
         "daemon_stats_after_headline": headline_stats,
@@ -135,6 +140,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=400, help="headline runs (default 400)")
     parser.add_argument("--overload-runs", type=int, default=600, help="overload requests")
+    parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     args = parser.parse_args()
 
