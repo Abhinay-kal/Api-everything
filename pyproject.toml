@@ -12,8 +12,10 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.163.0",
+    "httpx>=0.28.1",
     "jsonpath-ng>=1.16.0",
     "playwright>=1.65.2",
+    "psutil>=7.2.2",
     "pydantic>=2.7",
     "pyyaml>=6.0",
     "uvicorn>=0.54.0",
@@ -24,7 +26,6 @@ api-everything = "api_everything.cli:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=8.0",
     "pytest-asyncio>=1.5.0",
     "pytest-timeout>=2.4.0",
