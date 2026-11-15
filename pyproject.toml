@@ -27,6 +27,7 @@ dev = [
     "httpx>=0.28.1",
     "pytest>=8.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.6",
 ]
 
@@ -39,6 +40,9 @@ packages = ["src/api_everything"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# A hung test (a deadlock, a stuck browser) fails after this long instead of hanging forever.
+# Generous, because real-Chrome tests can be slow on a busy machine.
+timeout = 240
 # One event loop for the whole run, so the browser started once can be shared by every test.
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
