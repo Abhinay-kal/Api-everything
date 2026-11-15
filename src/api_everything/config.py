@@ -52,6 +52,10 @@ class PoolConfig(_Section):
     queue_depth: int = Field(default=20, ge=0)
     # `profile:<name>` session mode: tabs in one persistent-profile Chrome, one at a time.
     profile_concurrency: int = Field(default=1, ge=1)
+    # Isolated contexts, each with a blank page already open, kept ready so a run does not pay
+    # to create one (about 200 to 700 ms). Each is used once and discarded, so isolation is
+    # unchanged. Each costs memory (roughly a browser tab); 0 turns pre-warming off.
+    warm_leases: int = Field(default=2, ge=0)
     # Each Chrome is replaced after this many runs or minutes (drained first).
     recycle_after_runs: int = Field(default=200, ge=1)
     recycle_after_minutes: int = Field(default=60, ge=1)

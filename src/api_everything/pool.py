@@ -31,7 +31,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from api_everything.config import Config
-from api_everything.driver import BrowserDriver, ChromeDriver, ChromeProfileDriver
+from api_everything.driver import BrowserDriver, ChromeDriver, ChromeProfileDriver, Lease
 from api_everything.engine import RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
@@ -49,7 +49,7 @@ Runner = Callable[..., Awaitable[RunResult]]
 class _Browser:
     """One running Chrome plus the counters that decide when to recycle it."""
 
-    def __init__(self, driver: BrowserDriver, now: float) -> None:
+    def __init__(self, driver: BrowserDriver, now: float, warm_target: int = 0) -> None:
         self.driver = driver
         self.started_at = now
         self.runs = 0
@@ -58,6 +58,40 @@ class _Browser:
         self.stopped = False
         self.idle = asyncio.Event()
         self.idle.set()
+        # Leases opened ahead of time. Opening one costs far more than navigating a page.
+        self.warm: list[Lease] = []
+        self._warm_target = warm_target
+        self._refiller: asyncio.Task[None] | None = None
+
+    def refill(self) -> None:
+        """Top up the ready leases in the background, one at a time."""
+        if self._warm_target and not self.retiring and not self.stopped:
+            if self._refiller is None or self._refiller.done():
+                self._refiller = asyncio.ensure_future(self._fill())
+
+    async def _fill(self) -> None:
+        while len(self.warm) < self._warm_target and not self.retiring and not self.stopped:
+            try:
+                lease = await self.driver.open_lease()
+            except Exception:
+                return  # runs open one on demand; the next take() tries the refill again
+            if self.retiring or self.stopped:
+                await self.driver.close_lease(lease)
+                return
+            self.warm.append(lease)
+
+    async def take(self) -> Lease:
+        """A ready lease if there is one, else open one now. Either way, start refilling."""
+        lease = self.warm.pop() if self.warm else None
+        self.refill()
+        return lease if lease is not None else await self.driver.open_lease()
+
+    async def close_warm(self) -> None:
+        if self._refiller is not None:
+            self._refiller.cancel()
+        leases, self.warm = self.warm, []
+        for lease in leases:
+            await self.driver.close_lease(lease)  # never raises
 
     def lease(self) -> None:
         self.runs += 1
@@ -80,8 +114,10 @@ class _BrowserHolder:
         recycle_runs: int,
         recycle_seconds: float,
         exclusive: bool,
+        warm_leases: int = 0,
         clock: Callable[[], float],
     ) -> None:
+        self._warm_leases = warm_leases
         self._factory = factory
         self._recycle_runs = recycle_runs
         self._recycle_seconds = recycle_seconds
@@ -122,6 +158,10 @@ class _BrowserHolder:
         if self._background:
             await asyncio.gather(*self._background, return_exceptions=True)
 
+    @property
+    def warm_count(self) -> int:
+        return len(self._current.warm) if self._current is not None else 0
+
     def _due(self, browser: _Browser) -> bool:
         too_many = browser.runs >= self._recycle_runs
         too_old = self._clock() - browser.started_at >= self._recycle_seconds
@@ -138,7 +178,7 @@ class _BrowserHolder:
             if self._exclusive:
                 await old.idle.wait()  # let in-flight runs finish, then free the profile
                 await self._stop(old)
-        new = _Browser(self._factory(), now)
+        new = _Browser(self._factory(), now, self._warm_leases)
         try:
             await new.driver.start()
         except Exception as exc:
@@ -153,6 +193,7 @@ class _BrowserHolder:
         self._failures = 0
         self._retry_at = 0.0
         self._current = new
+        new.refill()  # start opening ready leases right away
         if old is not None:
             self.restarts += 1
             if not self._exclusive and old.active == 0:
@@ -173,6 +214,7 @@ class _BrowserHolder:
         if browser.stopped:
             return
         browser.stopped = True
+        await browser.close_warm()
         with contextlib.suppress(Exception):  # a dead Chrome may refuse to close cleanly
             await browser.driver.stop()
 
@@ -243,6 +285,7 @@ class Pool:
         self._limiter = limiter or RateLimiter(config.rate_limit_for, clock=clock)
         self._lanes: dict[str, _Lane] = {"none": self._new_lane("none", self._driver_factory)}
         self._outcomes: Counter[str] = Counter()
+        self._background: set[asyncio.Task[None]] = set()
         self._latencies: deque[float] = deque(maxlen=LATENCY_WINDOW)
 
     def _new_lane(
@@ -254,6 +297,7 @@ class Pool:
             recycle_runs=pool.recycle_after_runs,
             recycle_seconds=pool.recycle_after_minutes * 60,
             exclusive=profile,
+            warm_leases=0 if profile else pool.warm_leases,
             clock=self._clock,
         )
         concurrency = pool.profile_concurrency if profile else pool.none_size
@@ -264,6 +308,8 @@ class Pool:
         await self._lanes["none"].holder.warm()
 
     async def stop(self) -> None:
+        if self._background:
+            await asyncio.gather(*self._background, return_exceptions=True)
         for lane in self._lanes.values():
             await lane.holder.stop()
 
@@ -351,7 +397,9 @@ class Pool:
         remaining: float,
         hook: Hook | None,
     ) -> RunResult:
+        lease: Lease | None = None
         try:
+            lease = await browser.take()
             return await self._runner(
                 browser.driver,
                 recipe,
@@ -360,6 +408,7 @@ class Pool:
                 deadline_seconds=remaining,
                 allow_eval=self._config.allow_eval,
                 hook=hook,
+                lease=lease,
             )
         except RunError as err:
             if not browser.driver.is_alive():
@@ -374,6 +423,12 @@ class Pool:
                 http_status=500,
                 meta={"recipe": recipe.name},
             ) from exc
+        finally:
+            if lease is not None:
+                # Release it in the background: the caller should not wait for a context to close.
+                task = asyncio.ensure_future(browser.driver.close_lease(lease))
+                self._background.add(task)
+                task.add_done_callback(self._background.discard)
 
     @staticmethod
     def _crashed(recipe: Recipe) -> RunError:
@@ -405,6 +460,7 @@ class Pool:
                     "concurrency": lane.concurrency,
                     "queue_depth": lane.queue_depth,
                     "chrome_restarts": lane.holder.restarts,
+                    "warm_leases": lane.holder.warm_count,
                 }
                 for label, lane in self._lanes.items()
             },

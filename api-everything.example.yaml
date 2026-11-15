@@ -12,6 +12,7 @@ pool:
   none_size: 10          # isolated contexts for `session: none` recipes
   queue_depth: 20        # runs allowed to wait; beyond this the answer is 429
   profile_concurrency: 1 # tabs at a time per logged-in profile
+  warm_leases: 2         # isolated contexts kept open and ready; 0 turns pre-warming off
   recycle_after_runs: 200
   recycle_after_minutes: 60
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from api_everything.config import Config, DeadlineConfig, PoolConfig, RateLimitConfig
-from api_everything.driver import BrowserDriver
+from api_everything.driver import BrowserDriver, Lease
 from api_everything.engine import RunResult
 from api_everything.errors import RunError
 from api_everything.pool import Pool
@@ -27,6 +27,19 @@ class FakeDriver(BrowserDriver):
         self.fail_start = fail_start
         self.alive = False
         self.stopped = False
+        self.opened = 0  # leases opened on this browser
+        self.closed = 0  # leases released
+        self.fail_opens = 0  # make this many open_lease calls fail
+
+    async def open_lease(self) -> Lease:
+        if self.fail_opens > 0:
+            self.fail_opens -= 1
+            raise OSError("cannot open a page")
+        self.opened += 1
+        return Lease(context=None, page=None)  # the fake runner never touches a page
+
+    async def close_lease(self, lease: Lease) -> None:
+        self.closed += 1
 
     async def start(self) -> None:
         self.events.append(f"start {self.name}")
@@ -64,6 +77,7 @@ class Harness:
         self.calls: list[dict] = []
         self.gate = asyncio.Event()  # runs given {"hold": "1"} wait here until it is set
         self.fail_start = fail_start
+        self.fail_opens = 0  # applied to the next driver created
         self.clock = clock or FakeClock()
         self.config = Config(
             pool=pool or PoolConfig(),
@@ -82,6 +96,7 @@ class Harness:
     def _make(self, prefix: str) -> FakeDriver:
         name = f"{prefix}{len(self.drivers) + 1}"
         driver = FakeDriver(name, self.events, fail_start=self.fail_start)
+        driver.fail_opens, self.fail_opens = self.fail_opens, 0
         self.drivers.append(driver)
         return driver
 
@@ -89,10 +104,18 @@ class Harness:
         self.profile_dirs.append(directory)
         return self._make("p")
 
-    async def _runner(self, driver, recipe, params, *, limits, deadline_seconds, allow_eval, hook):
+    async def _runner(
+        self, driver, recipe, params, *, limits, deadline_seconds, allow_eval, hook, lease
+    ):
         params = params or {}
         self.calls.append(
-            {"driver": driver, "recipe": recipe.name, "deadline": deadline_seconds, "hook": hook}
+            {
+                "driver": driver,
+                "recipe": recipe.name,
+                "deadline": deadline_seconds,
+                "hook": hook,
+                "lease": lease,
+            }
         )
         if "hold" in params:
             await self.gate.wait()
@@ -234,6 +257,93 @@ async def test_a_rate_limited_run_is_a_429_and_frees_its_slot():
     lane = h.pool.stats()["lanes"]["none"]
     assert lane["running"] == 0  # the rejection did not hold the lane
     assert (await h.pool.run(make_recipe(host="other.com"))).data == {"ok": True}
+
+
+# --- warm leases ------------------------------------------------------------------------
+
+
+async def test_ready_leases_are_opened_in_advance_and_topped_up_after_each_run():
+    h = Harness(pool=PoolConfig(warm_leases=2))
+    await h.pool.start()
+    await settle()
+    chrome = h.drivers[0]
+    assert chrome.opened == 2 and h.pool.stats()["lanes"]["none"]["warm_leases"] == 2
+
+    await h.pool.run(make_recipe())
+    await settle()
+    assert h.calls[0]["lease"] is not None
+    assert chrome.opened == 3  # one was handed out, one opened to replace it
+    assert chrome.closed == 1  # and the used one was released afterwards
+    assert h.pool.stats()["lanes"]["none"]["warm_leases"] == 2
+
+
+async def test_every_run_gets_its_own_lease_that_is_never_reused():
+    h = Harness(pool=PoolConfig(warm_leases=2))
+    await h.pool.start()
+    await settle()
+    for _ in range(5):
+        await h.pool.run(make_recipe())
+        await settle()
+    leases = [c["lease"] for c in h.calls]
+    assert len({id(lease) for lease in leases}) == 5  # five runs, five different leases
+
+
+async def test_with_pre_warming_off_a_lease_is_opened_when_a_run_needs_it():
+    h = Harness(pool=PoolConfig(warm_leases=0))
+    await h.pool.start()
+    await settle()
+    chrome = h.drivers[0]
+    assert chrome.opened == 0
+    await h.pool.run(make_recipe())
+    await h.pool.run(make_recipe())
+    await settle()
+    assert (chrome.opened, chrome.closed) == (2, 2)
+
+
+async def test_a_lease_is_released_even_when_the_run_fails():
+    h = Harness(pool=PoolConfig(warm_leases=0))
+    with pytest.raises(RunError):
+        await h.pool.run(make_recipe(), {"crash": 1})
+    await settle()
+    assert h.drivers[0].opened == 1 and h.drivers[0].closed == 1
+
+
+async def test_a_failed_refill_does_not_break_runs_they_open_a_lease_on_demand():
+    h = Harness(pool=PoolConfig(warm_leases=2))
+    h.fail_opens = 1  # the very first open_lease call fails
+    await h.pool.start()
+    await settle()
+    assert h.drivers[0].opened == 0  # the refill gave up quietly
+    assert (await h.pool.run(make_recipe())).data == {"ok": True}  # on-demand open works
+
+
+async def test_a_replaced_chrome_closes_its_ready_leases_and_never_hands_them_out():
+    h = Harness(pool=PoolConfig(warm_leases=2, recycle_after_runs=1))
+    await h.pool.start()
+    await settle()
+    await h.pool.run(make_recipe())  # run 1 on c1
+    await h.pool.run(make_recipe())  # c1 is due: this moves to c2
+    await settle()
+    first, second = h.drivers[0], h.drivers[1]
+    assert first.stopped and first.opened == first.closed  # nothing left open on the old one
+    assert h.calls[1]["driver"] is second
+    assert second.opened >= 2  # the new Chrome started warming its own
+
+
+async def test_profile_lanes_do_not_pre_warm():
+    h = Harness(pool=PoolConfig(warm_leases=3))
+    await h.pool.run(make_recipe(session="profile:a"))
+    await settle()
+    profile = next(d for d in h.drivers if d.name.startswith("p"))
+    assert profile.opened == 1  # only the lease the run itself needed
+
+
+async def test_stopping_the_pool_releases_the_ready_leases():
+    h = Harness(pool=PoolConfig(warm_leases=2))
+    await h.pool.start()
+    await settle()
+    await h.pool.stop()
+    assert h.drivers[0].opened == h.drivers[0].closed == 2
 
 
 # --- fail fast --------------------------------------------------------------------------
