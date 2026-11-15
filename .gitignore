@@ -28,3 +28,6 @@ debug-capture/
 .DS_Store
 .idea/
 .vscode/
+
+# Benchmark output (the committed summary lives in bench/README.md)
+bench/results/
