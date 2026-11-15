@@ -1,0 +1,107 @@
+"""A tiny demo site whose JSON endpoints reject replayed requests.
+
+This exists to prove the project's core claim locally, with no third-party site:
+
+* Every page load mints a fresh, single-use token and embeds it in the page.
+* The page's own JavaScript sends that token with its API call.
+* The API accepts a token once. Replaying the same request later (as a HAR-replay tool
+  would) is rejected with 403, but a real browser loading the page gets a new token, so
+  capturing what the page receives works every time.
+
+The same endpoints also feed the benchmark. They are not meant to model any real site.
+"""
+
+from __future__ import annotations
+
+import secrets
+import threading
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+ITEMS = [{"id": i, "title": f"Item {i}"} for i in range(1, 6)]
+TOKEN_HEADER = "X-Mock-Token"
+
+# The page calls whatever API path is in the URL fragment, for example `/page#/api/items?q=x`.
+# A fragment never reaches the server, so the page's own URL does not contain the API path
+# and a recipe's matcher only ever matches the real API call.
+_PAGE = """<!doctype html>
+<meta charset="utf-8">
+<title>Mock site</title>
+<meta name="mock-token" content="__TOKEN__">
+<pre id="out">loading</pre>
+<script>
+  const target = location.hash.slice(1) || "/api/items";
+  const token = document.querySelector('meta[name="mock-token"]').content;
+  fetch(target, { headers: { "X-Mock-Token": token } })
+    .then((r) => r.text())
+    .then((text) => { document.getElementById("out").textContent = text.slice(0, 200); });
+</script>
+"""
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Api-everything mock site")
+    live_tokens: set[str] = set()
+    lock = threading.Lock()
+
+    def mint_token() -> str:
+        token = secrets.token_urlsafe(16)
+        with lock:
+            live_tokens.add(token)
+        return token
+
+    def spend_token(token: str | None) -> bool:
+        """Accept a token exactly once."""
+        if not token:
+            return False
+        with lock:
+            if token in live_tokens:
+                live_tokens.remove(token)
+                return True
+        return False
+
+    def rejected() -> JSONResponse:
+        return JSONResponse({"error": "token_missing_or_used"}, status_code=403)
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/page", response_class=HTMLResponse)
+    async def page() -> HTMLResponse:
+        return HTMLResponse(_PAGE.replace("__TOKEN__", mint_token()))
+
+    @app.get("/page-empty", response_class=HTMLResponse)
+    async def page_empty() -> HTMLResponse:
+        """A page that makes no API call, so nothing ever matches."""
+        return HTMLResponse("<!doctype html><title>Empty</title><p>nothing here</p>")
+
+    @app.get("/api/items")
+    async def items(request: Request, q: str = ""):
+        if not spend_token(request.headers.get(TOKEN_HEADER)):
+            return rejected()
+        found = [item for item in ITEMS if q.lower() in item["title"].lower()]
+        return {"items": found}
+
+    @app.get("/api/text")
+    async def text(request: Request):
+        """200 with a body that is not JSON."""
+        if not spend_token(request.headers.get(TOKEN_HEADER)):
+            return rejected()
+        return Response("hello, this is not json", media_type="text/plain")
+
+    @app.get("/api/big")
+    async def big(request: Request, bytes: int = 1000):
+        """JSON whose body is roughly `bytes` long."""
+        if not spend_token(request.headers.get(TOKEN_HEADER)):
+            return rejected()
+        return {"blob": "x" * max(bytes, 0)}
+
+    @app.get("/api/error")
+    async def error(request: Request):
+        if not spend_token(request.headers.get(TOKEN_HEADER)):
+            return rejected()
+        return JSONResponse({"error": "boom"}, status_code=500)
+
+    return app
