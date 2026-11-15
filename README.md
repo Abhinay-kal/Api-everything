@@ -57,7 +57,7 @@ Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{nam
 | Recipe | Status | Last checked | Result |
 |---|---|---|---|
 | `mock.items` | stable | 2026-11-15 | Passes (the local demo site) |
-| `reddit.search` | experimental | 2026-11-15 | HTTP 403 block page for automated Chrome, headless and with a visible window |
+| `reddit.search` | experimental | 2026-11-16 | HTTP 403 block page for automated Chrome: headless, with a visible window, and through an attached Chrome (fresh profile) |
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
 The agreed rule was: a reference recipe must pass its live check five times in a row, or ship

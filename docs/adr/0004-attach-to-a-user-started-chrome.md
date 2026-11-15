@@ -26,6 +26,8 @@ Consequences, stated plainly: any program on this machine can reach that port an
 Chrome (the cost of any local debugging port), so use a dedicated profile with only the logins
 the recipes need. An attached profile may still be blocked by sites that detect automation;
 whether it helps a given site is a measured question per recipe, and recipe status follows the
-evidence. Chrome closing is a normal event: runs answer `503 browser_unavailable` naming the
+evidence. First measurement (2026-11-16): `reddit.search` through an attached Chrome on a fresh
+profile still got HTTP 403, so it stays experimental; `quora.answers` needs a human to sign in
+and pass Cloudflare's check, so it was not attempted. Chrome closing is a normal event: runs answer `503 browser_unavailable` naming the
 command, and the lane reconnects with the usual capped backoff. The attach driver is tested
 against a real headless Chrome on macOS; Linux and CI are not verified.
