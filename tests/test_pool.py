@@ -277,6 +277,25 @@ async def test_ready_leases_are_opened_in_advance_and_topped_up_after_each_run()
     assert h.pool.stats()["lanes"]["none"]["warm_leases"] == 2
 
 
+async def test_ready_leases_are_opened_only_while_idle_never_during_a_burst():
+    """Opening pages slows pages that are navigating, so a busy Chrome must not refill."""
+    h = Harness(pool=PoolConfig(none_size=3, queue_depth=5, warm_leases=2))
+    await h.pool.start()
+    await settle()
+    chrome = h.drivers[0]
+    assert chrome.opened == 2  # filled while idle
+
+    busy = [start(h, params={"hold": 1}) for _ in range(3)]  # three runs in flight
+    await settle()
+    assert chrome.opened == 3  # two ready leases used, one opened on demand, NO refills
+
+    h.gate.set()
+    await asyncio.gather(*busy)
+    await settle()
+    assert chrome.opened == 5  # the moment it went quiet, it topped up to two ready again
+    assert h.pool.stats()["lanes"]["none"]["warm_leases"] == 2
+
+
 async def test_every_run_gets_its_own_lease_that_is_never_reused():
     h = Harness(pool=PoolConfig(warm_leases=2))
     await h.pool.start()

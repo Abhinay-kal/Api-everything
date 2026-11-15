@@ -64,13 +64,24 @@ class _Browser:
         self._refiller: asyncio.Task[None] | None = None
 
     def refill(self) -> None:
-        """Top up the ready leases in the background, one at a time."""
-        if self._warm_target and not self.retiring and not self.stopped:
+        """Top up the ready leases in the background, one at a time, but only while idle.
+
+        Opening a page interferes with pages that are navigating (measured: navigation got
+        many times slower while pages were being created), so opening leases while runs are
+        in flight makes a busy pool slower, not faster. Ready leases are therefore opened only
+        in quiet moments, for the next burst to use.
+        """
+        if self._warm_target and not self.retiring and not self.stopped and self.active == 0:
             if self._refiller is None or self._refiller.done():
                 self._refiller = asyncio.ensure_future(self._fill())
 
     async def _fill(self) -> None:
-        while len(self.warm) < self._warm_target and not self.retiring and not self.stopped:
+        while (
+            len(self.warm) < self._warm_target
+            and not self.retiring
+            and not self.stopped
+            and self.active == 0
+        ):
             try:
                 lease = await self.driver.open_lease()
             except Exception:
@@ -81,9 +92,8 @@ class _Browser:
             self.warm.append(lease)
 
     async def take(self) -> Lease:
-        """A ready lease if there is one, else open one now. Either way, start refilling."""
+        """A ready lease if there is one, else open one now."""
         lease = self.warm.pop() if self.warm else None
-        self.refill()
         return lease if lease is not None else await self.driver.open_lease()
 
     async def close_warm(self) -> None:
@@ -102,6 +112,7 @@ class _Browser:
         self.active -= 1
         if self.active == 0:
             self.idle.set()
+            self.refill()  # a quiet moment: the right time to open ready leases
 
 
 class _BrowserHolder:
