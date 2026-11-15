@@ -36,6 +36,14 @@ produces valid tokens itself.
 | Time to first JSON result from a fresh clone | < 5 minutes |
 | Time to write a new recipe | < 10 minutes |
 
+**Status of these targets (2026-11-15):** not met and not yet validly measured. The only
+runs so far were on a busy machine (load 5 to 35 on 10 cores). Best result: p50 4.6 s and
+p99 8.9 s at 20 concurrent callers (target 1 s and 3 s); success rate, backpressure (429),
+no hangs and a healthy daemon afterwards all held. Single-use isolated leases cap sustained
+throughput near 10 runs per second on this hardware, so the 20-caller closed-loop targets
+may need relaxing or redefining (for example as an open-loop arrival rate). See
+`bench/README.md` for every run, and `docs/adr/0002-warm-single-use-leases.md`.
+
 These metrics are the filter for later feature requests: if a request does not
 move one of them, it goes to ROADMAP.md.
 
@@ -74,6 +82,10 @@ depend on promotion, not on the code.
     minutes, drained first so no run is cut off (a profile's login survives because it
     lives on disk). If Chrome dies, its in-flight runs return 502 and the pool relaunches
     it, with a restart backoff cap.
+  - Pre-warmed leases (`none` mode, `pool.warm_leases`, default 2): a few isolated contexts,
+    each with a blank page already open, are kept ready; each run takes one and it is
+    discarded afterwards, so isolation is unchanged. This hides the 200 to 700 ms cost of
+    opening a page (see ADR 0002). Each ready lease costs memory; 0 turns it off.
 - Per-domain rate limiter (token bucket) on by default. A run waits for its slot up to a
   configurable max wait; past that it is rejected with 429 and `Retry-After`. Limits are
   configurable per domain and set high for the mock site, so benchmarks measure the

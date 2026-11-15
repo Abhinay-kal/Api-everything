@@ -55,6 +55,7 @@ Both delivery and repair, staged (v0.4 and v0.5 above), with a human approving e
   3K Actions minutes per month.
 
 ## Later ideas (not committed)
+- Opt-in lease reuse with a state reset (clear cookies and storage between runs, recycle after N runs): about 10x faster than opening a page per run in a test, at the price of weaker isolation (see ADR 0002)
 - Hooks with page access (pre-navigation or mid-run logic); needs a trust and sandboxing model first, since v0.1 hooks are data-in, data-out only
 - Daemon-mediated re-login: `login` calls the running daemon (token required), which drains that profile's queue, relaunches its Chrome visibly, then returns it to headless (v0.1 requires stopping `serve` first)
 - Docker image with headless real Chrome included (the manual-login profile flow needs care inside a container)
