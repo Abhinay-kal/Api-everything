@@ -103,6 +103,26 @@ def test_eval_recipes_are_refused_unless_allowed(tmp_path):
     assert load_recipes(tmp_path, allow_eval=True).recipes["shop.risky"].uses_eval
 
 
+def test_eval_in_a_logged_in_profile_needs_its_own_allow(tmp_path):
+    risky = WITH_EVAL.replace("name: {name}\n", "name: {name}\nsession: profile:quora\n")
+    write(tmp_path, "shop", "risky", risky)
+    # allow_eval alone is not enough for a profile recipe
+    with pytest.raises(RecipeLoadError, match="allow_eval_in_profiles"):
+        load_recipes(tmp_path, allow_eval=True)
+    # naming the recipe makes it pass
+    loaded = load_recipes(tmp_path, allow_eval=True, eval_in_profiles=["shop.risky"])
+    assert loaded.recipes["shop.risky"].profile_name == "quora"
+    # and without allow_eval at all the first rule still applies
+    with pytest.raises(RecipeLoadError, match="needs allow_eval: true"):
+        load_recipes(tmp_path, eval_in_profiles=["shop.risky"])
+
+
+def test_a_profile_recipe_without_eval_needs_no_extra_allow(tmp_path):
+    plain = GOOD.replace("name: {name}\n", "name: {name}\nsession: profile:quora\n")
+    write(tmp_path, "shop", "plain", plain)
+    assert "shop.plain" in load_recipes(tmp_path).recipes
+
+
 def test_a_recipe_naming_a_missing_hook_is_rejected(tmp_path):
     write(tmp_path, "shop", "hooked", WITH_HOOK)
     with pytest.raises(RecipeLoadError, match="no hooks_dir is configured"):

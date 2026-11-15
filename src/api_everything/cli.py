@@ -49,6 +49,7 @@ def _validate(args: argparse.Namespace) -> int:
             bundled_recipes_dir(),
             user_dir,
             allow_eval=config.allow_eval,
+            eval_in_profiles=config.allow_eval_in_profiles,
             hooks_dir=config.hooks_dir,
         )
     except RecipeLoadError as exc:

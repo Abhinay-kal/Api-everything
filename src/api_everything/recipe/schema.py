@@ -20,6 +20,9 @@ from api_everything.recipe.params import PARAM_NAME, Param, bind_params, placeho
 # `<site>.<endpoint>`, lowercase, for example `reddit.search`.
 RECIPE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_-]*$")
 HOOK_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+# Same shape as the profile names the config accepts, so a recipe can never name a profile the
+# config would refuse (or one that escapes the profiles directory).
+SESSION_PROFILE = re.compile(r"^profile:[a-z0-9][a-z0-9_-]{0,63}$")
 # The scheme and host must be literal text: no `{{...}}` before the first path, query or
 # fragment character. This is what keeps a caller from steering the browser to another site.
 _LITERAL_ORIGIN = re.compile(r"^https?://[^/?#{}\s]+(?:[/?#]|$)")
@@ -110,7 +113,9 @@ class Recipe(BaseModel):
     # The author's own revision label; free-form.
     recipe_version: str = "1"
     description: str = ""
-    session: Literal["none"] = "none"
+    # Whose identity the run uses: `none` (a fresh isolated context, no saved login) or
+    # `profile:<name>` (a named persistent profile the operator signed in to by hand).
+    session: str = "none"
     params: dict[str, Param] = Field(default_factory=dict)
     url: str
     actions: list[Action] = Field(default_factory=list, max_length=50)
@@ -132,6 +137,15 @@ class Recipe(BaseModel):
     def _name_shape(cls, value: str) -> str:
         if not RECIPE_NAME.match(value):
             raise ValueError("must look like '<site>.<endpoint>', lowercase (e.g. reddit.search)")
+        return value
+
+    @field_validator("session")
+    @classmethod
+    def _session_mode(cls, value: str) -> str:
+        if value != "none" and not SESSION_PROFILE.match(value):
+            raise ValueError(
+                "must be 'none' or 'profile:<name>' (name: lowercase letters, digits, '-', '_')"
+            )
         return value
 
     @field_validator("params")
@@ -189,6 +203,11 @@ class Recipe(BaseModel):
     @property
     def uses_eval(self) -> bool:
         return any(isinstance(action, Eval) for action in self.actions)
+
+    @property
+    def profile_name(self) -> str | None:
+        """The profile this recipe runs in, or None for `session: none`."""
+        return self.session.removeprefix("profile:") if self.session != "none" else None
 
 
 def _action_strings(action: Any) -> list[str]:

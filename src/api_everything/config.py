@@ -95,6 +95,9 @@ class Config(BaseModel):
 
     # Recipes using the `eval` action are refused unless this is true.
     allow_eval: bool = False
+    # Extra safety for logged-in sessions: a `profile:<name>` recipe that uses `eval` also
+    # needs its own name listed here, since it would run custom JavaScript as you.
+    allow_eval_in_profiles: list[str] = Field(default_factory=list)
     # Optional shell command run by `check --all` when a check fails.
     notify_command: str | None = None
 

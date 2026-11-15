@@ -11,6 +11,7 @@ the file and field named, and the daemon refuses to start with a bad recipe.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -49,7 +50,12 @@ def _problems_from_validation(path: Path, exc: ValidationError) -> list[str]:
 
 
 def _load_file(
-    path: Path, site: str, *, allow_eval: bool, hooks_dir: Path | None
+    path: Path,
+    site: str,
+    *,
+    allow_eval: bool,
+    eval_in_profiles: Collection[str],
+    hooks_dir: Path | None,
 ) -> tuple[Recipe | None, list[str]]:
     try:
         raw = yaml.safe_load(path.read_text())
@@ -68,6 +74,11 @@ def _load_file(
         problems.append(f"{path}: name: is {recipe.name!r} but the file path says {expected!r}")
     if recipe.uses_eval and not allow_eval:
         problems.append(f"{path}: actions: uses eval, which needs allow_eval: true in the config")
+    elif recipe.uses_eval and recipe.profile_name and recipe.name not in eval_in_profiles:
+        problems.append(
+            f"{path}: actions: uses eval in a logged-in profile, so {recipe.name!r} must also "
+            "be listed under allow_eval_in_profiles in the config"
+        )
     if recipe.hook is not None:
         try:
             load_hook(hooks_dir, recipe.hook)
@@ -79,6 +90,7 @@ def _load_file(
 def load_recipes(
     *directories: Path | None,
     allow_eval: bool = False,
+    eval_in_profiles: Collection[str] = (),
     hooks_dir: Path | None = None,
 ) -> LoadedRecipes:
     """Load every recipe under the given directories (later ones override earlier ones)."""
@@ -94,7 +106,11 @@ def load_recipes(
         for site_dir in sorted(p for p in root.iterdir() if p.is_dir()):
             for path in sorted(site_dir.glob("*.yaml")):
                 recipe, found = _load_file(
-                    path, site_dir.name, allow_eval=allow_eval, hooks_dir=hooks_dir
+                    path,
+                    site_dir.name,
+                    allow_eval=allow_eval,
+                    eval_in_profiles=eval_in_profiles,
+                    hooks_dir=hooks_dir,
                 )
                 problems.extend(found)
                 if recipe is not None:

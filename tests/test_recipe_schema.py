@@ -69,6 +69,26 @@ def test_accept_status_replaces_the_default():
     assert not matcher.accepts_status(200)
 
 
+# --- session ----------------------------------------------------------------------------
+
+
+def test_session_none_has_no_profile_and_profile_sessions_name_one():
+    assert make().profile_name is None
+    recipe = make(session="profile:quora")
+    assert recipe.session == "profile:quora"
+    assert recipe.profile_name == "quora"
+
+
+@pytest.mark.parametrize(
+    "session",
+    ["anonymous", "profile:", "profile:UPPER", "profile:../etc", "profile:a/b", "profile", "",
+     "profile:" + "x" * 65, "Profile:quora"],
+)
+def test_bad_sessions_are_rejected(session):
+    with pytest.raises(ValidationError, match="profile:<name>"):
+        make(session=session)
+
+
 # --- parameters -------------------------------------------------------------------------
 
 

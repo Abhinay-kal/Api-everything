@@ -25,6 +25,13 @@ def test_defaults_work_with_no_file_and_no_env():
     assert cfg.token is None
 
 
+def test_eval_is_off_everywhere_by_default_and_profile_allows_are_named_recipes(tmp_path):
+    cfg = load_config(env={})
+    assert cfg.allow_eval is False and cfg.allow_eval_in_profiles == []
+    path = write(tmp_path, "allow_eval_in_profiles: [quora.answers, shop.x]\n")
+    assert load_config(path, env={}).allow_eval_in_profiles == ["quora.answers", "shop.x"]
+
+
 def test_hooks_dir_is_off_by_default_and_settable(tmp_path):
     assert load_config(env={}).hooks_dir is None
     path = write(tmp_path, f"hooks_dir: {tmp_path}/hooks\n")
