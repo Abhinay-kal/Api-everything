@@ -1,0 +1,289 @@
+"""Command-line entry point.
+
+    api-everything validate            check every recipe, then exit
+    api-everything serve               run the daemon
+    api-everything check NAME... | --all   run recipes' live checks
+    api-everything login PROFILE       sign in by hand once, for `profile:<name>` recipes
+
+Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
+3 Chrome could not be started or the login could not proceed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import socket
+import sys
+from pathlib import Path
+
+import httpx
+import uvicorn
+
+from api_everything import __version__
+from api_everything.check import (
+    CheckSelectionError,
+    check_recipes,
+    daemon_base_url,
+    daemon_is_running,
+    daemon_runner,
+    notify,
+    run_locally,
+    select_recipes,
+)
+from api_everything.config import Config, ConfigError, load_config
+from api_everything.errors import RunError
+from api_everything.login import LoginError, run_login
+from api_everything.recipe.loader import (
+    LoadedRecipes,
+    RecipeLoadError,
+    bundled_recipes_dir,
+    load_recipes,
+)
+from api_everything.server import create_app
+
+
+def _add_common(parser: argparse.ArgumentParser, *, recipes: bool = True) -> None:
+    parser.add_argument("--config", type=Path, help="path to api-everything.yaml")
+    if recipes:
+        parser.add_argument(
+            "--recipes-dir", type=Path, help="your recipes directory (overrides the config file)"
+        )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="api-everything",
+        description="Serve a website's own internal JSON as an API using a real browser.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(dest="command")
+
+    validate = commands.add_parser(
+        "validate",
+        help="check every recipe without starting anything",
+        description="Load and validate the bundled recipes plus your own, then exit. "
+        "Uses the same checks the daemon runs at startup.",
+    )
+    _add_common(validate)
+
+    serve = commands.add_parser(
+        "serve",
+        help="run the daemon",
+        description="Start the HTTP daemon: a warm pool of real Chrome browsers serving "
+        "recipes on /v1. The address and every limit come from the config file.",
+    )
+    _add_common(serve)
+
+    check = commands.add_parser(
+        "check",
+        help="run recipes' live checks",
+        description="Run each recipe with its sample parameters and test the result against "
+        "its assertions. Goes through a running daemon if there is one. Exits 1 if any fail.",
+    )
+    check.add_argument("names", nargs="*", metavar="RECIPE", help="recipes to check")
+    check.add_argument("--all", action="store_true", help="check every recipe")
+    check.add_argument(
+        "--include-local",
+        action="store_true",
+        help="with --all, also check recipes that point at this machine (the mock-site demo)",
+    )
+    check.add_argument(
+        "--include-experimental",
+        action="store_true",
+        help="with --all, also check experimental recipes (they may hit sites that block bots)",
+    )
+    _add_common(check)
+
+    login = commands.add_parser(
+        "login",
+        help="sign in by hand once, for a profile",
+        description="Open a visible Chrome on a profile so you can sign in yourself. The "
+        "daemon never sees your credentials. Stop `serve` first: a profile has one Chrome.",
+    )
+    login.add_argument("profile", help="profile name (lowercase letters, digits, - and _)")
+    login.add_argument("--url", help="a page to open, for example the site's login page")
+    _add_common(login, recipes=False)
+    return parser
+
+
+def _load(args: argparse.Namespace) -> tuple[Config, LoadedRecipes] | int:
+    """Load the config and every recipe, or print the problems and return an exit code."""
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        loaded = load_recipes(
+            bundled_recipes_dir(),
+            getattr(args, "recipes_dir", None) or config.recipes_dir,
+            allow_eval=config.allow_eval,
+            eval_in_profiles=config.allow_eval_in_profiles,
+            hooks_dir=config.hooks_dir,
+        )
+    except RecipeLoadError as exc:
+        print(f"{len(exc.problems)} problem(s) found:", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    return config, loaded
+
+
+def _validate(args: argparse.Namespace) -> int:
+    loaded_or_code = _load(args)
+    if isinstance(loaded_or_code, int):
+        return loaded_or_code
+    _, loaded = loaded_or_code
+    print(f"OK: {len(loaded.recipes)} recipe(s) valid")
+    for name in sorted(loaded.recipes):
+        recipe = loaded.recipes[name]
+        flags = (" [eval]" if recipe.uses_eval else "") + (
+            " [experimental]" if recipe.status == "experimental" else ""
+        )
+        print(f"  {name}{flags}  ({loaded.sources[name]})")
+    return 0
+
+
+def _port_in_use(host: str, port: int) -> bool:
+    """True if something is already listening where the daemon wants to be."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind((host, port))
+        except OSError:
+            return True
+    return False
+
+
+def _serve(args: argparse.Namespace) -> int:
+    loaded_or_code = _load(args)
+    if isinstance(loaded_or_code, int):
+        return loaded_or_code
+    config, loaded = loaded_or_code
+    if _port_in_use(config.server.host, config.server.port):
+        print(
+            f"error: port {config.server.port} on {config.server.host} is already in use by "
+            "another program. Set a different server.port in your config file, or "
+            "API_EVERYTHING__SERVER__PORT.",
+            file=sys.stderr,
+        )
+        return 3
+
+    # One JSON line per run goes to stdout. Uvicorn's own access log is off: it prints the
+    # full request line, including query strings, which can hold personal search terms.
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    runs = logging.getLogger("api_everything.runs")
+    runs.addHandler(handler)
+    runs.setLevel(logging.INFO)
+
+    profile_recipes = [n for n, r in loaded.recipes.items() if r.profile_name]
+    print(
+        f"api-everything {__version__}: {len(loaded.recipes)} recipe(s), listening on "
+        f"http://{config.server.host}:{config.server.port}",
+        flush=True,
+    )
+    if profile_recipes and config.token is None:
+        print(
+            f"note: no API token is set, so these logged-in recipes will be refused: "
+            f"{', '.join(sorted(profile_recipes))}. Set API_EVERYTHING_TOKEN to enable them.",
+            flush=True,
+        )
+    try:
+        uvicorn.run(
+            create_app(config, loaded),
+            host=config.server.host,
+            port=config.server.port,
+            access_log=False,
+            log_level="warning",
+        )
+    except RunError as exc:  # Chrome would not start during startup
+        print(f"cannot start: {exc.message}", file=sys.stderr)
+        return 3
+    return 0
+
+
+async def _check(config: Config, loaded: LoadedRecipes, recipes) -> list:
+    base_url = daemon_base_url(config)
+    async with httpx.AsyncClient() as client:
+        if await daemon_is_running(client, base_url):
+            print(f"running through the daemon at {base_url}", flush=True)
+            token = config.token.get_secret_value() if config.token else None
+            return await check_recipes(recipes, daemon_runner(client, base_url, token))
+    print("no daemon is running; starting Chrome just for these checks", flush=True)
+    return await run_locally(config, loaded, recipes)
+
+
+def _check_command(args: argparse.Namespace) -> int:
+    loaded_or_code = _load(args)
+    if isinstance(loaded_or_code, int):
+        return loaded_or_code
+    config, loaded = loaded_or_code
+    try:
+        recipes = select_recipes(
+            loaded,
+            args.names,
+            everything=args.all,
+            include_local=args.include_local,
+            include_experimental=args.include_experimental,
+        )
+    except CheckSelectionError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not recipes:
+        print(
+            "nothing to check (--include-local adds recipes for this machine, "
+            "--include-experimental adds experimental ones)"
+        )
+        return 0
+    try:
+        results = asyncio.run(_check(config, loaded, recipes))
+    except RunError as exc:
+        print(f"cannot run checks: {exc.message}", file=sys.stderr)
+        return 3
+
+    for result in results:
+        mark = "PASS" if result.ok else "FAIL"
+        print(f"{mark}  {result.recipe}  ({result.duration_ms}ms)  {result.detail}")
+    failed = [r.recipe for r in results if not r.ok]
+    print(f"{len(results) - len(failed)} passed, {len(failed)} failed")
+    if failed and config.notify_command:
+        code = notify(config.notify_command, failed)
+        if code != 0:
+            print(f"warning: notify_command exited with {code}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _login_command(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        asyncio.run(run_login(config, args.profile, url=args.url))
+    except LoginError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        pass
+    print(f"Done. Profile {args.profile!r} keeps your login for recipes that use it.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handlers = {
+        "validate": _validate,
+        "serve": _serve,
+        "check": _check_command,
+        "login": _login_command,
+    }
+    if args.command in handlers:
+        return handlers[args.command](args)
+    parser.print_help()
+    return 0

@@ -1,0 +1,35 @@
+# Demo recipe for the local token-gated mock site.
+# Start the site first:  python -m api_everything.mock_site   (listens on 127.0.0.1:8799)
+#
+# The page's own JavaScript calls /api/items with a single-use token. This recipe loads the
+# page in a real browser and returns the JSON that call received. Replaying that request
+# yourself would get a 403, because the token is spent.
+schema_version: 1
+name: mock.items
+recipe_version: "1"
+description: Search the items on the local mock site.
+session: none
+
+params:
+  q:
+    type: string
+    required: false
+    default: ""
+    description: Text the item title must contain (empty returns everything).
+
+url: "http://127.0.0.1:8799/page#/api/items?q={{q}}"
+
+matcher:
+  url_regex: '/api/items(\?|$)'
+
+collect: first
+
+check:
+  params:
+    q: "Item"
+  expect:
+    - path: "$.items"
+      non_empty: true
+      type: list
+    - path: "$.items[*].id"
+      type: integer

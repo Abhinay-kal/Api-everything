@@ -1,0 +1,193 @@
+# Writing a recipe
+
+A recipe tells Api-everything how to get one piece of data from one site: open this page, do
+these steps, and capture the JSON response that matches. The daemon returns the JSON the
+site's own page already received. It only reads; it never forges or alters a request.
+
+## Your first recipe in about ten minutes
+
+1. **Find the call.** Open the page in Chrome, open DevTools, go to the Network tab, filter by
+   Fetch/XHR, and reload. Find the request that carries the data you want and note its URL path.
+2. **Create the file** `<site>/<endpoint>.yaml` in your recipes directory (`recipes_dir` in the
+   config), for example `shop/search.yaml`. The name is `shop.search`, and the file must say so.
+3. **Write the recipe** (see the example below).
+4. **Validate it:** `api-everything validate`. It checks every recipe and names the file and
+   field of every problem.
+5. **Run its check:** `api-everything check shop.search`. It runs the recipe with your sample
+   parameters and tests the result against your assertions.
+6. **Call it:** `curl 'http://127.0.0.1:8750/v1/run/shop.search?q=shoes'` (with `serve` running).
+
+## A complete example
+
+```yaml
+schema_version: 1
+name: shop.search
+description: Search the shop for products.
+
+params:
+  q:
+    type: string
+    description: What to search for.
+    max_length: 100
+
+url: "https://shop.example.com/search?q={{q}}"
+
+matcher:
+  url_regex: 'shop\.example\.com/api/search(\?|$)'
+
+check:
+  params:
+    q: shoes
+  expect:
+    - path: "$.products"
+      non_empty: true
+      type: list
+```
+
+## Fields
+
+| Field | Required | What it does |
+|---|---|---|
+| `schema_version` | yes | The recipe format. Must be `1`. A newer format than this version knows is rejected. |
+| `name` | yes | `<site>.<endpoint>`, lowercase. Must match the file path `<site>/<endpoint>.yaml`. |
+| `recipe_version` | no | Your own revision label; free text. |
+| `description` | no | Shown by `GET /v1/recipes`. |
+| `status` | no | `stable` (default) or `experimental`: known not to work reliably, for example because the site blocks automated access. `check --all` skips experimental recipes unless you pass `--include-experimental`. |
+| `session` | no | `none` (default: a fresh isolated browser context) or `profile:<name>` (a persistent profile you signed in to by hand). |
+| `params` | no | The inputs a caller may pass. See below. |
+| `url` | yes | The page to open. Must start with a literal `http://` or `https://` and host. |
+| `actions` | no | Steps to perform on the page after it opens. See below. |
+| `matcher` | yes | Which response to capture. See below. |
+| `collect` | no | `first` (default) returns the first match and stops; `all` returns every match as a list. |
+| `max_count` | no | With `collect: all`, the most matches to return (default 20). |
+| `settle_ms` | no | With `collect: all`, how long the page must stay quiet after the actions before the run ends (default 500). |
+| `extract` | no | Pick fields from the JSON with JSONPath. See below. |
+| `hook` | no | The name of a local post-processing function. See below. |
+| `logged_out_url_regex` | no | If the page lands on a URL matching this and nothing matched, the run fails with `login_required`. |
+| `check` | yes | Sample parameters and assertions for the live check. A recipe without one is rejected. |
+
+Unknown fields are errors, so a typo fails loudly instead of being ignored.
+
+## Parameters
+
+```yaml
+params:
+  q: {type: string, max_length: 100}
+  page: {type: integer, required: false, default: 1}
+url: "https://shop.example.com/search?q={{q}}&page={{page}}"
+```
+
+- Types: `string`, `integer`, `number`, `boolean`. Strings can set `max_length` and a
+  full-match `pattern`.
+- A parameter may appear in the URL **path, query or fragment** and in action fields, but
+  **never in the scheme or host**, so a caller can never point the browser at another site.
+  Values are URL-encoded when they fill a URL.
+- Every `{{name}}` must be declared and every declared parameter must be used.
+- Callers pass values as a query string, or as a JSON body on POST. Unknown, missing or
+  badly typed parameters are rejected with HTTP 400 before anything runs.
+
+## The matcher
+
+```yaml
+matcher:
+  url_regex: 'api\.shop\.example\.com/v2/search(\?|$)'
+  accept_status: [200]        # optional; the default is any 2xx
+```
+
+`url_regex` is searched against the **full** response URL, query string included. A loose
+pattern can match the page's own HTML before the API call, so anchor it to the API path.
+If the only matching responses are not an accepted status, the run fails with
+`upstream_error` and reports the site's status. Captured bodies must be valid JSON and no
+bigger than the configured cap (5 MB by default); they are never truncated.
+
+## Actions
+
+Actions run in order after the page opens. The list is fixed:
+
+| Action | Fields | Notes |
+|---|---|---|
+| `goto` | `url` | Load another page. Same literal-host rule as `url`. |
+| `scroll` | `times` (1 to 50), `until_end`, `pause_ms` | Scroll to the bottom; with `until_end`, stop when the page stops growing. |
+| `click` | `selector` | A CSS selector. |
+| `type` | `selector`, `text` | Fill a field. `text` may contain `{{params}}`. |
+| `wait` | `ms` (0 to 10000) | A fixed pause. |
+| `eval` | `script` | Custom JavaScript. **Off by default** (`allow_eval: true` in the config), may not contain `{{params}}`, and in a `profile:` recipe it also needs the recipe listed under `allow_eval_in_profiles`. |
+
+## Collecting several responses
+
+```yaml
+actions:
+  - {action: scroll, times: 10, until_end: true}
+collect: all
+max_count: 50
+```
+
+With `collect: all` the result is a list of every match in arrival order, up to `max_count`
+and the server cap. The total size of all matches counts against the body cap.
+
+## Reshaping the result
+
+`extract` always returns, for each name, a list of everything the JSONPath selects:
+
+```yaml
+extract:
+  titles: "$.products[*].name"
+  first_price: "$.products[0].price"     # a list with one value
+```
+
+For anything JSONPath cannot do, name a hook: `hook: tidy` runs `transform(data, params)` from
+`<hooks_dir>/tidy.py`. A hook is a plain Python file in a directory *you* control; it gets the
+captured data and the parameters and nothing else, and a recipe can name a hook but never ship
+one.
+
+## Logged-in recipes
+
+```yaml
+session: profile:shop
+logged_out_url_regex: '/login'
+```
+
+1. Stop the daemon (`serve`), then run `api-everything login shop` and sign in by hand in the
+   Chrome window that opens. Close it when done. The daemon never sees your credentials.
+2. Start the daemon with an API token (`API_EVERYTHING_TOKEN`). Logged-in recipes are refused
+   without one, even on localhost.
+
+A profile runs one request at a time. If the session expires, the run fails with
+`login_required` and the message names the exact `login` command.
+
+## The check block
+
+```yaml
+check:
+  params: {q: shoes}
+  expect:
+    - path: "$.products"
+      non_empty: true
+      type: list
+```
+
+A check passes only if the run succeeds **and** every assertion holds, so a site that still
+answers 200 but changed its data shape is caught. Assertions can require that a path exists
+(the default), that no selected value is empty (`non_empty`), and that all selected values
+have a type (`string`, `integer`, `number`, `boolean`, `list`, `object`).
+
+Run checks with `api-everything check NAME... | --all`, by hand or from a scheduler such as
+cron or launchd. They run on your own machine, never in hosted CI.
+
+## Contributing a recipe
+
+Open a pull request adding `src/api_everything/recipes/<site>/<endpoint>.yaml`. A recipe is
+accepted if it:
+
+- validates (`api-everything validate`) and has a `check` block that passes for you;
+- only **reads** data. Recipes that post, delete or submit forms are not accepted;
+- needs no credentials in the file, no `eval` unless it truly cannot work without it, and no
+  hook (a hook is local code, so it cannot ship in a shared recipe);
+- targets a page whose terms allow automated reading, or is clearly labelled `experimental`
+  with the reason.
+
+## Be a good guest
+
+Many sites forbid automated access in their terms. The rate limiter is on by default, and the
+tool does no CAPTCHA solving and no credential handling. Use your own account and public data,
+read the site's terms, and keep request volume low. You are responsible for how you use it.
