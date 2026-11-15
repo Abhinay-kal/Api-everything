@@ -6,11 +6,57 @@ the daemon returns the JSON the site's own page already received. It only reads
 responses; it never forges or alters requests, so the browser itself produces any
 tokens the site needs.
 
-**Status: pre-alpha, under construction.** Nothing below the design docs works yet.
+**Status: pre-alpha.** The core works end to end against the bundled local demo site: the
+daemon, the browser pool with backpressure, recipes, checks and logins. The Reddit and Quora
+reference recipes, the benchmark and the recipe guide are not written yet.
 
 - Design: [docs/PRD.md](docs/PRD.md)
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - What is planned and when: [ROADMAP.md](ROADMAP.md)
+
+## Try it
+
+Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome.
+
+```bash
+uv sync
+uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799
+uv run api-everything serve                   # the daemon on 127.0.0.1:8750
+```
+
+```bash
+curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
+```
+
+```json
+{"data":{"items":[{"id":3,"title":"Item 3"}]},"meta":{"recipe":"mock.items","status":200,"count":1}}
+```
+
+The demo page mints a single-use token on every load, so replaying a captured request gets a
+403 (the tests prove this). Loading the page in a real browser and reading its own response
+works every time.
+
+| Command | What it does |
+|---|---|
+| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` |
+| `api-everything validate` | Check every recipe without starting anything |
+| `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
+| `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
+
+Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
+`GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
+`api-everything.yaml` (see `api-everything.example.yaml`).
+
+## Safe by default
+
+- Listens on `127.0.0.1` only. Any other address needs an API token (`API_EVERYTHING_TOKEN`),
+  and then every request must send `Authorization: Bearer <token>`.
+- Without a token, requests addressed to any host name other than localhost are refused, so a
+  web page cannot reach it through DNS rebinding. No CORS headers are ever sent.
+- A recipe that uses a logged-in profile is refused unless a token is set, even on localhost.
+- A busy daemon says so (HTTP 429 with `Retry-After`) instead of queueing without limit, and
+  every run has one deadline covering the wait and the work.
+- Logs hold metadata only: never response bodies, cookies, tokens or raw parameter values.
 
 ## Responsible use
 

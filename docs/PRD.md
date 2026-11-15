@@ -124,7 +124,13 @@ depend on promotion, not on the code.
   | `browser_crashed` | 502 | Chrome died mid-run; it is restarted automatically |
   | `browser_unavailable` | 503 | Chrome will not start; retried with a capped backoff |
   | `deadline_exceeded` | 504 | The deadline ran out while executing; `meta.seen` lists response paths |
-  | `login_required` | 401 | Planned: the run landed on a logged-out page (not yet implemented) |
+  | `login_required` | 401 | The run landed on a logged-out page (the recipe sets `logged_out_url_regex`); the message names the exact `login` command |
+  | `unauthorized` | 401 | Missing or wrong API token (server) |
+  | `token_required` | 403 | A logged-in profile recipe or `/v1/stats` was requested but no token is set (server) |
+  | `bad_host` | 403 | No token set and the request was addressed to a non-loopback host name (server) |
+  | `recipe_not_found` | 404 | No recipe with that name (server) |
+  | `body_too_large` | 413 | The JSON request body exceeds 64 KB (server) |
+  | `unsupported_media_type` | 415 | A POST that is not `application/json` (server) |
 - Recipe sources: the package bundles the reference recipes (`reddit.search`,
   `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
   setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
@@ -165,6 +171,19 @@ depend on promotion, not on the code.
   other bind address unless an API token is configured (then every request needs it).
   `profile:<name>` recipes require the token even on loopback, because any web page
   or local process could otherwise trigger runs as the logged-in user.
+  Implemented extras: without a token, only requests addressed to `localhost`,
+  `127.0.0.1` or `::1` are served (a DNS-rebinding defence); a POST must be
+  `application/json` (so cross-origin callers need a CORS preflight, which is never
+  approved; no CORS headers are ever sent); the request body is capped at 64 KB; a caller
+  may lower the deadline with an `X-Deadline-Seconds` header; and no auto-generated API
+  docs are exposed. The default port is 8750 (8787 collided with another local service on
+  the author's machine), and `serve` checks the port is free before it claims to listen.
+- Logged-out detection: a recipe may set `logged_out_url_regex`. If the page navigates to a
+  matching URL and nothing matched, the run fails with `login_required` (401) naming the
+  exact `api-everything login <profile>` command, instead of a vague timeout.
+- Parameters are checked before a run waits for anything: bad or unknown parameters and a
+  forbidden `eval` return 400 or 403 at once, using no queue place, rate-limit token or
+  Chrome lease.
 - Configuration: one `api-everything.yaml` with documented defaults (pool size, queue
   depth, per-domain rate limits, deadline default and max, recycle limits, profile
   locations), so first run works with zero config. Environment variables override single
@@ -277,13 +296,12 @@ About 3 weeks part-time. Anything unfinished moves to ROADMAP.md.
   release, after re-checking availability; if it is taken, the fallback is a different
   distribution name (for example `api-everything-cli`).
 - Known gaps left by the pool step (to finish before v0.1 ships):
-  - `/v1/stats` has no RSS yet (needs `psutil`, added with the server), and the soak test
-    that proves flat memory is not written.
+  - `/v1/stats` reports the daemon's and its child processes' memory, but the soak test
+    that proves memory stays flat over time is not written yet.
   - Recycling is lazy: a due Chrome is replaced when the next run asks for one, so that
     run pays for the start. A proactive background recycle is possible if the benchmark
     shows the cost.
   - A per-recipe deadline field is not implemented (callers can lower the deadline).
-  - `login_required` detection is not implemented.
   - Benchmark numbers must be taken on a quiet machine: on the author's machine, load
     averages above 200 made a Chrome start take 8 to 40 seconds. The benchmark should
     print the load average and warn when it is high.
