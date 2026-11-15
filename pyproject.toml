@@ -11,8 +11,11 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.163.0",
+    "playwright>=1.65.2",
     "pydantic>=2.7",
     "pyyaml>=6.0",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]
@@ -20,7 +23,9 @@ api-everything = "api_everything.cli:main"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=8.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.6",
 ]
 
@@ -32,6 +37,10 @@ packages = ["src/api_everything"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+# One event loop for the whole run, so the browser started once can be shared by every test.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [tool.ruff]
 line-length = 100
