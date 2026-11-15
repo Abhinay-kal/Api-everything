@@ -39,7 +39,14 @@ def profile_lock_pid(directory: Path) -> int | None:
     if not pid_text.isdigit():
         return None
     pid = int(pid_text)
-    return pid if psutil.pid_exists(pid) else None
+    try:
+        # A killed Chrome stays a zombie until its parent collects it. It holds no lock, so it
+        # must not count as a live holder (it would refuse a restart for no reason).
+        if psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+            return None
+    except psutil.NoSuchProcess:
+        return None
+    return pid
 
 
 async def run_login(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,27 @@ def test_a_lock_held_by_a_live_process_is_reported(tmp_path):
 def test_a_stale_lock_from_a_crash_is_ignored(tmp_path):
     lock(tmp_path, "somehost-999999999")  # no such process
     assert profile_lock_pid(tmp_path) is None
+
+
+def test_a_killed_chrome_that_is_still_a_zombie_does_not_hold_the_profile(tmp_path):
+    import subprocess
+    import sys
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        lock(tmp_path, f"somehost-{child.pid}")
+        assert profile_lock_pid(tmp_path) == child.pid  # alive: it holds the profile
+        child.kill()  # killed but not yet collected by its parent: a zombie
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            import psutil
+
+            if psutil.Process(child.pid).status() == psutil.STATUS_ZOMBIE:
+                break
+            time.sleep(0.02)
+        assert profile_lock_pid(tmp_path) is None
+    finally:
+        child.wait()
 
 
 def test_a_malformed_lock_is_ignored(tmp_path):
