@@ -1,3 +1,11 @@
+## 2026-11-16 10:30 | Claude Code | v0.2 PR 1: `browser: chrome | chromium` setting and a managed-Chromium driver
+- Changed: driver/chrome.py (ChromeDriver + ChromiumDriver, BrowserNotInstalled), config.py, pool.py (driver per setting, fail-fast browser_not_installed), cli.py (pool starts before uvicorn), bench/ (--browser), CI install step, tests (config, pool, drivers, server, cli), README, PRD, ROADMAP, GLOSSARY, ADR 0003
+- Why: the daemon could not run without Google Chrome; PR 1 of the approved v0.2 plan adds Playwright's managed Chromium for the shared lane (no disguise of automation)
+- Verify: `uv run ruff check && uv run pytest` -> 330 passed in 72 s, none skipped; real `serve` run with no browser (one line, exit 3) and with it (serves, clean Ctrl-C); mutation checks on the driver channel and the missing-browser marker
+- Undo: revert the commits after e56f423 on feature/chromium-driver; `browser` defaults to chrome so nothing changes unless it is set
+- Risks/unknown: Linux/CI unverified (Actions will not start); profile lanes, `login` and `check` messages still real-Chrome only; no speed claim for Chromium; replay_demo.py not given a --browser flag; bench result key `chrome` is now `browser`/`browser_version`
+- Git: branch feature/chromium-driver, 5 commits (the last is this log), PR 7 expected
+
 ## 2026-11-15 23:40 | Claude Code | Follow-up: quiet-machine benchmark option, clean-install and clean-clone checks, PRD audit
 - Changed: bench/ (--wait-for-quiet judged by CPU busy %, tests/test_bench_harness.py), bench/README.md (two more not-quiet runs, onboarding results), docs/PRD.md (audited against the code: marked unbuilt items headed, GraphQL operation matcher, --debug-capture, per-recipe deadline), README (cron and launchd examples), ROADMAP.md
 - Why: you asked to re-measure when quiet and to keep working; the machine never got quiet, so I made the benchmark able to wait for it and verified what could be verified without it
