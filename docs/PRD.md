@@ -103,7 +103,28 @@ depend on promotion, not on the code.
   queue wait, rate-limit wait and page execution. The default is configurable (about
   30s); a recipe or caller may lower it but never exceed the server max. What the run
   was doing when the deadline expired decides the error: 429 if still queued or
-  rate-limited, 504 if executing.
+  rate-limited, 504 if executing. (Implemented: the caller can lower the deadline; a
+  per-recipe deadline field is not implemented yet.)
+- Error codes (implemented in the engine and pool; every error carries `meta`, and
+  429/503 errors carry `meta.retry_after` in seconds):
+
+  | Code | HTTP | Meaning |
+  |---|---|---|
+  | `invalid_params` | 400 | Unknown, missing or badly typed parameter (`meta.param` names it) |
+  | `eval_not_allowed` | 403 | The recipe uses `eval` and the operator has not allowed it |
+  | `queue_full` | 429 | The lane's running slots and waiting line are both full: backpressure |
+  | `queue_timeout` | 429 | The deadline ran out while waiting in line |
+  | `rate_limited` | 429 | The per-domain limiter would make the run wait too long |
+  | `internal_error` | 500 | Unexpected failure with a healthy Chrome (type only, no details) |
+  | `hook_failed` | 500 | The recipe's hook raised (type only, no details) |
+  | `upstream_error` | 502 | Only non-accepted statuses matched; `meta.status` is the site's |
+  | `not_json` | 502 | The matched body is not valid JSON |
+  | `response_too_large` | 502 | The matched body (or total, for `all`) exceeds the cap |
+  | `action_failed` | 502 | The page or an action failed; `meta.step` names it |
+  | `browser_crashed` | 502 | Chrome died mid-run; it is restarted automatically |
+  | `browser_unavailable` | 503 | Chrome will not start; retried with a capped backoff |
+  | `deadline_exceeded` | 504 | The deadline ran out while executing; `meta.seen` lists response paths |
+  | `login_required` | 401 | Planned: the run landed on a logged-out page (not yet implemented) |
 - Recipe sources: the package bundles the reference recipes (`reddit.search`,
   `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
   setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
@@ -126,8 +147,7 @@ depend on promotion, not on the code.
 - Response shape: `{"data": <captured JSON or extracted fields>, "meta": {"recipe",
   "matched_url", "status", "duration_ms", "count"}}`. The site's JSON stays untouched
   inside `data` (an ordered list with `collect: all`). Errors use the same envelope
-  with an `error` code (`login_required`, `deadline_exceeded`, `queue_full`,
-  `upstream_error`, `browser_crashed`, ...). A matcher requires a 2xx response by
+  with a stable `error` code (the full list is the error-code table above). A matcher requires a 2xx response by
   default (a recipe may set `accept_status` to allow others). If the only matches are
   non-2xx, the run returns HTTP 502 with `error: upstream_error` and `meta.status` set to
   what the site sent (plus `Retry-After` when the site gave one for a 429).
