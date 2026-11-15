@@ -269,11 +269,23 @@ About 3 weeks part-time. Anything unfinished moves to ROADMAP.md.
 
 ## Open items
 
-- Make Api-everything its own private git repo (the folder currently sits inside the
-  Projects backup repo). Needs explicit go-ahead at implementation time.
+- Done: Api-everything is its own private git repo (Abhinay-kal/Api-everything), outside
+  the backup repo's allowlist.
 - License: Apache-2.0 (confirmed).
 - PyPI name: `api-everything` returned a 404 on PyPI on 2026-11-14 (looks unclaimed), and
   GitHub search showed no project with that exact name. It is claimed at the first public
   release, after re-checking availability; if it is taken, the fallback is a different
   distribution name (for example `api-everything-cli`).
-- No other open items besides the `git init` above.
+- Known gaps left by the pool step (to finish before v0.1 ships):
+  - `/v1/stats` has no RSS yet (needs `psutil`, added with the server), and the soak test
+    that proves flat memory is not written.
+  - Recycling is lazy: a due Chrome is replaced when the next run asks for one, so that
+    run pays for the start. A proactive background recycle is possible if the benchmark
+    shows the cost.
+  - A per-recipe deadline field is not implemented (callers can lower the deadline).
+  - `login_required` detection is not implemented.
+  - Benchmark numbers must be taken on a quiet machine: on the author's machine, load
+    averages above 200 made a Chrome start take 8 to 40 seconds. The benchmark should
+    print the load average and warn when it is high.
+- GitHub Actions shows `startup_failure` on every run (including GitHub's own job), likely
+  an account or billing setting; CI is unverified until that is fixed.
