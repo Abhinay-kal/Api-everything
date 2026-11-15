@@ -43,7 +43,7 @@ class _Section(BaseModel):
 
 class ServerConfig(_Section):
     host: str = "127.0.0.1"
-    port: int = Field(default=8787, ge=1, le=65535)
+    port: int = Field(default=8750, ge=1, le=65535)
 
 
 class PoolConfig(_Section):

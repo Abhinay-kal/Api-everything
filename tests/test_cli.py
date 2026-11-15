@@ -95,9 +95,9 @@ def test_serve_starts_uvicorn_from_the_config_with_the_access_log_off(monkeypatc
     assert main(["serve"]) == 0
     # Uvicorn's access log prints query strings, which can hold personal search terms.
     assert captured == {
-        "host": "127.0.0.1", "port": 8787, "access_log": False, "log_level": "warning",
+        "host": "127.0.0.1", "port": 8750, "access_log": False, "log_level": "warning",
     }
-    assert "listening on http://127.0.0.1:8787" in capsys.readouterr().out
+    assert "listening on http://127.0.0.1:8750" in capsys.readouterr().out
 
 
 def test_serve_warns_when_logged_in_recipes_will_be_refused(monkeypatch, tmp_path, capsys):
@@ -199,3 +199,39 @@ def test_login_passes_the_profile_and_reports_problems(monkeypatch, capsys):
     monkeypatch.setattr(cli, "run_login", refuse)
     assert main(["login", "quora"]) == 3
     assert "in use by a running Chrome" in capsys.readouterr().err
+
+
+def test_serve_refuses_a_port_something_else_is_using_before_claiming_to_listen(
+    monkeypatch, capsys
+):
+    import socket
+
+    import api_everything.cli as cli
+
+    called = []
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: called.append(kw))
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        busy = holder.getsockname()[1]
+        monkeypatch.setenv("API_EVERYTHING__SERVER__PORT", str(busy))
+        assert main(["serve"]) == 3
+    captured = capsys.readouterr()
+    assert f"port {busy}" in captured.err and "already in use" in captured.err
+    assert "listening" not in captured.out  # it must not claim to be listening
+    assert called == []
+
+
+def test_port_in_use_tells_busy_from_free():
+    import socket
+
+    from api_everything.cli import _port_in_use
+
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        assert _port_in_use("127.0.0.1", holder.getsockname()[1]) is True
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        free = probe.getsockname()[1]
+    assert _port_in_use("127.0.0.1", free) is False

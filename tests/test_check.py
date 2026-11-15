@@ -219,10 +219,10 @@ async def test_a_running_daemon_is_detected_and_a_closed_port_is_not():
 @pytest.mark.parametrize(
     ("host", "expected"),
     [
-        ("127.0.0.1", "http://127.0.0.1:8787"),
-        ("0.0.0.0", "http://127.0.0.1:8787"),
-        ("localhost", "http://localhost:8787"),
-        ("::1", "http://[::1]:8787"),
+        ("127.0.0.1", "http://127.0.0.1:8750"),
+        ("0.0.0.0", "http://127.0.0.1:8750"),
+        ("localhost", "http://localhost:8750"),
+        ("::1", "http://[::1]:8750"),
     ],
 )
 def test_the_daemon_address_a_client_should_use(host, expected):

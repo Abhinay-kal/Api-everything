@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import socket
 import sys
 from pathlib import Path
 
@@ -137,11 +138,31 @@ def _validate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _port_in_use(host: str, port: int) -> bool:
+    """True if something is already listening where the daemon wants to be."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind((host, port))
+        except OSError:
+            return True
+    return False
+
+
 def _serve(args: argparse.Namespace) -> int:
     loaded_or_code = _load(args)
     if isinstance(loaded_or_code, int):
         return loaded_or_code
     config, loaded = loaded_or_code
+    if _port_in_use(config.server.host, config.server.port):
+        print(
+            f"error: port {config.server.port} on {config.server.host} is already in use by "
+            "another program. Set a different server.port in your config file, or "
+            "API_EVERYTHING__SERVER__PORT.",
+            file=sys.stderr,
+        )
+        return 3
 
     # One JSON line per run goes to stdout. Uvicorn's own access log is off: it prints the
     # full request line, including query strings, which can hold personal search terms.

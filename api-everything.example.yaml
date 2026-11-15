@@ -6,7 +6,7 @@
 
 server:
   host: 127.0.0.1        # a non-loopback host requires an API token
-  port: 8787
+  port: 8750
 
 pool:
   none_size: 10          # isolated contexts for `session: none` recipes
