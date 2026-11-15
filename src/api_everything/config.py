@@ -88,6 +88,8 @@ class Config(BaseModel):
     rate_limits: dict[str, RateLimitConfig] = Field(default_factory=dict)
 
     recipes_dir: Path | None = None
+    # Local Python hooks (`<name>.py` with `transform(data, params)`). Code you wrote and keep.
+    hooks_dir: Path | None = None
     profiles_dir: Path = Path("~/.api-everything/profiles")
     profiles: dict[str, Path] = Field(default_factory=dict)
 

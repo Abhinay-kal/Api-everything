@@ -36,6 +36,7 @@ rate_limit:              # default token bucket, applied per domain
 #     max_wait_seconds: 0
 
 # recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
+# hooks_dir: ~/my-hooks              # <name>.py files defining transform(data, params)
 # profiles_dir: ~/.api-everything/profiles
 # profiles:                          # optional explicit locations by profile name
 #   quora: ~/.api-everything/profiles/quora

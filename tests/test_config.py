@@ -25,6 +25,12 @@ def test_defaults_work_with_no_file_and_no_env():
     assert cfg.token is None
 
 
+def test_hooks_dir_is_off_by_default_and_settable(tmp_path):
+    assert load_config(env={}).hooks_dir is None
+    path = write(tmp_path, f"hooks_dir: {tmp_path}/hooks\n")
+    assert load_config(path, env={}).hooks_dir == tmp_path / "hooks"
+
+
 def test_example_file_parses_and_matches_defaults():
     """The documented example must stay valid and in sync with the real defaults."""
     assert load_config(EXAMPLE, env={}) == load_config(env={})
