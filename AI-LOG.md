@@ -1,3 +1,11 @@
+## 2026-11-15 13:10 | Claude Code | v0.1 step 2b: params, actions, collect modes, extract, hooks, loader, validate
+- Changed: recipe/{params,actions,jsonpath,loader,schema}.py, errors.py, hooks.py, engine.py (rewritten), mock_site/app.py (interactive page + feed), recipes/mock/items.yaml, cli.py (validate), config.py + example (hooks_dir), tests (4 new files), README dev note, jsonpath-ng dependency
+- Why: the rest of step 2 of the approved plan: everything a recipe needs except the pool, server and live recipes
+- Verify: `export UV_PROJECT_ENVIRONMENT=~/.venvs/api-everything && uv run ruff check && uv run pytest && uv run api-everything validate` (ran: lint clean, 157 tests passed, validate OK)
+- Undo: delete branch feature/recipe-actions-params (stacked on feature/recipe-engine-slice)
+- Risks/unknown: the repo is in an iCloud-synced folder, whose hidden/dataless flags broke the in-folder venv and caused earlier test stalls, so the venv now lives outside (documented in README); GitHub CI still shows startup_failure; hooks execute local Python at startup (by design, operator-owned dir)
+- Git: branch feature/recipe-actions-params (base feature/recipe-engine-slice); PR to follow
+
 ## 2026-11-15 00:40 | Claude Code | v0.1 step 2a: mock site, driver, recipe schema, capture engine
 - Changed: src/api_everything/{mock_site,driver,recipe}/, engine.py, tests/{conftest,test_engine,test_recipe_schema}.py, pyproject.toml + uv.lock (fastapi, uvicorn, playwright, pytest-asyncio, httpx), .github/workflows/ci.yml, docs/PRD.md (matcher note)
 - Why: vertical slice from the plan: one recipe through real Chrome end to end, proving that replaying a captured request gets 403 while capture keeps working
