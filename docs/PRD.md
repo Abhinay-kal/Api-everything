@@ -74,6 +74,11 @@ depend on promotion, not on the code.
   `none` lane's browser: installed Chrome (default) or Playwright's managed Chromium headless
   shell, which needs `playwright install --only-shell chromium`. It does not apply to
   `profile:<name>` lanes, which stay on real Chrome.
+- Attached profiles (added after v0.1; ADR 0004): `profiles: {name: {attach: "http://127.0.0.1:PORT"}}`
+  makes the profile's lane connect over the DevTools protocol to a Chrome the user started with
+  `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
+  everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
+  `503 browser_unavailable` naming the command, retried with the usual capped backoff.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.
   A running daemon holds its profile directory (a second Chrome cannot open it), so
@@ -208,7 +213,8 @@ depend on promotion, not on the code.
   the author's machine), and `serve` checks the port is free before it claims to listen.
 - Logged-out detection: a recipe may set `logged_out_url_regex`. If the page navigates to a
   matching URL and nothing matched, the run fails with `login_required` (401) naming the
-  exact `api-everything login <profile>` command, instead of a vague timeout.
+  exact `api-everything login <profile>` command, instead of a vague timeout. For an attached
+  profile it names `api-everything chrome <profile>` instead.
 - Parameters are checked before a run waits for anything: bad or unknown parameters and a
   forbidden `eval` return 400 or 403 at once, using no queue place, rate-limit token or
   Chrome lease.
@@ -271,7 +277,8 @@ depend on promotion, not on the code.
 
 ## Non-goals (v0.1)
 
-- Stealth Chromium and CDP-attach drivers (v0.2)
+- A browser that hides automation (never planned: the managed Chromium and attached Chrome are
+  plain automated browsers)
 - Record-to-YAML and MCP server (v0.3)
 - Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
