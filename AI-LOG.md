@@ -1,3 +1,11 @@
+## 2026-11-15 17:10 | Claude Code | v0.1 step 4: HTTP server, serve/check/login CLI, login_required
+- Changed: server.py, check.py, login.py, runlog.py (new); cli.py (serve, check, login); engine.py (login_required, NaN guard, shared precheck); pool.py (fail-fast precheck); config default port 8750; hooks.load_hooks; profile driver wait_closed; README quick start; PRD (error table, safety rules); tests (server, check, login, runlog, server_chrome, plus additions)
+- Why: step 4 of the approved plan: the /v1 HTTP surface with the PRD's safety rules, and the commands to run and maintain it
+- Verify: `export UV_PROJECT_ENVIRONMENT=~/.venvs/api-everything && uv run ruff check && uv run pytest`. Ran the WHOLE suite on a quiet machine after the final fixes: 289 passed in 74s, lint clean. Also ran the real daemon and mock site as processes and called them with curl: runs, 400/403/404 cases, metadata-only logs, clean shutdown with no leftover Chrome
+- Undo: delete branch feature/server-and-cli (stacked on feature/pool-and-limits)
+- Risks/unknown: port 8787 was taken by another of your services (radar.cli), hence the new default 8750; `login` was tested with headless Chrome only (a real headed sign-in needs a human); three server security rules and the pool pre-check were verified by deliberate mutation; GitHub CI still unverified
+- Git: branch feature/server-and-cli (base feature/pool-and-limits); PR to follow
+
 ## 2026-11-15 14:30 | Claude Code | v0.1 step 3: pool, queue backpressure, rate limiter, profile lanes
 - Changed: pool.py, ratelimit.py, driver/profile.py (+ liveness, lease_context rename), engine.py (closes its tab), recipe schema/loader/config (profile sessions, allow_eval_in_profiles), docs/PRD.md (error-code table, known gaps), pytest-timeout dependency, tests (pool, ratelimit, drivers, pool_chrome)
 - Why: step 3 of the approved plan: bounded concurrency with a bounded queue, one deadline over every phase, per-domain limits, Chrome recycling and crash recovery, and persistent-profile lanes
