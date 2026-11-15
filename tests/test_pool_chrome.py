@@ -1,0 +1,76 @@
+"""The pool with real Chrome and the mock site. Few tests: each one starts a real browser."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+
+import pytest
+
+from api_everything.config import Config, PoolConfig, RateLimitConfig
+from api_everything.errors import RunError
+from api_everything.mock_site.app import ITEMS
+from api_everything.pool import Pool
+from api_everything.recipe import Recipe
+
+FAST = RateLimitConfig(rate_per_second=100_000, burst=100_000, max_wait_seconds=0)
+
+
+def mock_recipe(base: str, session: str = "none") -> Recipe:
+    return Recipe.model_validate(
+        {
+            "schema_version": 1,
+            "name": "mock.items",
+            "session": session,
+            "url": f"{base}/page#/api/items",
+            "matcher": {"url_regex": r"/api/items"},
+            "check": {"expect": [{"path": "$.items"}]},
+        }
+    )
+
+
+async def start_or_skip(pool: Pool) -> None:
+    try:
+        await pool.start()
+    except RunError as exc:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"real Chrome is not available: {exc.message}")
+
+
+async def test_concurrent_runs_share_one_chrome_and_a_dead_chrome_is_replaced(mock_site):
+    pool = Pool(Config(pool=PoolConfig(none_size=4, queue_depth=8), rate_limit=FAST))
+    await start_or_skip(pool)
+    try:
+        recipe = mock_recipe(mock_site)
+        results = await asyncio.gather(*(pool.run(recipe, deadline_seconds=60) for _ in range(8)))
+        assert all(result.data == {"items": ITEMS} for result in results)
+        stats = pool.stats()
+        assert stats["runs"]["by_outcome"] == {"ok": 8}
+        assert stats["lanes"]["none"]["chrome_restarts"] == 0  # eight runs, one Chrome
+
+        # Kill Chrome while idle, the way a crash or an OS cleanup would.
+        holder = pool._lanes["none"].holder
+        await holder._current.driver._browser.close()
+        assert not holder._current.driver.is_alive()
+
+        again = await pool.run(recipe, deadline_seconds=60)
+        assert again.data == {"items": ITEMS}  # the pool noticed and started a new Chrome
+        assert pool.stats()["lanes"]["none"]["chrome_restarts"] == 1
+    finally:
+        await pool.stop()
+
+
+async def test_a_profile_run_uses_its_own_persistent_chrome(mock_site, tmp_path):
+    config = Config(profiles_dir=tmp_path / "profiles", rate_limit=FAST)
+    pool = Pool(config)
+    await start_or_skip(pool)
+    try:
+        result = await pool.run(mock_recipe(mock_site, "profile:demo"), deadline_seconds=90)
+        assert result.data == {"items": ITEMS}
+        assert (tmp_path / "profiles" / "demo").is_dir()  # Chrome created the profile there
+        lanes = pool.stats()["lanes"]
+        assert set(lanes) == {"none", "profile:demo"}
+        assert lanes["profile:demo"]["concurrency"] == 1
+    finally:
+        await pool.stop()
