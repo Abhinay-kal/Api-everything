@@ -261,6 +261,40 @@ async def test_nan_is_not_valid_json_even_though_python_would_parse_it(driver, m
     assert err.value.code == "not_json"
 
 
+# --- logged-out detection ---------------------------------------------------------------
+
+
+async def test_a_logged_out_landing_is_login_required_and_names_the_command(driver, mock_site):
+    recipe = items_recipe(
+        mock_site,
+        session="profile:demo",
+        url=f"{mock_site}/page-gated",
+        logged_out_url_regex=r"/login$",
+    )
+    with pytest.raises(RunError) as err:
+        await run(driver, recipe, deadline_seconds=30)
+    assert err.value.code == "login_required"
+    assert err.value.http_status == 401
+    assert "api-everything login demo" in err.value.message
+    assert err.value.meta["profile"] == "demo"
+
+
+async def test_login_required_without_a_profile_says_there_is_no_profile(driver, mock_site):
+    recipe = items_recipe(
+        mock_site, url=f"{mock_site}/page-gated", logged_out_url_regex=r"/login$"
+    )
+    with pytest.raises(RunError) as err:
+        await run(driver, recipe, deadline_seconds=30)
+    assert err.value.code == "login_required"
+    assert "no profile" in err.value.message
+
+
+async def test_a_logged_in_run_is_unaffected_by_the_logged_out_pattern(driver, mock_site):
+    recipe = items_recipe(mock_site, logged_out_url_regex=r"/login$")
+    result = await run(driver, recipe)
+    assert result.data == {"items": ITEMS}
+
+
 # --- eval -------------------------------------------------------------------------------
 
 

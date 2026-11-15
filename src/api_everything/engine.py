@@ -29,7 +29,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Page, Response
+from playwright.async_api import Frame, Page, Response
 
 from api_everything.config import LimitsConfig
 from api_everything.driver import BrowserDriver
@@ -77,6 +77,10 @@ class _RunState:
         self.matches: dict[int, _Match] = {}  # keyed by arrival order
         self.rejected: list[tuple[str, int, str | None]] = []  # matched URL, status, retry-after
         self.seen_paths: list[str] = []
+        self.logged_out = (
+            re.compile(recipe.logged_out_url_regex) if recipe.logged_out_url_regex else None
+        )
+        self.landed_logged_out = False  # the page navigated to a "logged out" URL
         self.problem: RunError | None = None  # a hard error from a matched response
         self.drive_error: RunError | None = None  # the page or an action failed
         self.total_bytes = 0
@@ -100,6 +104,27 @@ class _RunState:
     def touch(self) -> None:
         self.last_activity = time.perf_counter()
         self.changed.set()
+
+    def on_navigated(self, frame: Frame) -> None:
+        """Called when any frame navigates; notes a main-frame visit to a logged-out URL."""
+        if self.logged_out is not None and frame.parent_frame is None:
+            if self.logged_out.search(frame.url) is not None:
+                self.landed_logged_out = True
+                self.touch()
+
+    def login_required(self) -> RunError:
+        profile = self.recipe.profile_name
+        how = (
+            f"sign in by running `api-everything login {profile}` (stop the daemon first)"
+            if profile
+            else "this recipe has no profile, so it cannot keep a login"
+        )
+        return RunError(
+            "login_required",
+            f"the site showed a logged-out page; {how}",
+            http_status=401,
+            meta=self.meta(profile=profile),
+        )
 
     def on_response(self, response: Response) -> None:
         """Called by the browser for every response; starts reading the ones that match."""
@@ -205,6 +230,7 @@ async def run_recipe(
                 try:
                     page.set_default_timeout(action_timeout_seconds * 1000)
                     page.on("response", state.on_response)
+                    page.on("framenavigated", state.on_navigated)
                     driving = asyncio.create_task(_drive(page, state, start_url, values))
                     try:
                         await _wait_for_outcome(state, cap)
@@ -224,6 +250,8 @@ async def run_recipe(
             if hook is not None:
                 data = await _run_hook(recipe, hook, data, values)
     except TimeoutError:
+        if state.landed_logged_out and not state.matches:
+            raise state.login_required() from None
         if state.rejected and not state.matches:
             raise state.upstream_error() from None
         raise RunError(
@@ -264,6 +292,8 @@ async def _wait_for_outcome(state: _RunState, cap: int) -> None:
             if quiet >= settle:
                 if count:
                     return
+                if state.landed_logged_out:
+                    raise state.login_required()
                 if state.drive_error is not None:
                     raise state.drive_error
                 if state.rejected:

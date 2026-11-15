@@ -126,6 +126,9 @@ class Recipe(BaseModel):
     max_count: int = Field(default=20, ge=1, le=1000)
     # After the actions finish, how long the page must stay quiet before the run ends.
     settle_ms: int = Field(default=500, ge=0, le=5000)
+    # If the page navigates to a URL matching this, and nothing matched, the run fails with
+    # `login_required` (a logged-out session) instead of a vague timeout.
+    logged_out_url_regex: str | None = None
     # Optional JSONPath extraction. Each value is always a list of everything the path selects.
     extract: dict[str, str] = Field(default_factory=dict)
     # Name of a local post-processing hook (a file in the operator's hooks directory).
@@ -161,6 +164,16 @@ class Recipe(BaseModel):
     def _hook_name(cls, value: str | None) -> str | None:
         if value is not None and not HOOK_NAME.match(value):
             raise ValueError("hook must be a plain name: lowercase letters, digits and '_'")
+        return value
+
+    @field_validator("logged_out_url_regex")
+    @classmethod
+    def _logged_out_regex_compiles(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                re.compile(value)
+            except re.error as exc:
+                raise ValueError(f"not a valid regular expression: {exc}") from exc
         return value
 
     @field_validator("extract")

@@ -135,6 +135,15 @@ def create_app() -> FastAPI:
         """A page that makes no API call, so nothing ever matches."""
         return HTMLResponse("<!doctype html><title>Empty</title><p>nothing here</p>")
 
+    @app.get("/page-gated", response_class=HTMLResponse)
+    async def page_gated() -> HTMLResponse:
+        """What a logged-out visitor sees: the page sends them to a login page."""
+        return HTMLResponse('<!doctype html><script>location.replace("/login")</script>')
+
+    @app.get("/login", response_class=HTMLResponse)
+    async def login() -> HTMLResponse:
+        return HTMLResponse("<!doctype html><title>Log in</title><p>please sign in</p>")
+
     @app.get("/api/items")
     async def items(request: Request, q: str = ""):
         if not spend_token(request.headers.get(TOKEN_HEADER)):

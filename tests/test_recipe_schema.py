@@ -212,6 +212,13 @@ def test_extract_paths_are_validated_at_load():
         make(extract={"bad": "$.[[nope"})
 
 
+def test_logged_out_regex_is_optional_and_must_compile():
+    assert make().logged_out_url_regex is None
+    assert make(logged_out_url_regex=r"/login$").logged_out_url_regex == r"/login$"
+    with pytest.raises(ValidationError, match="regular expression"):
+        make(logged_out_url_regex="(unclosed")
+
+
 @pytest.mark.parametrize("hook", ["../evil", "a/b", "Upper", "1abc", "x.y", ""])
 def test_hook_must_be_a_plain_name(hook):
     with pytest.raises(ValidationError, match="plain name"):
