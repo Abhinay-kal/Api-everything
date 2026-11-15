@@ -22,7 +22,7 @@ import itertools
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -33,12 +33,10 @@ from playwright.async_api import Page, Response
 from api_everything.config import LimitsConfig
 from api_everything.driver import BrowserDriver
 from api_everything.errors import RunError
+from api_everything.hooks import Hook
 from api_everything.recipe import Recipe, bind_params, render
 from api_everything.recipe.actions import Action, Click, Eval, Goto, Scroll, Type, Wait
 from api_everything.recipe.jsonpath import find_all
-
-# A hook reshapes the final data: `hook(data, params) -> data`. Pure post-processing.
-Hook = Callable[[Any, Mapping[str, str]], Any]
 
 # How many distinct response paths a deadline error reports, so the message stays small and
 # never carries query strings (which can hold personal search terms).
