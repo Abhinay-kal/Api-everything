@@ -1,6 +1,8 @@
 # PRD: Api-everything (v0.1)
 
-Status: draft, approved in discussion 2026-11-14. Nothing is implemented yet.
+Status: v0.1 is built and tested (see ROADMAP.md for what comes next). Approved in discussion
+2026-11-14; this document was brought in line with the code on 2026-11-15. Where something
+described here is not implemented, it is marked as such, and the Open items list collects them.
 
 ## Problem
 
@@ -37,7 +39,7 @@ produces valid tokens itself.
 | Time to write a new recipe | < 10 minutes |
 
 **Status of these targets (2026-11-15):** not met and not yet validly measured. The only
-runs so far were on a busy machine (load 5 to 35 on 10 cores). Best result: p50 4.6 s and
+runs so far were on a busy machine (load 5 to 255 on 10 cores). Best result: p50 4.6 s and
 p99 8.9 s at 20 concurrent callers (target 1 s and 3 s); success rate, backpressure (429),
 no hangs and a healthy daemon afterwards all held. Single-use isolated leases cap sustained
 throughput near 10 runs per second on this hardware, so the 20-caller closed-loop targets
@@ -64,8 +66,10 @@ depend on promotion, not on the code.
 ## Scope (v0.1)
 
 - `BrowserDriver` interface plus a real-Chrome driver (`channel="chrome"`), running
-  Chrome's new headless mode by default (no windows, works on a server). A per-recipe
-  `headed: true` opts into a visible window for sites that detect headless.
+  Chrome's new headless mode (no windows, works on a server). A per-recipe `headed: true`
+  was planned for sites that detect headless but is **not implemented**: a visible window
+  was tested against Reddit on 2026-11-15 and was blocked exactly like headless, so it has
+  no demonstrated use yet. It is revisited with the other drivers in v0.2.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.
   A running daemon holds its profile directory (a second Chrome cannot open it), so
@@ -79,9 +83,9 @@ depend on promotion, not on the code.
   - `profile:<name>`: one persistent-profile Chrome per profile, N tabs in its single
     context, with its own queue. Concurrency defaults to 1 per profile (configurable):
     runs on one profile go one at a time, avoiding shared-state interference and
-    possible background-tab throttling. A soak test on the mock site decides whether a
-    higher default (such as 3) is safe, and the result is recorded here. The session is
-    shared across tabs (acceptable for the user's own account).
+    possible background-tab throttling. Whether a higher default (such as 3) is safe has
+    **not been tested**; it stays at 1. The session is shared across tabs (acceptable for
+    the user's own account).
   - Health (both modes): each Chrome is recycled after a configurable number of runs or
     minutes, drained first so no run is cut off (a profile's login survives because it
     lives on disk). If Chrome dies, its in-flight runs return 502 and the pool relaunches
@@ -99,20 +103,21 @@ depend on promotion, not on the code.
 - Pydantic-validated YAML recipes: a fixed list of actions (`goto`, `scroll` with a count
   or until-end and a cap, `click` by selector, `type` selector plus text from a param,
   `wait` with a capped fixed time, and `eval` for custom page JavaScript), a response
-  matcher (URL regex or GraphQL operationName), JSON-path extraction; optional Python
-  hooks. The URL regex is searched against the full response URL, query string
-  included, so a loose pattern can match the page's own document before the API call;
-  recipe authors should anchor it to the API path (found while building the engine). `eval` is off by default: config has `allow_eval: false`, the daemon refuses to
-  load a recipe that uses `eval` unless it is set, and recipes using it are flagged in
-  listings and logs. In `profile:<name>` mode a recipe using `eval` also needs a
-  per-recipe allow.
+  matcher (a URL regex; **matching on a GraphQL operation name is not implemented**, the
+  regex searches the URL only), JSON-path extraction; optional Python hooks. The URL regex
+  is searched against the full response URL, query string included, so a loose pattern can
+  match the page's own document before the API call; recipe authors should anchor it to
+  the API path (found while building the engine).
+  `eval` is off by default: config has `allow_eval: false`, the daemon refuses to load a
+  recipe that uses `eval` unless it is set, and recipes using it are flagged in listings
+  and logs. In `profile:<name>` mode a recipe using `eval` also needs a per-recipe allow.
   A hook is a pure post-processing function: it receives the captured JSON and the run's
   params and returns reshaped data, with no page, browser or network access, so
   read-only capture holds by construction. Hooks live in a local directory the user
   controls, never inside shared YAML recipes; recipes stay declarative.
   Recipes declare typed params (name, type, required, default), used as `{{name}}` in
-  the URL path/query and in actions; callers pass them as query string or JSON body,
-  validated with pydantic. A param may fill the path or query, never the host.
+  the URL path, query or fragment and in actions; callers pass them as query string or
+  JSON body, validated with pydantic. A param may never fill the scheme or host.
   Each recipe declares `collect: first | all` (default `first`: return the first match
   and stop early; `all`: return every match as an ordered list, capped at a max count).
   If nothing matches before the run deadline, return 504 with a summary of what was
@@ -171,8 +176,8 @@ depend on promotion, not on the code.
 - Response shape: `{"data": <captured JSON or extracted fields>, "meta": {"recipe",
   "matched_url", "status", "duration_ms", "count"}}`. The site's JSON stays untouched
   inside `data` (an ordered list with `collect: all`). Errors use the same envelope
-  with a stable `error` code (the full list is the error-code table above). A matcher requires a 2xx response by
-  default (a recipe may set `accept_status` to allow others). If the only matches are
+  with a stable `error` code (the full list is the error-code table above). A matcher
+  requires a 2xx response by default (a recipe may set `accept_status` to allow others). If the only matches are
   non-2xx, the run returns HTTP 502 with `error: upstream_error` and `meta.status` set to
   what the site sent (plus `Retry-After` when the site gave one for a 429).
   v0.1 captures JSON only: a matched response that is not valid JSON returns
@@ -182,8 +187,8 @@ depend on promotion, not on the code.
   A run counts as successful only if it returns HTTP 200 with at least one matched
   response; this is what the success-rate metric measures.
 - FastAPI HTTP surface, versioned under `/v1`: `POST|GET /v1/run/{recipe}` (params as
-  query string or JSON body), `GET /v1/recipes` (names, params, session mode, flags such
-  as eval), `GET /v1/recipes/{name}` (one recipe's definition, no secrets), and
+  query string or JSON body), `GET /v1/recipes` (names, params, session mode, status and
+  eval flags), `GET /v1/recipes/{name}` (one recipe's definition, no secrets), and
   `GET /v1/stats`; plus an unversioned `GET /healthz`. A future breaking change ships
   as `/v2`. The server binds to 127.0.0.1 by default and refuses any
   other bind address unless an API token is configured (then every request needs it).
@@ -208,13 +213,14 @@ depend on promotion, not on the code.
   values. The API token is read only from an environment variable or secret file, never
   from the YAML. User recipes live in a separate configured `recipes_dir`.
 - Observability: `GET /healthz`; a token-protected `GET /v1/stats` (queue depth, leases in
-  use, per-mode run counts, p50/p99 over a rolling window, Chrome restarts, RSS); and one
-  structured JSON log line per run with its outcome and timings. Logs and `/stats`
-  contain metadata only: recipe name, session mode, outcome and error code, status,
-  durations, queue wait, matched count and a hash of the params. Never response bodies,
-  cookies, tokens or raw param values. A `--debug-capture` flag, off by default and
-  warning when enabled, can write bodies to a file the user chooses for local
-  troubleshooting. The benchmark and soak run read `/stats`. Prometheus format is on the roadmap.
+  use, run counts by outcome, p50/p99 over a rolling window, Chrome restarts, memory of the
+  daemon and its child processes); and one structured JSON log line per run with its
+  outcome and timings. Logs and `/stats` contain metadata only: recipe name, session mode,
+  outcome and error code, HTTP and site status, duration, matched count and a hash of the
+  params. Never response bodies, cookies, tokens or raw param values. (A `--debug-capture`
+  flag to write bodies to a local file for troubleshooting was planned and is **not
+  implemented**.) The benchmark and soak run read `/stats`. Prometheus format is on the
+  roadmap.
 - Two reference recipes, one read endpoint per site (public pages, or a profile the
   user signed in to manually once):
   - `reddit.search`: search a subreddit for a query (params: `subreddit`, `q`).
@@ -246,13 +252,15 @@ depend on promotion, not on the code.
   queue and rate limiter. If none is running, `check` launches its own Chrome.
 - Monitoring: `api-everything check --all` runs every recipe's live check and exits
   non-zero on any failure, with an optional notification command in the config. The
-  README includes a launchd/cron example. Hosted GitHub Actions runs only recipe
-  validation and the mock-site tests on each pull request. Recipes are shared by pull
-  requests to the repo's `recipes/` directory.
+  README includes a cron and a launchd example. Hosted GitHub Actions runs only lint and
+  the tests on each pull request. Recipes are shared by pull requests that add a file
+  under `src/api_everything/recipes/<site>/`. `check --all` skips experimental recipes and
+  ones that point at this machine unless asked (`--include-experimental`,
+  `--include-local`).
 - Platforms: macOS and Linux are supported and tested (CI on Linux, the author's own
   runs on macOS). Windows is best-effort: not tested or promised, and the README says so.
-- Packaging: Python 3.11+, managed with `uv` (`uv sync`, install Playwright and Chrome,
-  `api-everything serve`); published as a PyPI package for `uvx api-everything` once
+- Packaging: Python 3.11+, managed with `uv` (`uv sync`, then `api-everything serve`; it
+  drives your installed Google Chrome, so no browser download is needed); published as a PyPI package for `uvx api-everything` once
   public. Docker is deferred (see ROADMAP.md).
 - README with disclaimer, ROADMAP.md, Apache-2.0 license
 
@@ -317,15 +325,22 @@ About 3 weeks part-time. Anything unfinished moves to ROADMAP.md.
   GitHub search showed no project with that exact name. It is claimed at the first public
   release, after re-checking availability; if it is taken, the fallback is a different
   distribution name (for example `api-everything-cli`).
-- Known gaps left by the pool step (to finish before v0.1 ships):
-  - `/v1/stats` reports the daemon's and its child processes' memory, but the soak test
-    that proves memory stays flat over time is not written yet.
+- Known gaps (things this document or the roadmap promised that v0.1 does not do):
+  - The latency targets are unmet and were never validly measured (see Status of these
+    targets). A valid run needs a quiet machine: `bench/benchmark.py --wait-for-quiet`.
+  - The soak test passed its flatness check over 3 minutes, but memory swung widely, so
+    "bounded" is shown and "flat over hours" is not; run `bench/soak.py --seconds 3600`.
+  - Not implemented: per-recipe `headed: true`, a per-recipe deadline field, matching on a
+    GraphQL operation name, the `--debug-capture` flag, and a safe default above 1 for a
+    profile's concurrency.
   - Recycling is lazy: a due Chrome is replaced when the next run asks for one, so that
-    run pays for the start. A proactive background recycle is possible if the benchmark
-    shows the cost.
-  - A per-recipe deadline field is not implemented (callers can lower the deadline).
-  - Benchmark numbers must be taken on a quiet machine: on the author's machine, load
-    averages above 200 made a Chrome start take 8 to 40 seconds. The benchmark should
-    print the load average and warn when it is high.
+    run pays for the start. A proactive background recycle is possible if a quiet-machine
+    benchmark shows the cost.
+  - A response body is read fully into memory before its size is checked unless the site
+    declares a `Content-Length`; a huge chunked response could use a lot of memory before
+    being rejected as `response_too_large`. Playwright cannot stream a body, so a real fix
+    needs another approach.
+  - `login` was tested with a headless Chrome only; a real headed sign-in needs a person.
+  - Both reference recipes are blocked by their sites (see their status above).
 - GitHub Actions shows `startup_failure` on every run (including GitHub's own job), likely
   an account or billing setting; CI is unverified until that is fixed.

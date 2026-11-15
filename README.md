@@ -63,6 +63,41 @@ are experimental. This project deliberately does not solve CAPTCHAs or evade bot
 does not try to get past those checks. `check --all` skips experimental recipes unless you pass
 `--include-experimental`. To write a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md).
 
+## Scheduling live checks
+
+`api-everything check --all` runs every stable recipe's live check and exits 1 if any fail, so a
+scheduler can run it and a `notify_command` in your config can tell you. Run it on your own
+machine, never from hosted CI: your home IP and your Chrome are what the sites accept. If a
+daemon is running, the checks go through it.
+
+With cron (every morning at 09:00; use the full path to `uvx` from `which uvx`):
+
+```bash
+0 9 * * * /opt/homebrew/bin/uvx api-everything check --all >> "$HOME/api-everything-checks.log" 2>&1
+```
+
+With launchd on macOS, save this as `~/Library/LaunchAgents/local.api-everything.check.plist`
+and load it with `launchctl load`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.api-everything.check</string>
+  <key>ProgramArguments</key>
+  <array><string>/opt/homebrew/bin/uvx</string><string>api-everything</string>
+         <string>check</string><string>--all</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>9</integer>
+         <key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/api-everything-checks.log</string>
+  <key>StandardErrorPath</key><string>/tmp/api-everything-checks.log</string>
+</dict></plist>
+```
+
+Both examples follow the standard formats but have not been run under a real scheduler by the
+author. A recipe that is blocked by its site (the experimental ones) is skipped unless you add
+`--include-experimental`.
+
 ## Safe by default
 
 - Listens on `127.0.0.1` only. Any other address needs an API token (`API_EVERYTHING_TOKEN`),
