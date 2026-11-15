@@ -8,6 +8,7 @@ concurrency low (one at a time by default) and gives each profile its own queue.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -25,6 +26,7 @@ class ChromeProfileDriver(BrowserDriver):
         self._playwright: Playwright | None = None
         self._context: BrowserContext | None = None
         self._alive = False
+        self._closed = asyncio.Event()
 
     async def start(self) -> None:
         self._dir.mkdir(parents=True, exist_ok=True)
@@ -43,6 +45,11 @@ class ChromeProfileDriver(BrowserDriver):
 
     def _mark_dead(self) -> None:
         self._alive = False
+        self._closed.set()
+
+    async def wait_closed(self) -> None:
+        """Return once the browser has closed (the user closed the window, or it crashed)."""
+        await self._closed.wait()
 
     async def stop(self) -> None:
         context, playwright = self._context, self._playwright
