@@ -82,7 +82,9 @@ depend on promotion, not on the code.
   or until-end and a cap, `click` by selector, `type` selector plus text from a param,
   `wait` with a capped fixed time, and `eval` for custom page JavaScript), a response
   matcher (URL regex or GraphQL operationName), JSON-path extraction; optional Python
-  hooks. `eval` is off by default: config has `allow_eval: false`, the daemon refuses to
+  hooks. The URL regex is searched against the full response URL, query string
+  included, so a loose pattern can match the page's own document before the API call;
+  recipe authors should anchor it to the API path (found while building the engine). `eval` is off by default: config has `allow_eval: false`, the daemon refuses to
   load a recipe that uses `eval` unless it is set, and recipes using it are flagged in
   listings and logs. In `profile:<name>` mode a recipe using `eval` also needs a
   per-recipe allow.
