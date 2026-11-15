@@ -9,8 +9,23 @@ over real HTTP (no real third-party site is touched):
 | `uv run python bench/soak.py --seconds 180` | Steady load while sampling the daemon's and Chrome's memory from `/v1/stats`; `--no-recycle` for comparison |
 | `uv run python bench/replay_demo.py` | The core claim in 30 seconds: a replayed request gets 403, a captured one works every time |
 
-Results are written to `bench/results/` (git-ignored). Each records the machine's load average
-and says when the machine was not quiet.
+Results are written to `bench/results/` (git-ignored). Each records how busy the machine was
+before the run and says when it was not quiet.
+
+**Getting a valid run.** The machine counts as quiet when the whole CPU is at most 25% busy,
+sustained for 60 seconds (measured directly, not from the lagging load average). Pass
+`--wait-for-quiet` and the script waits for such a window before starting, up to
+`--wait-timeout-minutes` (default 10), and refuses to run (exit code 3) if none appears, because
+the numbers would not be valid; `--run-anyway` runs regardless and marks the results. To catch a
+quiet moment unattended, for example overnight:
+
+```bash
+uv run python bench/benchmark.py --wait-for-quiet --wait-timeout-minutes 480
+uv run python bench/soak.py --seconds 3600 --wait-for-quiet --wait-timeout-minutes 480
+```
+
+Close virtual machines, Docker, editors and chat apps first: on the author's machine those alone
+kept the CPU more than 70% busy.
 
 ## The honest summary
 
@@ -44,7 +59,9 @@ What the runs do show, and what is solid regardless of load:
 
 ## Recorded runs
 
-All on one machine (macOS, 10 cores, Chrome 157), all with the machine **not quiet**.
+All on one machine (macOS, 10 cores, Chrome 157), all with the machine **not quiet**. (These
+runs predate the CPU-busy measure and were judged by load average, so their `machine_quiet`
+flag used the older, lagging rule; they were not quiet by either measure.)
 
 | When / commit | Setup | Load (start to end) | Result |
 |---|---|---|---|

@@ -22,7 +22,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from harness import closed_loop, dump, stack, summarise, system_info
+from harness import (
+    add_quiet_arguments,
+    closed_loop,
+    dump,
+    ensure_quiet,
+    stack,
+    summarise,
+    system_info,
+)
 
 HEADLINE_CONCURRENCY = 20
 OVERLOAD_CONCURRENCY = 100
@@ -63,9 +71,9 @@ async def run(args: argparse.Namespace) -> dict:
     info = system_info()
     if not info["machine_quiet"]:
         print(
-            f"WARNING: load is {info['load_average_1m']} on {info['cpu_cores']} cores "
-            f"({info['load_per_core']} per core). Numbers from a busy machine are not "
-            "meaningful; close other apps and run again.\n"
+            f"WARNING: the machine is {info['cpu_busy_percent_before']}% busy before the run "
+            f"(load {info['load_average_1m']} on {info['cpu_cores']} cores). Numbers from a "
+            "busy machine are not meaningful; close other apps, or use --wait-for-quiet.\n"
         )
     print(f"{info['platform']}, {info['chrome']}, commit {info['git_commit']}")
 
@@ -131,7 +139,9 @@ def report(results: dict) -> None:
     for check in results["checks"]:
         print(f"- {'PASS' if check['passed'] else 'FAIL'}  {check['check']}  {check['detail']}")
     quiet = results["system"]["machine_quiet"]
-    print(f"\nmachine quiet: {quiet} (load {results['system']['load_average_1m']} before, "
+    print(f"\nmachine quiet before the run: {quiet} "
+          f"({results['system']['cpu_busy_percent_before']}% CPU busy; load "
+          f"{results['system']['load_average_1m']} before, "
           f"{results['system']['load_average_1m_after']} after, "
           f"{results['system']['cpu_cores']} cores)")
 
@@ -142,7 +152,10 @@ def main() -> int:
     parser.add_argument("--overload-runs", type=int, default=600, help="overload requests")
     parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
+    add_quiet_arguments(parser)
     args = parser.parse_args()
+    if not ensure_quiet(args):
+        return 3
 
     results = asyncio.run(run(args))
     report(results)

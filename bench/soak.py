@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from harness import Sample, dump, stack, summarise, system_info
+from harness import Sample, add_quiet_arguments, dump, ensure_quiet, stack, summarise, system_info
 
 WARMUP_SECONDS = 30
 SAMPLE_EVERY = 5.0
@@ -66,8 +66,8 @@ async def drive(client: httpx.AsyncClient, url: str, headers: dict, until: float
 async def run(args: argparse.Namespace) -> dict:
     info = system_info()
     if not info["machine_quiet"]:
-        print(f"WARNING: load is {info['load_average_1m']} on {info['cpu_cores']} cores; "
-              "memory numbers are less trustworthy on a busy machine.\n")
+        print(f"WARNING: the machine is {info['cpu_busy_percent_before']}% busy; memory numbers "
+              "are less trustworthy on a busy machine. Use --wait-for-quiet.\n")
     recycle = 10_000_000 if args.no_recycle else RECYCLE_AFTER_RUNS
     print(f"{args.seconds}s soak, {args.concurrency} concurrent, "
           f"{'NO recycling' if args.no_recycle else f'recycle every {recycle} runs'}")
@@ -149,8 +149,9 @@ def report(results: dict) -> None:
     print("\n## Checks")
     for c in results["checks"]:
         print(f"- {'PASS' if c['passed'] else 'FAIL'}  {c['check']}  {c['detail']}")
-    print(f"\nmachine quiet: {results['system']['machine_quiet']} (load "
-          f"{results['system']['load_average_1m']}, {results['system']['cpu_cores']} cores)")
+    print(f"\nmachine quiet before the run: {results['system']['machine_quiet']} "
+          f"({results['system']['cpu_busy_percent_before']}% CPU busy, "
+          f"{results['system']['cpu_cores']} cores)")
 
 
 def main() -> int:
@@ -160,7 +161,10 @@ def main() -> int:
     parser.add_argument("--warm-leases", type=int, default=4, help="ready leases (0 = off)")
     parser.add_argument("--no-recycle", action="store_true", help="turn Chrome recycling off")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
+    add_quiet_arguments(parser)
     args = parser.parse_args()
+    if not ensure_quiet(args):
+        return 3
     results = asyncio.run(run(args))
     report(results)
     tag = "soak-norecycle" if args.no_recycle else "soak"

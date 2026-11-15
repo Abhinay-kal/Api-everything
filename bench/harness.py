@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
+import psutil
 
 REPO = Path(__file__).resolve().parents[1]
 BUNDLED_MOCK_RECIPE = REPO / "src" / "api_everything" / "recipes" / "mock" / "items.yaml"
@@ -56,19 +57,99 @@ def git_commit() -> str:
     return out.stdout.strip() or "unknown"
 
 
+QUIET_MAX_BUSY_PERCENT = 25.0  # the machine counts as quiet at or below this much CPU use
+QUIET_SUSTAIN_SECONDS = 60.0  # ...and must stay that quiet for this long
+
+
+def cpu_busy_percent(seconds: float = 5.0) -> float:
+    """How busy the whole machine is right now, averaged over a short window (0 to 100)."""
+    return psutil.cpu_percent(interval=seconds)
+
+
+def wait_for_quiet(
+    *,
+    max_busy_percent: float = QUIET_MAX_BUSY_PERCENT,
+    sustain_seconds: float = QUIET_SUSTAIN_SECONDS,
+    timeout_seconds: float = 600.0,
+    sample=lambda: cpu_busy_percent(2.0),
+    clock=time.monotonic,
+    say=print,
+) -> bool:
+    """Block until the machine has been quiet for `sustain_seconds`, or give up.
+
+    `sample` takes a measurement and itself takes a moment (it averages over an interval), so
+    the loop needs no extra sleep. Returns True when a quiet window was found, False on timeout.
+    """
+    started = clock()
+    quiet_since: float | None = None
+    last_report = started - 30
+    while True:
+        now = clock()
+        busy = sample()
+        if busy <= max_busy_percent:
+            quiet_since = now if quiet_since is None else quiet_since
+            if now - quiet_since >= sustain_seconds:
+                return True
+        else:
+            quiet_since = None
+        if now - started >= timeout_seconds:
+            return False
+        if now - last_report >= 30:
+            last_report = now
+            say(f"waiting for a quiet machine: {busy:.0f}% busy (need <= {max_busy_percent:.0f}% "
+                f"for {sustain_seconds:.0f}s), {timeout_seconds - (now - started):.0f}s left")
+
+
+def add_quiet_arguments(parser) -> None:
+    parser.add_argument(
+        "--wait-for-quiet",
+        action="store_true",
+        help="wait until the machine is quiet before running (otherwise it only warns)",
+    )
+    parser.add_argument(
+        "--wait-timeout-minutes",
+        type=float,
+        default=10.0,
+        help="with --wait-for-quiet, give up after this long (default 10)",
+    )
+    parser.add_argument(
+        "--run-anyway",
+        action="store_true",
+        help="with --wait-for-quiet, run even if no quiet window appeared (results are marked)",
+    )
+
+
+def ensure_quiet(args) -> bool:
+    """Wait for quiet if asked. False means: do not run (no quiet window, no --run-anyway)."""
+    if not args.wait_for_quiet:
+        return True
+    print(f"waiting up to {args.wait_timeout_minutes:g} minutes for a quiet machine ...")
+    if wait_for_quiet(timeout_seconds=args.wait_timeout_minutes * 60):
+        print("the machine is quiet; starting.")
+        return True
+    if args.run_anyway:
+        print("no quiet window appeared; running anyway (results will be marked not quiet).")
+        return True
+    print("no quiet window appeared; not running, because the numbers would not be valid. "
+          "Close heavy apps (virtual machines, Docker, editors) or use --run-anyway.")
+    return False
+
+
 def system_info() -> dict:
     load1, load5, load15 = os.getloadavg()
     cores = os.cpu_count() or 1
+    busy = cpu_busy_percent(5.0)  # measured now, not the lagging load average
     return {
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python": platform.python_version(),
         "cpu_cores": cores,
         "chrome": chrome_version(),
         "git_commit": git_commit(),
+        "cpu_busy_percent_before": round(busy, 1),
         "load_average_1m": round(load1, 2),
         "load_per_core": round(load1 / cores, 2),
         # A busy machine makes every number meaningless, so say so right in the results.
-        "machine_quiet": load1 / cores < 0.5,
+        "machine_quiet": busy <= QUIET_MAX_BUSY_PERCENT,
     }
 
 
