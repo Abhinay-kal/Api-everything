@@ -7,6 +7,7 @@
     api-everything chrome PROFILE      start the Chrome an attached profile connects to
     api-everything mcp                 expose recipes to an AI agent over MCP (stdio)
     api-everything record URL          browse once and generate a recipe
+    api-everything recipes pull|diff|apply|remove   fetch shared recipes, apply what you approve
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
 3 the browser could not be started or the login could not proceed.
@@ -141,6 +142,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common(mcp, recipes=False)
 
+    recipes = commands.add_parser(
+        "recipes",
+        help="fetch shared recipes from git and apply the ones you approve",
+        description="Recipe delivery. `pull` fetches the configured sources (read-only), `diff` "
+        "shows what would change, `apply` installs what you approve into a managed folder "
+        "below your own recipes, `remove` undoes one. Risky changes need you to type the recipe's "
+        "name; recipes using eval are never applied.",
+    )
+    actions = recipes.add_subparsers(dest="action", required=True)
+    for name, text in (
+        ("pull", "fetch the sources; changes nothing you use"),
+        ("diff", "show what applying would change"),
+        ("apply", "install the recipes you approve"),
+        ("remove", "remove one applied recipe"),
+    ):
+        sub = actions.add_parser(name, help=text, description=text)
+        _add_common(sub, recipes=False)
+        if name in ("diff", "apply"):
+            sub.add_argument("names", nargs="*", metavar="NAME", help="only these recipes")
+        if name == "apply":
+            sub.add_argument(
+                "--yes",
+                action="store_true",
+                help="apply routine changes without asking; risky ones are skipped",
+            )
+        if name == "remove":
+            sub.add_argument("name", help="the recipe to remove, site.endpoint")
+
     record = commands.add_parser(
         "record",
         help="browse a page once and generate a recipe for one of its JSON responses",
@@ -188,8 +217,10 @@ def _load(args: argparse.Namespace) -> tuple[Config, LoadedRecipes] | int:
         print(f"configuration error: {exc}", file=sys.stderr)
         return 2
     try:
+        community = config.community_dir.expanduser()
         loaded = load_recipes(
             bundled_recipes_dir(),
+            community if community.is_dir() else None,  # applied with `recipes apply`
             getattr(args, "recipes_dir", None) or config.recipes_dir,
             allow_eval=config.allow_eval,
             eval_in_profiles=config.allow_eval_in_profiles,
@@ -386,6 +417,31 @@ def _chrome_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _recipes_command(args: argparse.Namespace) -> int:
+    from api_everything import delivery
+    from api_everything.delivery_git import DeliveryError
+
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if args.action == "pull":
+            return delivery.pull(config, print)
+        if args.action == "diff":
+            return delivery.diff(config, args.names, print)
+        if args.action == "apply":
+            return delivery.apply(config, args.names, yes=args.yes, ask=input, say=print)
+        return delivery.remove(config, args.name, print)
+    except DeliveryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+    except (KeyboardInterrupt, EOFError):
+        print("\ncancelled; nothing further was applied.", file=sys.stderr)
+        return 2
+
+
 def _record_command(args: argparse.Namespace) -> int:
     from api_everything.record_session import RecordOptions, ask_stdin, run_record
 
@@ -450,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
         "chrome": _chrome_command,
         "mcp": _mcp_command,
         "record": _record_command,
+        "recipes": _recipes_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)

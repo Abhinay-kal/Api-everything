@@ -47,6 +47,37 @@ class ServerConfig(_Section):
     port: int = Field(default=8750, ge=1, le=65535)
 
 
+DEFAULT_RECIPE_SOURCE = "https://github.com/Abhinay-kal/api-everything-recipes.git"
+
+# `git clone` URL forms we accept. Anything else (notably `ext::` and `fd::`, which make git run
+# a command) is refused, and a leading `-` could be read as an option.
+_GIT_URL = re.compile(
+    r"^(https://[^\s]+|ssh://[^\s]+|git@[A-Za-z0-9._-]+:[^\s]+|file:///[^\s]+|/[^\s]+|~/[^\s]+)$"
+)
+_GIT_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$")
+
+
+class RecipeSource(_Section):
+    """A git repository `api-everything recipes pull` fetches shared recipes from.
+
+    The repository holds `recipes/<site>/<endpoint>.yaml`. `ref` is a branch or tag.
+    """
+
+    git: str
+    ref: str = "main"
+
+    @model_validator(mode="after")
+    def _safe(self) -> RecipeSource:
+        if not _GIT_URL.match(self.git) or self.git.startswith("-"):
+            raise ValueError(
+                f"git must be an https://, ssh://, git@host:path, file:// or absolute path "
+                f"address, got {self.git!r}"
+            )
+        if not _GIT_REF.match(self.ref) or ".." in self.ref:
+            raise ValueError(f"ref must be a branch or tag name, got {self.ref!r}")
+        return self
+
+
 class AttachProfile(_Section):
     """A profile served by a Chrome you started yourself (`api-everything chrome <name>`).
 
@@ -147,6 +178,15 @@ class Config(BaseModel):
     # Per profile name: a directory (Chrome launched by the daemon on it), or
     # `{attach: "http://127.0.0.1:9222"}` (a Chrome you started with `api-everything chrome`).
     profiles: dict[str, Path | AttachProfile] = Field(default_factory=dict)
+
+    # Where `api-everything recipes pull` fetches shared recipes from, and where applied ones
+    # live. Applied recipes sit between the bundled ones and yours: yours always win by name.
+    # Set `recipe_sources: []` to turn delivery off.
+    recipe_sources: list[RecipeSource] = Field(
+        default_factory=lambda: [RecipeSource(git=DEFAULT_RECIPE_SOURCE)]
+    )
+    community_dir: Path = Path("~/.api-everything/community")
+    sources_dir: Path = Path("~/.api-everything/sources")
 
     # Recipes using the `eval` action are refused unless this is true.
     allow_eval: bool = False
