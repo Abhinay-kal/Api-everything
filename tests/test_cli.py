@@ -323,3 +323,34 @@ def test_port_in_use_tells_busy_from_free():
         probe.bind(("127.0.0.1", 0))
         free = probe.getsockname()[1]
     assert _port_in_use("127.0.0.1", free) is False
+
+
+def test_mcp_passes_the_flags_the_daemon_address_and_the_token_to_the_bridge(monkeypatch, capsys):
+
+    seen = {}
+
+    async def fake_serve(bridge):
+        seen["base"], seen["exposure"] = bridge._base, bridge._exposure
+        seen["auth"] = bridge._headers
+
+    monkeypatch.setattr("api_everything.mcp_bridge.serve_stdio", fake_serve)
+    monkeypatch.setenv("API_EVERYTHING_TOKEN", "t0ken")
+    monkeypatch.setenv("API_EVERYTHING__SERVER__PORT", "9911")
+    assert main(["mcp", "--include-experimental"]) == 0
+    assert seen["base"] == "http://127.0.0.1:9911"
+    exposure = seen["exposure"]
+    assert (exposure.include_experimental, exposure.include_profiles) == (True, False)
+    assert seen["auth"] == {"Authorization": "Bearer t0ken"}
+    captured = capsys.readouterr()
+    assert captured.out == ""  # stdout belongs to the MCP protocol
+    assert "bridging to the daemon at http://127.0.0.1:9911" in captured.err
+
+    assert main(["mcp", "--url", "http://127.0.0.1:1234", "--include-profiles"]) == 0
+    assert seen["base"] == "http://127.0.0.1:1234" and seen["exposure"].include_profiles
+
+
+def test_mcp_reports_a_bad_config_instead_of_starting(tmp_path, capsys):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("pool:\n  queue_dept: 3\n")
+    assert main(["mcp", "--config", str(bad)]) == 2
+    assert "configuration error" in capsys.readouterr().err

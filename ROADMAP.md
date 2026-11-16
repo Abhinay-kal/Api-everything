@@ -25,7 +25,8 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
 
 ## v0.3: adoption features
 - Record mode: browse once, generate a YAML recipe (deterministic output, same format as hand-written)
-- MCP server so agents (Claude etc.) can call recipes as tools
+- MCP server so agents (Claude etc.) can call recipes as tools (built: `api-everything mcp`,
+  see docs/adr/0005-mcp-bridge-to-the-daemon.md)
 
 ## v0.4: recipe delivery
 - `api-everything recipes pull | diff | apply`: fetch updates from the community recipe
