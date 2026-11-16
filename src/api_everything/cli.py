@@ -6,6 +6,7 @@
     api-everything login PROFILE       sign in by hand once, for `profile:<name>` recipes
     api-everything chrome PROFILE      start the Chrome an attached profile connects to
     api-everything mcp                 expose recipes to an AI agent over MCP (stdio)
+    api-everything record URL          browse once and generate a recipe
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
 3 the browser could not be started or the login could not proceed.
@@ -139,6 +140,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="also offer logged-in (profile:) recipes, which run as your account",
     )
     _add_common(mcp, recipes=False)
+
+    record = commands.add_parser(
+        "record",
+        help="browse a page once and generate a recipe for one of its JSON responses",
+        description="Open a visible browser on a page, collect the JSON responses it receives, "
+        "pick one, and write a recipe for it. The recipe is replayed once in a fresh browser "
+        "and written only if that reproduces the capture. Only structure (key names, types) "
+        "is shown or stored, never response values. It does not record clicks or typing.",
+    )
+    record.add_argument("url", help="the page to open, starting with http:// or https://")
+    record.add_argument("--name", help="recipe name, site.endpoint (default: derived)")
+    record.add_argument(
+        "--param",
+        action="append",
+        default=[],
+        metavar="KEY",
+        help="a query value in the page URL that callers may change (repeatable)",
+    )
+    record.add_argument(
+        "--profile",
+        help="record in the Chrome you started with `api-everything chrome NAME` "
+        "(for logged-in pages); writes session: profile:NAME",
+    )
+    record.add_argument("--pick", type=int, help="choose response number N without asking")
+    record.add_argument(
+        "--match", help="choose the one response whose URL contains this text, without asking"
+    )
+    record.add_argument(
+        "--seconds", type=float, help="record for this long instead of waiting for Enter"
+    )
+    record.add_argument(
+        "--keep-unverified",
+        action="store_true",
+        help="if the replay fails, still write the recipe, marked experimental",
+    )
+    record.add_argument("--force", action="store_true", help="replace an existing recipe file")
+    _add_common(record)
     return parser
 
 
@@ -348,6 +386,38 @@ def _chrome_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _record_command(args: argparse.Namespace) -> int:
+    from api_everything.record_session import RecordOptions, run_record
+
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    options = RecordOptions(
+        url=args.url,
+        recipes_dir=args.recipes_dir or config.recipes_dir,
+        name=args.name,
+        params=args.param,
+        profile=args.profile,
+        pick=args.pick,
+        match=args.match,
+        seconds=args.seconds,
+        keep_unverified=args.keep_unverified,
+        force=args.force,
+    )
+
+    async def ask(prompt: str) -> str:
+        return await asyncio.to_thread(input, prompt)
+
+    try:
+        result = asyncio.run(run_record(config, options, ask=ask, say=print))
+    except (KeyboardInterrupt, EOFError):
+        print("\nrecording cancelled; nothing was written.", file=sys.stderr)
+        return 2
+    return result.code
+
+
 def _mcp_command(args: argparse.Namespace) -> int:
     # Imported here: the MCP SDK is slow to import and no other command needs it.
     from api_everything.mcp_bridge import Bridge, Exposure, serve_stdio
@@ -382,6 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         "login": _login_command,
         "chrome": _chrome_command,
         "mcp": _mcp_command,
+        "record": _record_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)
