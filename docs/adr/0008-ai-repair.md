@@ -8,7 +8,8 @@ Decisions:
 - **A local proposal, applied by the person.** `repair` writes a proposal (the fixed recipe, a
   semantic diff, the failure, the method) to `repairs_dir`; `repair apply` shows the diff and
   installs it on approval, as a copy in `recipes_dir` (which wins over bundled and applied
-  recipes), replacing a file already there and keeping the old one as `.bak`. Nothing is ever
+  recipes), replacing a file already there and keeping the old one as `.bak`. The file is rewritten
+  from its data, so comments in the original are dropped (and `apply` says so). Nothing is ever
   applied automatically. Opening a pull request in a repository is a later step: it adds git and
   GitHub handling and an outward-facing action.
 - **Only "the site changed" is repaired.** Diagnosis runs the recipe's own check. Repaired:
@@ -20,9 +21,16 @@ Decisions:
   one satisfies all of the recipe's old assertions, that is the repair, with no AI call (the
   common "the API path moved" case). Only when that is ambiguous, or the data changed shape, is
   Claude asked. This keeps most repairs free, fast and reproducible.
-- **One powerless call.** `claude -p` runs with `--tools ""` (no files, shell or network),
+- **One powerless call.** `claude -p` runs with `--tools ""` (no built-in tools, which is all
+  `--tools` covers), `--strict-mcp-config` (no MCP servers), `--disable-slash-commands` (no
+  skills), `--setting-sources ""` (no settings files, so no hooks or permissions from them),
   `--no-session-persistence`, a JSON-schema answer and a system prompt that marks everything inside
-  `<data>` as untrusted. It uses the person's own Claude login, not an API key. The model picks a
+  `<data>` as untrusted. It runs in an empty scratch folder with a minimal environment: host-app
+  `CLAUDE_*` variables, `ANTHROPIC_BASE_URL` and the rest are not passed on; `ANTHROPIC_API_KEY` is,
+  only because the person set it (then it is API billing). `--bare` is **not** used: the full help
+  says it never reads OAuth or the keychain, so it would stop `claude` using the person's own login.
+  The cost is that the person's own global `~/.claude/CLAUDE.md` can still be read, which could
+  derail an answer; that yields a rejected answer, not an action. The model picks a
   response by number and writes assertions; it never writes a matcher, a URL or YAML. Its answer is
   parsed as data and one retry is allowed for an unusable answer.
 - **Structure only goes out.** The prompt contains the recipe (sample parameter values hidden), the
@@ -42,8 +50,13 @@ Decisions:
   could capture an earlier call on the same path and still pass (the same false-pass hole record
   mode had). A draft that fails either is not saved.
 - **Guardrails on cost and noise.** At most two Claude calls per repair, a timeout, and a 24-hour
-  cool-down per recipe (`--force` overrides) so a persistent failure is not re-drafted. A scheduled
-  `check --all --repair` is deliberately not built yet.
+  cool-down per recipe (`--force` overrides) after a proposal **or a failed attempt**, so a
+  persistent failure is not re-drafted. Setup problems (not logged in, no browser) are not
+  remembered, so a retry after fixing them works at once. Recipes with `extract` or `collect: all`
+  are refused up front: their assertions describe the reshaped output, not the raw response that
+  repair compares, so repair would spend a call and then fail verification. A scheduled
+  `check --all --repair` is deliberately not built yet; repair also loads the page three times per
+  run with no rate limiting of its own.
 
 Considered and rejected: letting Claude edit files (tools and file access make a prompt-injection
 or hallucination far more costly); asking Claude for the matcher regex or full YAML (it could name
@@ -57,6 +70,9 @@ Limits and findings, stated plainly:
   JSON, not the exit code). A **successful live call was therefore never observed**: the wrapper
   accepts the answer from `structured_output` or from the `result` text, and is tested against a
   fake `claude` executable and recorded error shapes. A first real run may need the parser adjusted.
+- A deterministic pick is only as strong as the recipe's old assertions: weak ones can make an
+  unrelated response "the only one that satisfies" them. `--include-profiles` was never run
+  against a real attached Chrome.
 - Repair cannot fix `actions` or selectors, cannot beat a site that blocks the browser, and the
   replay proves the fix works now, not later. A draft can still pick a wrong-but-valid response; the
   diff and the replay are the checks, and the person decides.

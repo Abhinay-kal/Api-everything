@@ -139,7 +139,7 @@ It re-runs the recipe's check, loads the page again, and drafts a fix: the one r
 satisfies the recipe's old assertions (**no AI**), or one Claude call that has **no tools** and sees
 only structure (key names and types, never values). The draft is replayed live and saved only if it
 works; it can change just the matcher and the assertions. It never tries to get around a site that
-blocks you or an expired login. See [docs/RECIPES.md](docs/RECIPES.md#when-a-recipe-breaks-repair-it).
+blocks you or an expired login. A recipe that reshapes its result (`extract`, `collect: all`) is refused. See [docs/RECIPES.md](docs/RECIPES.md#when-a-recipe-breaks-repair-it).
 
 ## Get shared recipes
 
