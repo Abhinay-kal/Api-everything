@@ -13,6 +13,7 @@ the sample values of the parameters you chose, which come from the page URL you 
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,10 +26,12 @@ from pydantic import ValidationError
 from api_everything.recipe import Recipe
 
 HEADER = (
-    "# Recorded with `api-everything record`. Only structure was kept (paths, key names, types):\n"
-    "# no response data, headers or cookies are stored here. `check.params` holds the sample\n"
-    "# values taken from the page URL you recorded on.\n"
+    "# Recorded with `api-everything record`. No response values, headers or cookies are stored:\n"
+    "# only key names and types. Key names and URL paths can themselves contain data, and\n"
+    "# `check.params` holds the sample values from the page URL you recorded on, so read this\n"
+    "# file before sharing it.\n"
 )
+SIGNATURE_DEPTH = 3
 SHAPE_KEYS_SHOWN = 8
 CHECK_KEYS_USED = 6
 
@@ -36,10 +39,42 @@ _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
 _ID_SEGMENT = re.compile(r"^(?:\d+|[0-9a-fA-F]{16,})$")
 _NAME_CHARS = re.compile(r"[^a-z0-9_-]+")
 _PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+# A key like `user_8841` or a long hex id is data, not structure: it would also make a check
+# that passes today and fails tomorrow.
+_ID_LIKE_KEY = re.compile(r"\d{3,}|[0-9a-fA-F]{16,}")
+_PUBLIC_SECOND_LEVEL = {"co", "com", "org", "net", "gov", "ac", "edu"}
 
 
 class RecordError(Exception):
     """Recording cannot continue. The message says what to do."""
+
+
+def signature(data: Any, depth: int = SIGNATURE_DEPTH) -> Any:
+    """The nested key-and-type structure of a response, `depth` levels down. No values.
+
+    A list is described by its first element (or empty); lengths are left out because they vary
+    from one load to the next. Two responses with the same signature have the same shape.
+    """
+    if isinstance(data, dict):
+        if depth <= 0:
+            return "object"
+        return {key: signature(value, depth - 1) for key, value in sorted(data.items())}
+    if isinstance(data, list):
+        if not data:
+            return []
+        return [signature(data[0], depth - 1)] if depth > 0 else "list"
+    return type_name(data)
+
+
+def signatures_match(a: Any, b: Any) -> bool:
+    """Same structure. A `null` on either side matches anything: optional fields come and go."""
+    if a == "null" or b == "null":
+        return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(signatures_match(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return not a or not b or signatures_match(a[0], b[0])
+    return a == b
 
 
 @dataclass(frozen=True)
@@ -51,7 +86,11 @@ class Candidate:
     size: int
     shape: str
     data: Any
-    seen: int = 1  # how many responses had this path (the largest one is kept)
+    seen: int = 1  # how many responses had this path and structure (the largest is kept)
+
+    @property
+    def structure(self) -> Any:
+        return signature(self.data)
 
 
 # --- describing a response, without its values ---------------------------------------------
@@ -136,6 +175,9 @@ def name_for(page_url: str, api_url: str) -> str:
     if _is_ip(host):
         site = "local"  # an address has no site name worth using
     else:
+        # `shop.example.co.uk`: the site is `example`, not `co`
+        if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _PUBLIC_SECOND_LEVEL:
+            labels = labels[:-1]
         site = labels[-2] if len(labels) >= 2 else labels[0]
     pieces = [p for p in urlsplit(api_url).path.split("/") if p and not _general_segment(p)]
     endpoint = pieces[-1].rsplit(".", 1)[0] if pieces else "data"
@@ -174,11 +216,15 @@ def template_url(page_url: str, param_keys: list[str]) -> tuple[str, dict[str, s
 
 
 def dedupe(found: list[Candidate]) -> list[Candidate]:
-    """One candidate per call: the same path seen several times keeps its largest response."""
+    """One candidate per call: the same path AND structure keeps its largest response.
+
+    Responses on one path with different structures stay separate rows, because a recipe's
+    matcher cannot tell them apart by URL and the person must see that they exist.
+    """
     best: dict[str, Candidate] = {}
     order: list[str] = []
     for candidate in found:
-        key = path_key(candidate.url)
+        key = f"{path_key(candidate.url)}|{json.dumps(candidate.structure, sort_keys=True)}"
         if key not in best:
             order.append(key)
             best[key] = candidate
@@ -209,8 +255,8 @@ def expectations_for(data: Any) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for key in sorted(data)[:CHECK_KEYS_USED]:
         value = data[key]
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
-            continue  # a key JSONPath would need quoting for: leave it out rather than guess
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) or _ID_LIKE_KEY.search(key):
+            continue  # needs JSONPath quoting, or is data (an id): leave it out
         entry: dict[str, Any] = {"path": f"$.{key}"}
         kind = type_name(value)
         if kind != "null":

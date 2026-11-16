@@ -11,7 +11,7 @@ import pytest
 from api_everything.check import check_recipes
 from api_everything.chrome_cmd import cdp_answering, find_chrome, start_chrome
 from api_everything.config import Config, RateLimitConfig
-from api_everything.driver import ChromeAttachDriver, ChromeDriver
+from api_everything.driver import ChromeDriver
 from api_everything.engine import run_recipe
 from api_everything.login import profile_lock_pid
 from api_everything.mock_site.app import ITEMS
@@ -52,16 +52,14 @@ def headless():
 
 
 async def record(config, options, script, **kwargs):
-    try:
-        return await run_record(
-            config, options, ask=script.ask, say=script.say,
-            watch_driver=kwargs.pop("watch_driver", headless),
-            verify_driver=kwargs.pop("verify_driver", headless), **kwargs,
-        )
-    except Exception as exc:  # a missing Chrome is a skip locally and a failure in CI
-        if os.environ.get("CI"):
-            raise
-        pytest.skip(f"real Chrome is not available: {exc}")
+    result = await run_record(
+        config, options, ask=script.ask, say=script.say,
+        watch_driver=kwargs.pop("watch_driver", headless),
+        verify_driver=kwargs.pop("verify_driver", headless), **kwargs,
+    )
+    if result.code == 3 and not os.environ.get("CI"):  # the browser is missing: a skip locally
+        pytest.skip(f"real Chrome is not available: {script.output}")
+    return result  # any other failure, including a crash, is a real failure
 
 
 def options(tmp_path, url, **kwargs) -> RecordOptions:
@@ -287,5 +285,74 @@ async def test_recording_in_an_attached_chrome_writes_a_profile_recipe(mock_site
             proc.kill()
 
 
-def test_the_attach_driver_class_is_what_a_profile_recording_replays_on():
-    assert ChromeAttachDriver.__name__ == "ChromeAttachDriver"  # imported to catch a rename
+# --- a page that calls one path twice: "verified" must not be a false pass -------------------
+
+
+async def wait_for_both_calls(page) -> None:
+    await asyncio.sleep(1.0)
+
+
+async def test_two_calls_to_one_path_are_two_rows_and_the_unreachable_one_is_not_verified(
+    mock_site, tmp_path
+):
+    config = Config(rate_limit=FAST)
+    page = f"{mock_site}/page-dual"
+
+    # Picking the FIRST call: the recipe captures exactly that response, so it is verified.
+    script = Script()
+    good = await record(config, options(tmp_path, page, match="n=1", name="mock.first"),
+                        script, browse=wait_for_both_calls)
+    assert good.code == 0, script.output
+    assert script.output.count("127.0.0.1/api/dual") == 2  # both calls were offered as rows
+    assert "first: object" in script.output or "{data: object" in script.output
+
+    # Picking the SECOND: a recipe cannot tell the calls apart by URL path, the replay captures
+    # the first one, and that must be reported instead of labelled verified.
+    script = Script()
+    bad = await record(config, options(tmp_path, page, match="n=2", name="mock.second"),
+                       script, browse=wait_for_both_calls)
+    assert bad.code == 1, script.output
+    assert "different response from the one you picked" in script.output
+    assert not (tmp_path / "recipes" / "mock" / "second.yaml").exists()
+
+    # --keep-unverified still writes it, visibly marked, with the reason.
+    script = Script()
+    kept = await record(
+        config, options(tmp_path, page, match="n=2", name="mock.second", keep_unverified=True),
+        script, browse=wait_for_both_calls,
+    )
+    assert kept.code == 0
+    text = kept.path.read_text()
+    assert "status: experimental" in text
+    assert "# NOT VERIFIED: the replay captured a different" in text
+
+
+# --- the prompt must not outlive Ctrl-C ------------------------------------------------------
+
+
+def test_ctrl_c_at_a_prompt_ends_the_program_instead_of_waiting_for_enter():
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    code = (
+        "import asyncio, sys\n"
+        "from api_everything.record_session import ask_stdin\n"
+        "print('ready', flush=True)\n"
+        "asyncio.run(ask_stdin('press Enter: '))\n"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True,
+    )
+    assert proc.stdout.readline().strip() == "ready"  # now blocked reading stdin
+    time.sleep(0.5)
+    proc.send_signal(signal.SIGINT)
+    started = time.monotonic()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        pytest.fail("the program hung after Ctrl-C until Enter was pressed")
+    assert proc.returncode != 0 and time.monotonic() - started < 5

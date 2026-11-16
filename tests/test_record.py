@@ -17,6 +17,8 @@ from api_everything.record import (
     pick_by_text,
     recipe_path,
     render_yaml,
+    signature,
+    signatures_match,
     template_url,
 )
 
@@ -98,8 +100,10 @@ def test_the_query_string_is_not_part_of_the_matcher():
         (
             "https://shop.example.co.uk/s",
             "https://api.shop.example.co.uk/v1/Products/42",
-            "co.products",
+            "example.products",
         ),
+        ("https://www.bank.co.in/x", "https://www.bank.co.in/api/rates", "bank.rates"),
+        ("https://portal.gov.in/x", "https://portal.gov.in/api/forms", "portal.forms"),
         ("https://localhost:8000/p", "https://localhost:8000/", "localhost.data"),
         ("https://x.io/", "https://x.io/api/get_items.json", "x.get_items"),
         ("http://127.0.0.1:8799/page", "http://127.0.0.1:8799/api/items", "local.items"),
@@ -227,3 +231,45 @@ def test_a_written_recipe_loads_with_the_real_loader_at_the_path_record_uses(tmp
     target.write_text(render_yaml(doc))
     loaded = load_recipes(tmp_path)  # raises if the file is invalid or misnamed for its path
     assert recipe.name in loaded.recipes
+
+
+# --- keys that are data, structure signatures, same-path calls ---------------------------------
+
+
+def test_keys_that_look_like_ids_are_not_used_in_the_check():
+    data = {"user_8841": {"x": 1}, "123456": 1, "token": "a" * 3, "items": [1]}
+    paths = [e["path"] for e in expectations_for(data)]
+    assert paths == ["$.items", "$.token"]  # no user_8841, no 123456
+
+
+def test_a_signature_is_structure_with_no_values_and_no_list_lengths():
+    a = {"data": {"items": [{"id": 1, "t": "x"}, {"id": 2, "t": "y"}], "n": 3}}
+    b = {"data": {"items": [{"id": 9, "t": "z"}], "n": 7}}
+    assert signature(a) == signature(b)  # same shape, different values and lengths
+    assert "x" not in repr(signature(a))
+    assert signature({"a": 1, "b": "s"}) == {"a": "integer", "b": "string"}
+    assert signature([]) == [] and signature([{"k": 1}]) == [{"k": "integer"}]
+
+
+def test_different_structures_do_not_match_but_null_matches_anything():
+    assert signatures_match(signature({"a": {"x": 1}}), signature({"a": {"x": 2}}))
+    assert not signatures_match(signature({"a": 1}), signature({"b": 1}))
+    assert not signatures_match(signature({"a": 1}), signature({"a": "s"}))
+    assert signatures_match(signature({"a": None}), signature({"a": {"x": 1}}))  # optional field
+    assert signatures_match(signature({"l": []}), signature({"l": [{"x": 1}]}))  # empty vs not
+
+
+def test_responses_on_one_path_with_different_structures_stay_separate_rows():
+    a = candidate("https://x.io/graphql?n=1", {"data": {"first": 1}}, size=30)
+    b = candidate("https://x.io/graphql?n=2", {"data": {"second": [1]}}, size=40)
+    same = candidate("https://x.io/graphql?n=3", {"data": {"first": 9}}, size=90)
+    kept = dedupe([a, b, same])
+    assert [k.url for k in kept] == ["https://x.io/graphql?n=3", "https://x.io/graphql?n=2"]
+    assert kept[0].seen == 2  # a and `same` have one structure; the larger is kept
+
+
+def test_the_file_header_does_not_claim_more_than_it_can():
+    _, doc = build_recipe("https://s.example.com/p", candidate())
+    head = render_yaml(doc).split("schema_version")[0]
+    assert "No response values, headers or cookies are stored" in head
+    assert "can themselves contain data" in head and "before sharing" in head

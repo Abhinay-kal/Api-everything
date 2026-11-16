@@ -387,7 +387,7 @@ def _chrome_command(args: argparse.Namespace) -> int:
 
 
 def _record_command(args: argparse.Namespace) -> int:
-    from api_everything.record_session import RecordOptions, run_record
+    from api_everything.record_session import RecordOptions, ask_stdin, run_record
 
     try:
         config = load_config(args.config)
@@ -407,11 +407,8 @@ def _record_command(args: argparse.Namespace) -> int:
         force=args.force,
     )
 
-    async def ask(prompt: str) -> str:
-        return await asyncio.to_thread(input, prompt)
-
     try:
-        result = asyncio.run(run_record(config, options, ask=ask, say=print))
+        result = asyncio.run(run_record(config, options, ask=ask_stdin, say=print))
     except (KeyboardInterrupt, EOFError):
         print("\nrecording cancelled; nothing was written.", file=sys.stderr)
         return 2

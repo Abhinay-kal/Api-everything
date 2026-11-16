@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import threading
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,12 +44,43 @@ from api_everything.record import (
     pick_by_text,
     recipe_path,
     render_yaml,
+    signature,
+    signatures_match,
 )
 
 # A replay that has not produced its response by now is not going to (a person is waiting).
 REPLAY_DEADLINE_SECONDS = 15.0
 
 Ask = Callable[[str], Awaitable[str]]
+
+
+async def ask_stdin(prompt: str) -> str:
+    """Prompt on the terminal without a thread that can outlive Ctrl-C.
+
+    `input()` in the default executor would keep the program alive until Enter after an
+    interrupt. A daemon thread is abandoned when the program exits.
+    """
+    loop = asyncio.get_running_loop()
+    future: asyncio.Future[str] = loop.create_future()
+
+    def deliver(value: str | None, error: BaseException | None) -> None:
+        if future.done():
+            return
+        if error is not None:
+            future.set_exception(error)
+        else:
+            future.set_result(value or "")
+
+    def read() -> None:
+        try:
+            line = input(prompt)
+        except BaseException as exc:  # EOF or an interrupt: pass it to the waiting task
+            loop.call_soon_threadsafe(deliver, None, exc)
+        else:
+            loop.call_soon_threadsafe(deliver, line, None)
+
+    threading.Thread(target=read, daemon=True).start()
+    return await future
 Say = Callable[[str], None]
 Browse = Callable[[Page], Awaitable[None]]
 
@@ -271,7 +303,7 @@ async def _run(
         raise RecordError(f"{target} already exists; pass --force to replace it")
 
     say(f"\nChecking that {recipe.name} reproduces the capture in a fresh browser ...")
-    failure = await _replay(config, recipe, replaying)
+    failure = await _replay(config, recipe, chosen, replaying)
     note = None
     if failure is not None:
         say(f"The replay did not reproduce the capture: {failure}")
@@ -297,13 +329,20 @@ async def _run(
 
 
 async def _replay(
-    config: Config, recipe, replaying: Callable[[], BrowserDriver]
+    config: Config, recipe, chosen: Candidate, replaying: Callable[[], BrowserDriver]
 ) -> str | None:
-    """Run the recipe once with its own check values. None means it passed."""
+    """Run the recipe once with its own check values. None means it reproduced the capture.
+
+    Passing the recipe's own check is not enough: the matcher is made from the URL path, so a
+    page that calls one path several times would be captured as its FIRST response, which can be
+    a different one from the response you picked. So the replayed data must also have the same
+    structure as the picked response.
+    """
+    captured: dict[str, object] = {}
     async with replaying() as driver:
 
         async def run(candidate):
-            return await run_recipe(
+            result = await run_recipe(
                 driver,
                 candidate,
                 candidate.check.params,
@@ -311,6 +350,15 @@ async def _replay(
                 deadline_seconds=REPLAY_DEADLINE_SECONDS,
                 allow_eval=False,
             )
+            captured["data"] = result.data
+            return result
 
         (result,) = await check_recipes([recipe], run)
-    return None if result.ok else result.detail
+    if not result.ok:
+        return result.detail
+    if not signatures_match(signature(captured["data"]), chosen.structure):
+        return (
+            "the replay captured a different response from the one you picked. A recipe matches "
+            "by URL path, and this page makes several calls to that path with different results"
+        )
+    return None
