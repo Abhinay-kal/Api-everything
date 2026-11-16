@@ -57,6 +57,12 @@ _DUAL = """<!doctype html>
 </script>
 """
 
+def _calling(*paths: str) -> str:
+    """A page that fetches each path on load, for the repair demos below."""
+    calls = "\n".join(f'    await fetch("{path}");' for path in paths)
+    return f"<!doctype html><title>Site</title><script>(async () => {{\n{calls}\n}})();</script>"
+
+
 _INTERACTIVE = """<!doctype html>
 <meta charset="utf-8">
 <title>Interactive mock</title>
@@ -152,6 +158,50 @@ def create_app() -> FastAPI:
         if n == 1:
             return {"data": {"first": {"id": 1}}, "extensions": {}}
         return {"data": {"second": [{"id": 2}]}, "extensions": {}}
+
+    # --- a site that changes, for the repair tests ------------------------------------------
+
+    @app.get("/page-moved", response_class=HTMLResponse)
+    async def page_moved() -> HTMLResponse:
+        """The same data as `/api/items`, now served from `/api/v2/items`."""
+        return HTMLResponse(_calling("/api/v2/items"))
+
+    @app.get("/api/v2/items")
+    async def api_v2_items() -> dict:
+        return {"items": ITEMS}
+
+    @app.get("/page-shaped", response_class=HTMLResponse)
+    async def page_shaped(v: int = 1) -> HTMLResponse:
+        """One path reshaped when `v` is 2: `items[].title` becomes `results[].name`."""
+        return HTMLResponse(_calling(f"/api/shaped/items?v={v}"))
+
+    @app.get("/api/shaped/items")
+    async def api_shaped_items(v: int = 1) -> dict:
+        if v == 1:
+            return {"items": ITEMS}
+        results = [{"id": i["id"], "name": i["title"]} for i in ITEMS]
+        return {"results": results, "total": len(ITEMS)}
+
+    @app.get("/page-blocked", response_class=HTMLResponse)
+    async def page_blocked() -> HTMLResponse:
+        return HTMLResponse(_calling("/api/blocked"))
+
+    @app.get("/api/blocked")
+    async def api_blocked() -> JSONResponse:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+
+    @app.get("/page-two", response_class=HTMLResponse)
+    async def page_two() -> HTMLResponse:
+        """Two responses that both look like `{"items": [...]}`: ambiguous for a draft."""
+        return HTMLResponse(_calling("/api/two/a", "/api/two/b"))
+
+    @app.get("/api/two/a")
+    async def api_two_a() -> dict:
+        return {"items": ITEMS[:2]}
+
+    @app.get("/api/two/b")
+    async def api_two_b() -> dict:
+        return {"items": ITEMS}
 
     @app.get("/page-empty", response_class=HTMLResponse)
     async def page_empty() -> HTMLResponse:

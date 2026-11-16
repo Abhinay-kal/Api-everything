@@ -187,6 +187,8 @@ class Config(BaseModel):
     )
     community_dir: Path = Path("~/.api-everything/community")
     sources_dir: Path = Path("~/.api-everything/sources")
+    # Where `api-everything repair` keeps drafted fixes until you apply or discard them.
+    repairs_dir: Path = Path("~/.api-everything/repairs")
 
     # Recipes using the `eval` action are refused unless this is true.
     allow_eval: bool = False

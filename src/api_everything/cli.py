@@ -8,6 +8,7 @@
     api-everything mcp                 expose recipes to an AI agent over MCP (stdio)
     api-everything record URL          browse once and generate a recipe
     api-everything recipes pull|diff|apply|remove   fetch shared recipes, apply what you approve
+    api-everything repair NAME         draft a verified fix for a recipe the site broke
 
 Exit codes: 0 success, 1 invalid recipes or failed checks, 2 bad usage or configuration,
 3 the browser could not be started or the login could not proceed.
@@ -38,6 +39,7 @@ from api_everything.check import (
 )
 from api_everything.chrome_cmd import ChromeCommandError, start_chrome
 from api_everything.config import Config, ConfigError, load_config
+from api_everything.delivery_git import DeliveryError
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
 from api_everything.pool import Pool
@@ -169,6 +171,36 @@ def build_parser() -> argparse.ArgumentParser:
             )
         if name == "remove":
             sub.add_argument("name", help="the recipe to remove, site.endpoint")
+
+    repair = commands.add_parser(
+        "repair",
+        help="draft a verified fix for a recipe whose live check failed because the site changed",
+        description="`repair NAME` re-checks the recipe, loads its page again, and drafts a fix: "
+        "the one response that satisfies the old assertions (no AI), or one Claude call with no "
+        "tools that sees only structure, never values. The draft is replayed live and saved as a "
+        "proposal; nothing is applied. `repair apply NAME` shows the diff and installs it as a "
+        "copy in your recipes folder if you approve. Also: `repair list`, `repair discard NAME`. "
+        "It never tries to get around a site that blocks you.",
+    )
+    repair.add_argument(
+        "words", nargs="+", metavar="NAME | apply NAME | list | discard NAME",
+        help="a recipe name to draft a fix for, or a subcommand",
+    )
+    repair.add_argument(
+        "--include-profiles", action="store_true",
+        help="also repair logged-in (profile:) recipes; key names from your account go to Claude",
+    )
+    repair.add_argument(
+        "--no-ai", action="store_true", help="never call Claude (deterministic drafts only)"
+    )
+    repair.add_argument("--model", help="model for the Claude call (default: your Claude default)")
+    repair.add_argument(
+        "--force", action="store_true", help="draft again despite a recent proposal"
+    )
+    repair.add_argument(
+        "--yes", action="store_true", help="with apply: approve a routine repair"
+    )
+    _add_common(repair)
 
     record = commands.add_parser(
         "record",
@@ -442,6 +474,47 @@ def _recipes_command(args: argparse.Namespace) -> int:
         return 2
 
 
+def _repair_command(args: argparse.Namespace) -> int:
+    from api_everything import repair as repair_mod
+
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    if args.recipes_dir:
+        config = config.model_copy(update={"recipes_dir": args.recipes_dir})
+    words = args.words
+    try:
+        if words[0] == "list" and len(words) == 1:
+            return repair_mod.show_list(config, print)
+        if words[0] in ("apply", "discard") and len(words) == 2:
+            if words[0] == "discard":
+                return repair_mod.discard(config, words[1], print)
+            return repair_mod.apply_proposal(config, words[1], yes=args.yes, ask=input, say=print)
+        if len(words) != 1:
+            print("usage: repair NAME | repair apply NAME | repair list | repair discard NAME",
+                  file=sys.stderr)
+            return 2
+        options = repair_mod.DraftOptions(
+            include_profiles=args.include_profiles, force=args.force,
+            use_ai=not args.no_ai, model=args.model,
+        )
+        return asyncio.run(repair_mod.draft_repair(config, words[0], options, say=print))
+    except repair_mod.RepairError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return exc.code
+    except RecipeLoadError as exc:
+        print("a recipe is invalid:\n  " + "\n  ".join(exc.problems), file=sys.stderr)
+        return 1
+    except DeliveryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+    except (KeyboardInterrupt, EOFError):
+        print("\ncancelled; nothing further was changed.", file=sys.stderr)
+        return 2
+
+
 def _record_command(args: argparse.Namespace) -> int:
     from api_everything.record_session import RecordOptions, ask_stdin, run_record
 
@@ -507,6 +580,7 @@ def main(argv: list[str] | None = None) -> int:
         "mcp": _mcp_command,
         "record": _record_command,
         "recipes": _recipes_command,
+        "repair": _repair_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)
