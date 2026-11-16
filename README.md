@@ -137,7 +137,7 @@ uv run api-everything recipes apply    # approve one recipe at a time
 
 Recipes come from git repositories in `recipe_sources` (default: the community repo). They install
 into a managed folder *below* your own recipes, which always win by name. Anything risky (a new
-recipe, a new site, a logged-in session, new actions) needs you to type the recipe's name; recipes
+recipe, a new site, any change to a logged-in recipe, new actions) needs you to type the recipe's name; recipes
 using `eval` are never applied. Nothing verifies who wrote a recipe, so read the diff. See
 [docs/RECIPES.md](docs/RECIPES.md#getting-shared-recipes).
 

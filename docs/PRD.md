@@ -86,7 +86,7 @@ depend on promotion, not on the code.
   loaded between the bundled recipes and the user's own (so a user recipe of the same name always
   wins and `recipes_dir` is never edited). `pull` is read-only for everything in use. Every incoming
   file is validated with the real loader. Recipes naming a hook are refused (hooks are local code);
-  recipes using `eval` are never applied; a new recipe, a new host, a switch to a logged-in session,
+  recipes using `eval` are never applied; a new recipe, a new origin, any change to a logged-in recipe,
   new `actions`, or replacing a hand-edited copy need the recipe's name typed, and `apply --yes`
   skips those. A lock file records each applied recipe's hash and commit. Nothing verifies who
   wrote a recipe: the protection is the chosen source and the approved diff. A running daemon
