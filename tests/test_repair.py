@@ -129,6 +129,11 @@ async def run(config, name, *, ai=None, options=None, clock=None):
     return code, script, None
 
 
+def no_proposal(config: Config) -> bool:
+    """No proposal was saved (a failed attempt may leave a note, but never a proposal)."""
+    return not list(config.repairs_dir.rglob("proposal.yaml"))
+
+
 def proposal_doc(config: Config, name: str) -> dict:
     return yaml.safe_load((config.repairs_dir / name / "proposal.yaml").read_text())
 
@@ -215,6 +220,19 @@ async def test_recipes_with_a_hook_or_eval_are_never_touched(tmp_path):
     for name in ("mock.hooked", "mock.evil"):
         code, _, error = await run(config, name)
         assert code == 2 and "hook or eval" in str(error)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"extract": {"titles": "$.items[*].title"}}, {"collect": "all"}],
+)
+async def test_recipes_that_reshape_their_result_are_refused_up_front(mock_site, tmp_path, extra):
+    config = make_config(tmp_path)
+    write_recipe(config.recipes_dir, "mock.reshaped", f"{mock_site}/page-moved",
+                 origin_regex(mock_site, "/api/items"), **extra)
+    code, _, error = await run(config, "mock.reshaped", ai=never_ai)
+    assert code == 2 and "reshapes its result" in str(error)
+    assert not config.repairs_dir.exists()  # no page was loaded and no Claude call was made
 
 
 async def test_an_unknown_recipe_name_is_a_usage_error(tmp_path):
@@ -305,7 +323,7 @@ async def test_unusable_answers_are_refused_and_nothing_is_saved(
                  origin_regex(mock_site, "/api/shaped/items"))
     code, _, error = await run(config, "mock.shaped", ai=FakeAI(*answers))
     assert code == 1 and message in str(error)
-    assert not config.repairs_dir.exists()
+    assert no_proposal(config)
 
 
 async def test_no_ai_flag_never_calls_claude_and_says_why_it_cannot_choose(mock_site, tmp_path):
@@ -346,7 +364,7 @@ async def test_a_draft_that_fails_when_replayed_is_not_saved(mock_site, tmp_path
                  "reason": "the second call"})
     code, _, error = await run(config, "mock.dual", ai=ai)
     assert code == 1 and "did not verify, so nothing was saved" in str(error)
-    assert not config.repairs_dir.exists()
+    assert no_proposal(config)
 
 
 async def test_a_draft_that_passes_but_captured_another_response_is_not_saved(
@@ -359,7 +377,7 @@ async def test_a_draft_that_passes_but_captured_another_response_is_not_saved(
                  "reason": "the second call"})
     code, _, error = await run(config, "mock.dual", ai=ai)
     assert code == 1 and "different response from the one chosen" in str(error)
-    assert not config.repairs_dir.exists()
+    assert no_proposal(config)
 
 
 async def test_a_claude_that_is_not_logged_in_is_an_environment_error(mock_site, tmp_path):
@@ -394,6 +412,46 @@ async def test_a_repeat_within_a_day_is_refused_unless_forced(mock_site, tmp_pat
     assert code == 0
     code, _, _ = await run(config, "mock.items", ai=never_ai,
                            clock=lambda: start + timedelta(hours=30))
+    assert code == 0
+
+
+async def test_a_failed_attempt_is_remembered_so_it_is_not_retried_every_run(mock_site, tmp_path):
+    config = make_config(tmp_path)
+    write_recipe(config.recipes_dir, "mock.shaped", f"{mock_site}/page-shaped?v=2",
+                 origin_regex(mock_site, "/api/shaped/items"))
+    start = datetime(2026, 11, 17, 9, 0, tzinfo=UTC)
+    nothing = {"choice": 0, "expect": [], "reason": "nothing fits"}
+    ai = FakeAI(nothing)
+    code, _, _ = await run(config, "mock.shaped", ai=ai, clock=lambda: start)
+    assert code == 1 and len(ai.prompts) == 1
+
+    # a persistent failure does NOT call Claude again within a day
+    code, _, error = await run(config, "mock.shaped", ai=never_ai,
+                               clock=lambda: start + timedelta(hours=3))
+    assert code == 1 and "last attempt to repair mock.shaped was 3 hour(s) ago and failed" in str(
+        error)
+    out = Script()
+    show_list(config, out.say, clock=lambda: start + timedelta(hours=3))
+    assert "last attempt failed 3 hour(s) ago" in out.output
+
+    # --force, or a day later, tries again; a success clears the note
+    good = FakeAI({"choice": 1, "expect": [{"path": "$.results", "type": "list"}], "reason": "r"})
+    code, _, _ = await run(config, "mock.shaped", ai=good, options=DraftOptions(force=True),
+                           clock=lambda: start + timedelta(hours=3))
+    assert code == 0
+    assert not (config.repairs_dir / "mock.shaped" / "failed.json").exists()
+
+
+async def test_setup_problems_are_not_remembered_so_a_retry_works_at_once(mock_site, tmp_path):
+    config = make_config(tmp_path)
+    write_recipe(config.recipes_dir, "mock.shaped", f"{mock_site}/page-shaped?v=2",
+                 origin_regex(mock_site, "/api/shaped/items"))
+    ai = FakeAI(AIError("claude is not logged in", environment=True))
+    code, _, _ = await run(config, "mock.shaped", ai=ai)
+    assert code == 3
+    assert not (config.repairs_dir / "mock.shaped" / "failed.json").exists()
+    good = FakeAI({"choice": 1, "expect": [{"path": "$.results", "type": "list"}], "reason": "r"})
+    code, _, _ = await run(config, "mock.shaped", ai=good)  # after `claude /login`
     assert code == 0
 
 
@@ -570,6 +628,29 @@ async def test_list_and_discard(mock_site, tmp_path):
         apply_proposal(config, "mock.items", yes=True, ask=Script().ask, say=Script().say)
 
 
+async def test_a_corrupt_or_edited_proposal_file_is_an_error_not_a_traceback(mock_site, tmp_path):
+    config, _ = await drafted(mock_site, tmp_path)
+    target = config.repairs_dir / "mock.items" / "proposal.yaml"
+    target.write_text("schema_version: 1\nname: [not, valid\n")
+    with pytest.raises(RepairError, match="not a valid recipe"):
+        apply_proposal(config, "mock.items", yes=True, ask=Script().ask, say=Script().say)
+    target.write_text("just: a mapping\n")
+    with pytest.raises(RepairError, match="not a valid recipe"):
+        apply_proposal(config, "mock.items", yes=True, ask=Script().ask, say=Script().say)
+
+
+async def test_apply_says_when_comments_in_the_original_will_not_be_kept(mock_site, tmp_path):
+    config = make_config(tmp_path)
+    path = write_recipe(config.recipes_dir, "mock.items", f"{mock_site}/page-moved",
+                        origin_regex(mock_site, "/api/items"))
+    path.write_text("# my careful notes about this recipe\n" + path.read_text())
+    code, script, _ = await run(config, "mock.items", ai=never_ai)
+    assert code == 0, script.output
+    out = Script("n")
+    apply_proposal(config, "mock.items", yes=False, ask=out.ask, say=out.say)
+    assert "comments in the original are not kept" in out.output
+
+
 async def test_apply_needs_a_recipes_folder(mock_site, tmp_path):
     config, _ = await drafted(mock_site, tmp_path)
     nowhere = config.model_copy(update={"recipes_dir": None})
@@ -609,10 +690,13 @@ def test_a_failed_or_unreadable_claude_answer_is_an_error_not_a_crash(
 
 
 def fake_claude(tmp_path: Path, body: str) -> Path:
+    """A stand-in `claude` that records its arguments next to itself (it gets no test variables:
+    the real child process only inherits a minimal environment)."""
     script = tmp_path / "fake-claude"
     script.write_text(
         f"#!{sys.executable}\nimport json, sys, os\n"
-        "open(os.environ['FAKE_CLAUDE_ARGV'], 'w').write(json.dumps(sys.argv[1:]))\n" + body
+        "here = os.path.dirname(os.path.abspath(sys.argv[0]))\n"
+        "open(os.path.join(here, 'argv.json'), 'w').write(json.dumps(sys.argv[1:]))\n" + body
     )
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return script
@@ -624,7 +708,6 @@ async def test_the_claude_call_is_powerless_and_its_answer_is_parsed(tmp_path, m
     script = fake_claude(tmp_path, f"print(json.dumps({{'is_error': False, "
                          f"'structured_output': {answer!r}}}))\n")
     monkeypatch.setenv("API_EVERYTHING_CLAUDE", str(script))
-    monkeypatch.setenv("FAKE_CLAUDE_ARGV", str(argv_file))
     assert await ask_claude("the prompt", model="some-model") == answer
     argv = json.loads(argv_file.read_text())
     assert argv[0] == "-p" and argv[1] == "the prompt"
@@ -635,8 +718,39 @@ async def test_the_claude_call_is_powerless_and_its_answer_is_parsed(tmp_path, m
     assert not any("dangerously" in a or "bypass" in a for a in argv)
 
 
+async def test_the_child_process_is_isolated_in_environment_folder_and_flags(
+    tmp_path, monkeypatch
+):
+    answer = {"choice": 0, "expect": [], "reason": "r"}
+    script = fake_claude(
+        tmp_path,
+        "open(os.path.join(here, 'seen.json'), 'w').write(json.dumps("
+        "{'cwd': os.getcwd(), 'env': sorted(os.environ)}))\n"
+        f"print(json.dumps({{'is_error': False, 'structured_output': {answer!r}}}))\n",
+    )
+    monkeypatch.setenv("API_EVERYTHING_CLAUDE", str(script))
+    # a host app's session variables must not reach the child; an API key you set yourself may
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_SCOPES", "x")
+    monkeypatch.setenv("CLAUDE_CODE_MESSAGING_TOKEN", "secret-token")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://proxy.invalid")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-user-set")
+    monkeypatch.setenv("SOME_OTHER_SECRET", "nope")
+    monkeypatch.chdir(tmp_path)
+    await ask_claude("p")
+    info = json.loads((tmp_path / "seen.json").read_text())
+    assert not any(k.startswith("CLAUDE") for k in info["env"])
+    assert "ANTHROPIC_BASE_URL" not in info["env"] and "SOME_OTHER_SECRET" not in info["env"]
+    assert "ANTHROPIC_API_KEY" in info["env"]  # only because you set it yourself
+    assert Path(info["cwd"]).resolve() != tmp_path.resolve()  # an empty scratch folder
+    assert "api-everything-claude-" in info["cwd"]
+    argv = json.loads((tmp_path / "argv.json").read_text())
+    assert argv[argv.index("--tools") + 1] == "" and "--strict-mcp-config" in argv
+    assert "--disable-slash-commands" in argv
+    assert argv[argv.index("--setting-sources") + 1] == ""
+    assert "--bare" not in argv  # it would stop claude reading your own login
+
+
 async def test_a_logged_out_claude_and_a_slow_one_and_a_missing_one(tmp_path, monkeypatch):
-    monkeypatch.setenv("FAKE_CLAUDE_ARGV", str(tmp_path / "argv.json"))
     out = fake_claude(tmp_path, "print(json.dumps({'is_error': True, "
                       "'result': 'Not logged in · Please run /login'}))\n")
     monkeypatch.setenv("API_EVERYTHING_CLAUDE", str(out))
@@ -708,3 +822,16 @@ def test_ctrl_c_at_the_apply_prompt_cancels_without_changing_anything(
     assert main(["repair", "apply", "mock.items", "--config", str(cfg)]) == 2
     assert (tmp_path / "mine" / "mock" / "items.yaml").read_text() == before
     assert "cancelled" in capsys.readouterr().err
+
+
+def test_a_missing_browser_is_one_line_and_exit_3_not_a_traceback(
+    mock_site, tmp_path, monkeypatch, capsys
+):
+    cfg, _ = cli_config(tmp_path, mock_site)
+    empty = tmp_path / "no-browsers"
+    empty.mkdir()
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(empty))
+    monkeypatch.setenv("API_EVERYTHING__BROWSER", "chromium")
+    assert main(["repair", "mock.items", "--no-ai", "--config", str(cfg)]) == 3
+    err = capsys.readouterr().err
+    assert "error:" in err and "playwright install" in err and "Traceback" not in err

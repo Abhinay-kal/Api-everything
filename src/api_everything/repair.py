@@ -9,9 +9,9 @@
  3. draft: if exactly one response satisfies the recipe's old assertions, that is the answer and
     no AI is used. Otherwise one `claude -p` call with no tools picks the response and writes new
     assertions from the structure it is shown;
- 4. guard: deterministic code decides what a draft may change. Only the matcher, the check's
-    assertions and `extract` may differ, the matcher is built from a response the page really
-    sent (never typed by the model), and the site the browser opens cannot change;
+ 4. guard: deterministic code decides what a draft may change. Only the matcher and the check's
+    assertions may differ, the matcher is built from a response the page really sent (never typed
+    by the model), and the site the browser opens cannot change;
  5. verify: the proposal is replayed live and must pass its own check and produce the structure of
     the response it targets;
  6. store: a verified proposal waits in `repairs_dir` until you `repair apply` it.
@@ -71,6 +71,7 @@ COOLDOWN = timedelta(hours=24)
 MAX_CANDIDATES_SHOWN = 15
 PROPOSAL = "proposal.yaml"
 META = "meta.json"
+FAILED = "failed.json"
 
 _SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f‎‏‪-‮⁦-⁩]")
@@ -448,6 +449,44 @@ def _write_proposal(
     _atomic_write(target / META, json.dumps(meta, indent=2, sort_keys=True) + "\n")
 
 
+def _failure_path(config: Config, name: str) -> Path:
+    return _dir(config, name) / FAILED
+
+
+def _record_failure(config: Config, name: str, reason: str, now: datetime) -> None:
+    """Remember a failed attempt, so a persistent failure is not re-drafted on every run."""
+    body = {"created": now.isoformat(), "reason": " ".join(reason.split())[:300]}
+    target = _failure_path(config, name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write(target, json.dumps(body, indent=2, sort_keys=True) + "\n")
+
+
+def _read_failure(config: Config, name: str) -> tuple[datetime, str] | None:
+    try:
+        body = json.loads(_failure_path(config, name).read_text())
+        return datetime.fromisoformat(body["created"]), str(body["reason"])
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _check_cooldown(config: Config, name: str, now: datetime, force: bool) -> None:
+    if force:
+        return
+    existing = read_proposal(config, name)
+    if existing and now - existing.created < COOLDOWN:
+        raise RepairError(
+            f"a proposal for {name} was drafted {_ago(now - existing.created)} ago. Look at it "
+            f"with `repair apply {name}` (or `repair discard {name}`), or pass --force."
+        )
+    failed = _read_failure(config, name)
+    if failed and now - failed[0] < COOLDOWN:
+        raise RepairError(
+            f"the last attempt to repair {name} was {_ago(now - failed[0])} ago and failed "
+            f"({failed[1]}). Trying again would likely fail the same way and spend another Claude "
+            "call: wait, fix it by hand, or pass --force."
+        )
+
+
 # --- the commands -------------------------------------------------------------------------------
 
 
@@ -493,13 +532,14 @@ async def draft_repair(
     recipe, recipe_doc, old_text = effective(config, name)
     if recipe.hook or recipe.uses_eval:
         raise RepairError(f"{name} uses a hook or eval, which repair will not touch", 2)
-    existing = read_proposal(config, name)
-    now = clock()
-    if existing and now - existing.created < COOLDOWN and not options.force:
+    if recipe.extract or recipe.collect != "first":
         raise RepairError(
-            f"a proposal for {name} was drafted {_ago(now - existing.created)} ago. Look at it "
-            f"with `repair apply {name}` (or `repair discard {name}`), or pass --force."
+            f"{name} reshapes its result (`extract` or `collect: all`), so its assertions are not "
+            "about the raw response that repair compares. Repair handles recipes that return one "
+            "response as is; fix this one by hand.", 2,
         )
+    now = clock()
+    _check_cooldown(config, name, now, options.force)
     factory = driver_factory or _driver_factory(config, recipe, options)
     ai = None
     if options.use_ai:
@@ -514,14 +554,38 @@ async def draft_repair(
         if diagnosis.kind == "unrepairable":
             raise RepairError(f"{name} cannot be repaired automatically: {diagnosis.detail}")
         say(f"It fails because the site changed: {diagnosis.detail}")
-        say("Loading the page again to see what it sends now ...")
-        candidates = await re_record(config, recipe, driver, say)
+        try:
+            say("Loading the page again to see what it sends now ...")
+            candidates = await re_record(config, recipe, driver, say)
+        except RepairError as exc:
+            _remember(config, name, exc, now)
+            raise
+    try:
+        await _finish(config, recipe, recipe_doc, old_text, name, diagnosis, candidates, ai,
+                      factory, now, say)
+    except RepairError as exc:
+        _remember(config, name, exc, now)
+        raise
+    return 0
+
+
+def _remember(config: Config, name: str, exc: RepairError, now: datetime) -> None:
+    """Failures of the repair itself are remembered. Setup problems (exit 2 or 3: not logged in,
+    no browser) are not: fixing them and retrying should work at once."""
+    if exc.code == 1:
+        _record_failure(config, name, str(exc), now)
+
+
+async def _finish(
+    config: Config, recipe: Recipe, recipe_doc: dict[str, Any], old_text: str, name: str,
+    diagnosis: Diagnosis, candidates: list[Candidate], ai: AskAI | None,
+    factory: Callable[[], BrowserDriver], now: datetime, say: Say,
+) -> None:
     if not candidates:
         raise RepairError(
             "the page sent no JSON responses this time (it may need a click or typing, or the "
             "site is blocking this browser). Fix the recipe by hand."
         )
-
     chosen = await draft(recipe, recipe_doc, diagnosis, candidates, ask_ai=ai, say=say)
     new_doc = build_proposal(recipe_doc, chosen)
     try:
@@ -537,10 +601,10 @@ async def draft_repair(
         raise RepairError(f"the drafted fix did not verify, so nothing was saved: {problem}")
 
     _write_proposal(config, name, new_doc, old_text, diagnosis, chosen, now)
+    _failure_path(config, name).unlink(missing_ok=True)  # a success clears an old failure
     say(f"\nVerified. A proposal for {name} is saved ({chosen.method}: {chosen.reason}).")
     say(semantic_diff(recipe_doc, new_doc, name))
     say(f"\nReview and install it with `api-everything repair apply {name}`.")
-    return 0
 
 
 def _ago(delta: timedelta) -> str:
@@ -571,9 +635,15 @@ def apply_proposal(
             f"{name} changed since the proposal was drafted. Discard it and run `repair {name}` "
             "again.", 2,
         )
-    text = (_dir(config, name) / PROPOSAL).read_text(encoding="utf-8")
-    new_doc = yaml.safe_load(text)
-    new_recipe = Recipe.model_validate(new_doc)
+    try:
+        text = (_dir(config, name) / PROPOSAL).read_text(encoding="utf-8")
+        new_doc = yaml.safe_load(text)
+        new_recipe = Recipe.model_validate(new_doc)
+    except Exception as exc:  # a missing, edited or corrupt proposal file
+        raise RepairError(
+            f"the proposal for {name} is not a valid recipe ({type(exc).__name__}). Discard it "
+            f"and run `repair {name}` again.", 2,
+        ) from exc
     guard(old_doc, new_doc, recipe, new_recipe)  # again, in case the file was edited
 
     say(f"\n== {name}: proposed repair ({proposal.method}: {proposal.reason})")
@@ -582,6 +652,9 @@ def apply_proposal(
         say(f"   ! {flag}")
     for line in semantic_diff(old_doc, new_doc, name).splitlines():
         say(f"   {line}")
+    if any(line.lstrip().startswith("#") for line in old_text.splitlines()):
+        say("   note: the file is rewritten from its data, so comments in the original are not "
+            "kept (the old file is saved as .bak)")
     if flags:
         if yes:
             say("   skipped: needs your approval (" + "; ".join(flags) + ")")
@@ -607,22 +680,30 @@ def apply_proposal(
 
 
 def discard(config: Config, name: str, say: Say) -> int:
-    if read_proposal(config, name) is None:
+    if read_proposal(config, name) is None and _read_failure(config, name) is None:
         raise RepairError(f"there is no proposal for {name}", 2)
     shutil.rmtree(_dir(config, name), ignore_errors=True)
-    say(f"Discarded the proposal for {name}.")
+    say(f"Discarded the proposal (and any failed-attempt note) for {name}.")
     return 0
 
 
 def show_list(config: Config, say: Say, clock: Callable[[], datetime] | None = None) -> int:
     now = (clock or (lambda: datetime.now(UTC)))()
     proposals = list_proposals(config)
-    if not proposals:
+    root = config.repairs_dir.expanduser()
+    failed = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        if RECIPE_NAME.match(folder.name) and (found := _read_failure(config, folder.name)):
+            failed.append((folder.name, *found))
+    if not proposals and not failed:
         say("No proposals are waiting.")
         return 0
     for p in proposals:
         say(f"{p.name}  drafted {_ago(now - p.created)} ago  ({p.method}: {p.reason})")
-    say("Review one with `api-everything repair apply NAME`.")
+    for name, when, reason in failed:
+        say(f"{name}  last attempt failed {_ago(now - when)} ago  ({reason})")
+    if proposals:
+        say("Review one with `api-everything repair apply NAME`.")
     return 0
 
 

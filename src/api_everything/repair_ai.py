@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from typing import Any
 
 CLAUDE_COMMAND_ENV = "API_EVERYTHING_CLAUDE"  # a different executable, for wrappers and tests
@@ -61,6 +62,21 @@ class AIError(Exception):
     def __init__(self, message: str, *, environment: bool = False) -> None:
         super().__init__(message)
         self.environment = environment  # a setup problem (not logged in), not a bad answer
+
+
+# What the child process may inherit. The session that runs repair can carry `CLAUDE_*` variables
+# (tokens, a base URL, hooks to a host app) that a headless call must not pick up. The one
+# exception is ANTHROPIC_API_KEY: if you set it yourself, `claude` uses it (API billing); without
+# it `claude` uses your own Claude login.
+_ENV_ALLOWED = (
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "SHELL",
+    "TERM", "ANTHROPIC_API_KEY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "HTTPS_PROXY",
+    "HTTP_PROXY", "NO_PROXY",
+)
+
+
+def child_environment() -> dict[str, str]:
+    return {key: os.environ[key] for key in _ENV_ALLOWED if key in os.environ}
 
 
 def _command() -> str:
@@ -118,16 +134,20 @@ def parse_envelope(stdout: str) -> dict[str, Any]:
     raise AIError("claude's answer was not the requested JSON")
 
 
-async def ask_claude(
-    prompt: str, *, model: str | None = None, timeout: float = DEFAULT_TIMEOUT_SECONDS
-) -> dict[str, Any]:
-    """Send one prompt, with no tools, and return the parsed answer object."""
+def build_argv(command: str, prompt: str, model: str | None) -> list[str]:
+    """The command line. Nothing here grants anything: no tools, no MCP servers, no skills,
+    no settings files, no saved session. `--bare` is NOT used: it would also stop `claude` from
+    reading the user's own login."""
     argv = [
-        _command(),
+        command,
         "-p",
         prompt,
         "--tools",
-        "",
+        "",  # no built-in tools
+        "--strict-mcp-config",  # and no MCP servers (--tools covers only the built-in set)
+        "--disable-slash-commands",  # no skills
+        "--setting-sources",
+        "",  # no user, project or local settings (hooks, permissions)
         "--no-session-persistence",
         "--output-format",
         "json",
@@ -138,19 +158,37 @@ async def ask_claude(
     ]
     if model:
         argv += ["--model", model]
-    try:
-        process = await asyncio.create_subprocess_exec(
-            *argv,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-    except OSError as exc:
-        raise AIError(f"could not start claude: {exc.strerror}", environment=True) from exc
-    try:
-        stdout, _ = await asyncio.wait_for(process.communicate(), timeout)
-    except TimeoutError as exc:
-        process.kill()
-        await process.wait()
-        raise AIError(f"claude took longer than {timeout:g}s and was stopped") from exc
+    return argv
+
+
+async def ask_claude(
+    prompt: str, *, model: str | None = None, timeout: float = DEFAULT_TIMEOUT_SECONDS
+) -> dict[str, Any]:
+    """Send one prompt, with no tools, and return the parsed answer object.
+
+    The child runs in an empty scratch folder (so no project files or CLAUDE.md are discovered
+    from where repair was started) with a minimal environment. The user's own global memory
+    (`~/.claude/CLAUDE.md`) can still be read: only `--bare` prevents that, and it cannot be used
+    with a Claude login. That is acceptable because the answer is parsed as data and checked by
+    deterministic code, so a confused model produces a rejected answer, not an action.
+    """
+    argv = build_argv(_command(), prompt, model)
+    with tempfile.TemporaryDirectory(prefix="api-everything-claude-") as scratch:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *argv,
+                cwd=scratch,
+                env=child_environment(),
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise AIError(f"could not start claude: {exc.strerror}", environment=True) from exc
+        try:
+            stdout, _ = await asyncio.wait_for(process.communicate(), timeout)
+        except TimeoutError as exc:
+            process.kill()
+            await process.wait()
+            raise AIError(f"claude took longer than {timeout:g}s and was stopped") from exc
     return parse_envelope(stdout.decode("utf-8", errors="replace"))

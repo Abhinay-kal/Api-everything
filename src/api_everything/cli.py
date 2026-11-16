@@ -40,6 +40,7 @@ from api_everything.check import (
 from api_everything.chrome_cmd import ChromeCommandError, start_chrome
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.delivery_git import DeliveryError
+from api_everything.driver import BrowserNotInstalled, BrowserNotRunning
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
 from api_everything.pool import Pool
@@ -508,6 +509,9 @@ def _repair_command(args: argparse.Namespace) -> int:
         print("a recipe is invalid:\n  " + "\n  ".join(exc.problems), file=sys.stderr)
         return 1
     except DeliveryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+    except (BrowserNotInstalled, BrowserNotRunning) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 3
     except (KeyboardInterrupt, EOFError):
