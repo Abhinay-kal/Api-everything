@@ -24,7 +24,8 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
 - Driver selection via config; document trade-offs (built for Chrome and Chromium)
 
 ## v0.3: adoption features
-- Record mode: browse once, generate a YAML recipe (deterministic output, same format as hand-written)
+- Record mode (built: `api-everything record`, network responses only, verified by replay; see
+  docs/adr/0006-record-mode.md). Recording clicks and typing into `actions` is not built
 - MCP server so agents (Claude etc.) can call recipes as tools (built: `api-everything mcp`,
   see docs/adr/0005-mcp-bridge-to-the-daemon.md)
 

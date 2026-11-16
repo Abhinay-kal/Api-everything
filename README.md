@@ -48,6 +48,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
 | `api-everything mcp` | Let an AI agent call your recipes as tools over MCP (see below) |
+| `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
@@ -124,6 +125,18 @@ this machine that can reach that port can control that Chrome, which is why only
 addresses are accepted. It is still an automated browser and does not hide that: sites that
 block automation can block it too. If it is closed, runs answer `503 browser_unavailable` with
 the command to start it again.
+
+## Record a recipe instead of writing it
+
+```bash
+uv run api-everything record "https://shop.example.com/search?q=shoes" --param q
+```
+
+A visible browser opens; let the page load and press Enter. You pick which JSON response is the
+data you want (the list shows key names and types, never values), and the recipe is replayed once
+in a fresh browser before it is written, so a file on disk has either been verified or is marked
+experimental. It captures network responses only, not your clicks or typing. See
+[docs/RECIPES.md](docs/RECIPES.md#the-quick-way-record-it).
 
 ## Use it from an AI agent (MCP)
 
