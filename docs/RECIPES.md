@@ -218,6 +218,50 @@ have a type (`string`, `integer`, `number`, `boolean`, `list`, `object`).
 Run checks with `api-everything check NAME... | --all`, by hand or from a scheduler such as
 cron or launchd. They run on your own machine, never in hosted CI.
 
+## When a recipe breaks: repair it
+
+When `check` fails because the site changed (the API moved, a field was renamed), let
+`repair` draft the fix:
+
+```bash
+uv run api-everything repair shop.search         # draft + verify; applies nothing
+uv run api-everything repair list                # proposals waiting
+uv run api-everything repair apply shop.search   # shows the diff; installs on your approval
+uv run api-everything repair discard shop.search
+```
+
+How it works, in order, stopping at the first step that cannot go on:
+
+1. **Diagnose.** It runs the recipe's own check. It only repairs "the site changed" failures
+   (nothing matched, or the data has a different shape). A site that **blocks** you (HTTP 403 and
+   the like), an **expired login**, a **broken action** (selector), a hook failure or a browser
+   problem are reported and left alone: repair never tries to get around a block.
+2. **Re-record.** It loads the page again, headless, runs the recipe's actions, and collects every
+   JSON response (structure only).
+3. **Draft.** If exactly one response satisfies the recipe's old assertions, that is the fix and
+   **no AI is used** (the common "API path moved" case). Otherwise it makes **one** `claude -p` call
+   with **no tools**, on your own Claude login, that sees only the recipe (sample values hidden),
+   the failure message, and each response's address (no query string, ids generalised) and
+   structure (key names and types; id-like and odd-looking keys are left out). It gets one retry
+   if its answer is unusable. `--no-ai` never calls Claude.
+4. **Guard.** Deterministic code decides what a draft may change: only the matcher and the check's
+   assertions. The matcher is built from a response the page really sent, never typed by the model;
+   the page the recipe opens, its session, actions, hook and `eval` cannot change.
+5. **Verify.** The proposal is replayed live and must pass its own check **and** produce the
+   structure of the response it targets. Otherwise nothing is saved.
+
+A verified proposal waits in `repairs_dir` (default `~/.api-everything/repairs`). `repair apply`
+installs it as a copy in your `recipes_dir`, which wins over bundled and applied recipes (a recipe
+already there is replaced, the old file kept as `.yaml.bak`). A routine repair needs a `y`; a
+logged-in recipe needs its name typed. A second draft for the same recipe within 24 hours needs
+`--force`. Restart `serve` after applying.
+
+What it cannot do: fix `actions` (it never sees the page, only structure), repair a site that
+blocks you, or promise the fix lasts (the replay proves it works now). Logged-in (`profile:`)
+recipes are skipped unless you pass `--include-profiles`, because even key names can describe a
+private account; they also need the Chrome from `api-everything chrome NAME`. Claude needs a
+one-time `claude /login` in a terminal. Each Claude call uses your plan's usage.
+
 ## Getting shared recipes
 
 ```bash

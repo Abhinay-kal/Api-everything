@@ -36,6 +36,13 @@ _Avoid_: Backend, engine, browser type
 The `api-everything mcp` program an AI agent launches over stdio. It offers each exposed recipe as a tool and forwards calls to a running daemon; it owns no browser.
 _Avoid_: MCP server (it serves tools, but the daemon is the server that does the work)
 
+**Repair**:
+`api-everything repair NAME`: draft a fix for a recipe the site broke, verify it live, and save it as a proposal for you to apply. It never applies anything and never works around a block.
+_Avoid_: Auto-fix, self-healing
+
+**Proposal**:
+A verified repair waiting in `repairs_dir` for `repair apply` or `repair discard`.
+
 **Source**:
 A git repository `recipes pull` fetches shared recipes from (`recipe_sources`). It holds `recipes/<site>/<endpoint>.yaml`.
 _Avoid_: Registry, store

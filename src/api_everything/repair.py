@@ -291,7 +291,8 @@ async def draft(
         )
         raise RepairError(f"cannot choose without AI: {why}. Drop --no-ai to let Claude try.")
     pool = matching if len(matching) > 1 else candidates
-    say(f"Asking Claude to choose among {len(pool[:MAX_CANDIDATES_SHOWN])} responses "
+    count = len(pool[:MAX_CANDIDATES_SHOWN])
+    say(f"Asking Claude to choose among {count} response{'s' if count != 1 else ''} "
         "(structure only, no tools) ...")
     prompt = build_prompt(recipe_doc, diagnosis, pool)
     feedback = ""
