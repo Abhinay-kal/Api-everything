@@ -49,6 +49,16 @@ rate_limit:              # default token bucket, applied per domain
 #   reddit:
 #     attach: http://127.0.0.1:9222
 
+# Shared recipes: `api-everything recipes pull | diff | apply | remove` fetches them from these git
+# repositories (a branch or tag as `ref`), shows what would change, and applies only what you
+# approve. `recipe_sources: []` turns this off. Applied recipes live in `community_dir`, below
+# your own: a recipe of yours with the same name always wins.
+recipe_sources:
+  - git: https://github.com/Abhinay-kal/api-everything-recipes.git
+    ref: main
+community_dir: ~/.api-everything/community
+sources_dir: ~/.api-everything/sources   # clones of the sources, kept between pulls
+
 # recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
 # hooks_dir: ~/my-hooks              # <name>.py files defining transform(data, params)
 # profiles_dir: ~/.api-everything/profiles

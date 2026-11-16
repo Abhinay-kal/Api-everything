@@ -36,6 +36,14 @@ _Avoid_: Backend, engine, browser type
 The `api-everything mcp` program an AI agent launches over stdio. It offers each exposed recipe as a tool and forwards calls to a running daemon; it owns no browser.
 _Avoid_: MCP server (it serves tools, but the daemon is the server that does the work)
 
+**Source**:
+A git repository `recipes pull` fetches shared recipes from (`recipe_sources`). It holds `recipes/<site>/<endpoint>.yaml`.
+_Avoid_: Registry, store
+
+**Applied recipe**:
+A recipe installed from a source by `recipes apply`, kept in `community_dir`. Your own recipes override it by name.
+_Avoid_: Installed recipe, plugin
+
 **Record**:
 `api-everything record`: browse a page once and generate a verified recipe for one JSON response. It captures network responses only, never clicks or typing.
 _Avoid_: Recorder, scraper builder

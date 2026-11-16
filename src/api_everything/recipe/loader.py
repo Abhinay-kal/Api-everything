@@ -87,6 +87,27 @@ def _load_file(
     return (None if problems else recipe), problems
 
 
+class _Everything:
+    """A collection every name is `in`: used where a per-recipe allow-list does not apply."""
+
+    def __contains__(self, item: object) -> bool:
+        return True
+
+
+def load_recipe_file(
+    path: Path, site: str, *, allow_eval: bool = True
+) -> tuple[Recipe | None, list[str]]:
+    """Validate ONE recipe file the way the loader does, for recipes that are not yet installed.
+
+    Used by delivery to inspect incoming recipes. `eval` is allowed here because the caller
+    decides what to do with it; hooks are not (no hooks directory), so a recipe naming one is
+    reported as a problem.
+    """
+    return _load_file(
+        path, site, allow_eval=allow_eval, eval_in_profiles=_Everything(), hooks_dir=None
+    )
+
+
 def load_recipes(
     *directories: Path | None,
     allow_eval: bool = False,

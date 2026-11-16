@@ -218,9 +218,44 @@ have a type (`string`, `integer`, `number`, `boolean`, `list`, `object`).
 Run checks with `api-everything check NAME... | --all`, by hand or from a scheduler such as
 cron or launchd. They run on your own machine, never in hosted CI.
 
+## Getting shared recipes
+
+```bash
+uv run api-everything recipes pull      # fetch the sources; changes nothing you use
+uv run api-everything recipes diff      # what applying would change, as a real diff
+uv run api-everything recipes apply     # install the ones you approve, one at a time
+uv run api-everything recipes remove shop.search   # undo one
+```
+
+Sources are git repositories listed in `recipe_sources` in your config (the default is
+`https://github.com/Abhinay-kal/api-everything-recipes.git`; `recipe_sources: []` turns this off).
+A source holds `recipes/<site>/<endpoint>.yaml`. Applied recipes go into `community_dir`, below
+your own: **a recipe of yours with the same name always wins**, and `apply` never edits your
+`recipes_dir`.
+
+A pulled recipe decides which pages your browser opens, and a logged-in one does so as you, so:
+
+- Nothing is applied without your approval. A plain `y` is enough for a routine update. These need
+  you to **type the recipe's name**: a new recipe, a recipe that now opens a different site (a
+  different scheme, host or port), **any change to a logged-in `profile:` recipe**, new or changed
+  `actions`, or replacing a copy you edited by hand. `apply --yes` applies routine updates and skips everything else, so it is safe to
+  script.
+- Recipes that use **`eval`** are never applied by this command (copy one by hand if you trust
+  it). Recipes that name a **hook** are refused, since a hook is local code.
+- Every file is validated before you see it; refused files are listed with the reason. There is
+  a size limit, symbolic links are never followed, files with control or text-direction
+  characters are refused, and so is any URL whose host part is not a plain `scheme://host[:port]`
+  (browsers read `https://evil.example\@shop.example.com/` as `evil.example`, other programs as
+  `shop.example.com`). `apply` prints every line of what it writes; `diff` may show a preview.
+- The `matcher` is not checked for a changed site (a regex cannot be parsed for one); changes to
+  a logged-in recipe's matcher are covered by the rule above.
+- Nothing checks who wrote a recipe. The protection is that you chose the source and read the diff.
+- Restart `serve` (and any MCP bridge) after applying; run `check NAME` to try a new recipe.
+
 ## Contributing a recipe
 
-Open a pull request adding `src/api_everything/recipes/<site>/<endpoint>.yaml`. A recipe is
+Open a pull request adding `src/api_everything/recipes/<site>/<endpoint>.yaml` to this project, or
+`recipes/<site>/<endpoint>.yaml` to a shared recipe source such as `api-everything-recipes`. A recipe is
 accepted if it:
 
 - validates (`api-everything validate`) and has a `check` block that passes for you;

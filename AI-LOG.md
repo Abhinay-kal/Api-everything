@@ -1,3 +1,11 @@
+## 2026-11-16 21:30 | Claude Code | v0.4: recipe delivery (`api-everything recipes pull|diff|apply|remove`)
+- Changed: delivery.py + delivery_git.py (new), config.py (recipe_sources, community_dir, sources_dir), cli.py (`recipes`, community layer in the load order), recipe/loader.py (load_recipe_file), example config, tests/test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0007
+- Why: v0.4 of the approved roadmap: update recipes without a new release, with a human approving each change
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; a real pull/diff/apply against a local git repo through the CLI; ten mutation checks on the safety rules (yes applies flagged, eval not blocked, hooks accepted, ext:: accepted, plain yes approves flagged, logged-in rule, origin parsing, full display, per-recipe lock, hidden characters); the backslash-host hole confirmed in real Chrome
+- Undo: revert the commits after 48efe73 on feature/recipe-delivery; with no `recipes` command run and no community folder nothing changes
+- Risks/unknown: nothing verifies who wrote a recipe; the matcher regex is not checked for a changed site; the recipe schema still accepts backslash/userinfo URLs for hand-written recipes; https/credentials/shallow clone untested until the community repo exists; Linux/CI unverified
+- Git: branch feature/recipe-delivery, PR below; the community repo is created and seeded after this PR
+
 ## 2026-11-16 18:40 | Claude Code | v0.3 PR 2: record mode (`api-everything record`)
 - Changed: record.py + record_session.py (new), cli.py (`record`), mock_site/app.py (a page that calls one path twice), tests (test_record.py, test_record_session.py), README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0006
 - Why: second approved v0.3 PR: browse a page once and generate a verified recipe, instead of finding the call in DevTools and writing it by hand
