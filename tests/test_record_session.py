@@ -342,9 +342,12 @@ def test_ctrl_c_at_a_prompt_ends_the_program_instead_of_waiting_for_enter():
         "print('ready', flush=True)\n"
         "asyncio.run(ask_stdin('press Enter: '))\n"
     )
+    # A parent started as a background job passes "ignore SIGINT" to its children, and Python
+    # then never installs its Ctrl-C handler: reset it so the test does not depend on how it ran.
     proc = subprocess.Popen(
         [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, text=True,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
     )
     assert proc.stdout.readline().strip() == "ready"  # now blocked reading stdin
     time.sleep(0.5)
