@@ -17,12 +17,13 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import tempfile
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 import yaml
 
@@ -86,8 +87,23 @@ def inspect_checkout(root: Path, source_label: str) -> list[Incoming]:
     return found
 
 
+def _has_hidden_characters(text: str) -> bool:
+    """Control characters (other than newline, tab) or invisible formatting such as bidi marks."""
+    return any(
+        unicodedata.category(c) in ("Cc", "Cf") and c not in "\n\t\r" for c in text
+    )
+
+
+def _clean(text: str) -> str:
+    """Make text from a repository safe to print: no terminal escapes, no text-direction tricks."""
+    return "".join(
+        "?" if unicodedata.category(c) in ("Cc", "Cf") and c not in "\n\t" else c for c in text
+    )
+
+
 def _refuse(name: str, source: str, problem: str, text: str = "") -> Incoming:
-    return Incoming(name, text, None, problem, source)
+    # `name` comes from a path in the repository and `problem` may quote its content.
+    return Incoming(_clean(name), text, None, _clean(problem), source)
 
 
 def _inspect_file(path: Path, site: str, name: str, source: str) -> Incoming:
@@ -100,6 +116,8 @@ def _inspect_file(path: Path, site: str, name: str, source: str) -> Incoming:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         return _refuse(name, source, f"cannot be read as text ({type(exc).__name__})")
+    if _has_hidden_characters(text):  # before parsing: hostile text is never even loaded
+        return _refuse(name, source, "contains control or text-direction characters")
     try:
         raw = yaml.safe_load(text)
     except yaml.YAMLError:
@@ -117,19 +135,56 @@ def _inspect_file(path: Path, site: str, name: str, source: str) -> Incoming:
         prefix = f"{copy}: "
         detail = "; ".join(p.removeprefix(prefix) for p in problems)
         return _refuse(name, source, f"is not a valid recipe: {detail}", text)
+    odd = unusual_url(recipe)
+    if odd is not None:
+        return _refuse(
+            name, source,
+            "has a URL whose host part is not a plain scheme://host[:port] "
+            f"(browsers and programs can read it differently): {_clean(odd)}",
+            text,
+        )
     return Incoming(recipe.name, text, recipe, None, source)
 
 
 # --- comparing with what is installed --------------------------------------------------------
 
 
-def hosts_of(recipe: Recipe) -> set[str]:
-    hosts = {urlsplit(recipe.url).hostname or ""}
+# A plain ASCII `scheme://host[:port]`. Browsers read `\` as `/` and `user@host` as a login, so
+# `https://evil.example\@shop.example.com/x` goes to evil.example in Chrome while Python's URL
+# parser reports shop.example.com. Anything that is not this plain shape is refused.
+_ORIGIN = re.compile(
+    r"^(https?)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?(?:[/?#]|$)"
+)
+
+
+def origin_of(url: str) -> str | None:
+    """`scheme://host[:port]` for a plain URL, or None when the authority is unusual."""
+    match = _ORIGIN.match(url)
+    if match is None:
+        return None
+    scheme, host, port = match.groups()
+    return f"{scheme}://{host.lower()}" + (f":{port}" if port else "")
+
+
+def urls_of(recipe: Recipe) -> list[str]:
+    urls = [recipe.url]
     for action in recipe.actions:
         url = getattr(action, "url", None)
         if url:
-            hosts.add(urlsplit(url).hostname or "")
-    return {h for h in hosts if h}
+            urls.append(url)
+    return urls
+
+
+def unusual_url(recipe: Recipe) -> str | None:
+    """The first URL in the recipe whose host part is not a plain scheme://host[:port]."""
+    for url in urls_of(recipe):
+        if origin_of(url) is None:
+            return url
+    return None
+
+
+def origins_of(recipe: Recipe) -> set[str]:
+    return {o for o in (origin_of(u) for u in urls_of(recipe)) if o}
 
 
 def _actions_of(recipe: Recipe | None) -> list[Any]:
@@ -139,10 +194,11 @@ def _actions_of(recipe: Recipe | None) -> list[Any]:
 def risk_flags(new: Recipe, old: Recipe | None, *, edited_locally: bool = False) -> list[str]:
     """Why a change needs the recipe's name typed, not just a yes. Empty means it is routine."""
     flags: list[str] = []
-    new_hosts = sorted(hosts_of(new) - (hosts_of(old) if old else set()))
-    if new_hosts:
-        flags.append(f"opens a site it did not before: {', '.join(new_hosts)}")
-    if new.session != "none" and (old is None or old.session != new.session):
+    new_origins = sorted(origins_of(new) - (origins_of(old) if old else set()))
+    if new_origins:
+        flags.append(f"opens a site it did not before: {', '.join(new_origins)}")
+    # Any change to a logged-in recipe is not routine: it runs as the user's account.
+    if new.session != "none" or (old is not None and old.session != "none"):
         flags.append(f"runs as your logged-in account ({new.session})")
     if new.actions and _actions_of(new) != _actions_of(old):
         flags.append("adds or changes actions (clicks, typing, navigation)")
@@ -259,7 +315,7 @@ def read_lock(config: Config) -> dict[str, Any]:
 
 def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=path.suffix)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".part")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -346,17 +402,18 @@ def pull(config: Config, say: Say) -> int:
     return 0
 
 
-def _show(change: Change, say: Say) -> None:
+def _show(change: Change, say: Say, *, full: bool) -> None:
+    """Print a change. `apply` always shows every line: approval must cover what is written."""
     tag = " (your own recipe of this name takes priority)" if change.shadowed else ""
     say(f"\n== {change.name}: {change.kind}{tag}")
     for flag in change.flags:
         say(f"   ! {flag}")
     body = change.diff if change.kind == "changed" else change.incoming.text
     lines = body.splitlines()
-    for line in lines[:SHOWN_LINES]:
+    for line in lines if full else lines[:SHOWN_LINES]:
         say(f"   {line}")
-    if len(lines) > SHOWN_LINES:
-        say(f"   ... {len(lines) - SHOWN_LINES} more lines")
+    if not full and len(lines) > SHOWN_LINES:
+        say(f"   ... {len(lines) - SHOWN_LINES} more lines (`apply` shows every line)")
 
 
 def _report_others(changes: list[Change], say: Say) -> None:
@@ -375,7 +432,7 @@ def diff(config: Config, names: list[str], say: Say) -> int:
     wanted = _select(changes, names)
     shown = [c for c in wanted if c.kind in ("new", "changed")]
     for change in shown:
-        _show(change, say)
+        _show(change, say, full=False)
     _report_others([c for c in wanted if c.kind in ("blocked", "rejected")], say)
     say(f"\n{_summary(wanted)}.")
     return 0
@@ -397,7 +454,7 @@ def apply(config: Config, names: list[str], *, yes: bool, ask: Ask, say: Say) ->
     lock = read_lock(config)
     applied: list[str] = []
     for change in (c for c in wanted if c.kind in ("new", "changed")):
-        _show(change, say)
+        _show(change, say, full=True)
         if change.flags:
             if yes:
                 say(f"   skipped: needs your approval ({'; '.join(change.flags)})")
@@ -410,11 +467,11 @@ def apply(config: Config, names: list[str], *, yes: bool, ask: Ask, say: Say) ->
             say("   skipped")
             continue
         _write_applied(config, lock, change, commits)
+        write_lock(config, lock)  # per recipe: an interrupt leaves no applied file unrecorded
         applied.append(change.name)
         say(f"   applied to {_applied_path(config, change.name)}")
     _report_others([c for c in wanted if c.kind in ("blocked", "rejected")], say)
     if applied:
-        write_lock(config, lock)
         say(
             f"\nApplied {len(applied)} recipe(s): {', '.join(applied)}.\n"
             "Restart `api-everything serve` (and any MCP bridge) to load them, and run "

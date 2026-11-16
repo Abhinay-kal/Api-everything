@@ -16,7 +16,7 @@ from api_everything.config import (
     RecipeSource,
     load_config,
 )
-from api_everything.delivery import MAX_FILE_BYTES, inspect_checkout, risk_flags
+from api_everything.delivery import MAX_FILE_BYTES, _clean, inspect_checkout, origin_of, risk_flags
 from api_everything.delivery_git import DeliveryError, display_url
 from api_everything.recipe import Recipe
 from api_everything.recipe.loader import load_recipes
@@ -26,7 +26,7 @@ pytestmark = pytest.mark.timeout(120)
 
 def recipe_text(
     name="shop.search", host="shop.example.com", *, session=None, actions=None, hook=None,
-    use_eval=False, description="Search the shop.", comment="",
+    use_eval=False, description="Search the shop.", comment="", url=None, scheme="https",
 ) -> str:
     site, endpoint = name.split(".", 1)
     lines = [comment] if comment else []
@@ -35,7 +35,8 @@ def recipe_text(
         lines.append(f"session: {session}")
     if hook:
         lines.append(f"hook: {hook}")
-    lines += [f"url: https://{host}/{endpoint}", "matcher:", f"  url_regex: '{host}/api'"]
+    page = url or f"{scheme}://{host}/{endpoint}"
+    lines += [f"url: '{page}'", "matcher:", f"  url_regex: '{host}/api'"]
     if use_eval:
         actions = [("eval", "1")]
     if actions:
@@ -43,6 +44,8 @@ def recipe_text(
         for kind, value in actions:
             if kind == "eval":
                 lines.append(f"  - {{action: eval, script: '{value}'}}")
+            elif kind == "goto":
+                lines.append(f"  - {{action: goto, url: '{value}'}}")
             else:
                 lines.append(f"  - {{action: click, selector: '{value}'}}")
     lines += ["check:", "  expect:", '    - path: "$.x"']
@@ -592,3 +595,167 @@ def test_git_itself_refuses_a_command_running_address_even_if_the_config_check_i
     with pytest.raises(DeliveryError, match="could not fetch"):
         sync(evil, tmp_path / "sources")
     assert not marker.exists()  # nothing was executed
+
+
+# --- approval must cover what actually runs ---------------------------------------------------
+
+
+def test_any_change_to_a_logged_in_recipe_needs_the_name_typed_even_on_the_same_site():
+    old = make_recipe(name="quora.answers", host="www.quora.com", session="profile:quora")
+    routine = make_recipe(name="quora.answers", host="www.quora.com", session="profile:quora",
+                          description="a different matcher or path")
+    assert any("logged-in" in f for f in risk_flags(routine, old))
+    # and a plain recipe that becomes logged-in, or stops being, is flagged too
+    plain = make_recipe(name="quora.answers", host="www.quora.com")
+    assert any("logged-in" in f for f in risk_flags(routine, plain))
+    assert any("logged-in" in f for f in risk_flags(plain, old))
+    assert risk_flags(plain, plain) == []
+
+
+def test_yes_never_installs_an_update_to_a_logged_in_recipe(tmp_path):
+    repo, config = pulled(tmp_path, {
+        "recipes/acct/inbox.yaml": recipe_text("acct.inbox", session="profile:acct"),
+    })
+    delivery.apply(config, [], yes=False, ask=Script("acct.inbox").ask, say=Script().say)
+    commit(repo, {"recipes/acct/inbox.yaml": recipe_text(
+        "acct.inbox", session="profile:acct", description="same site, new description")})
+    delivery.pull(config, Script().say)
+    delivery.apply(config, [], yes=True, ask=Script().ask, say=Script().say)
+    assert "new description" not in applied(config, "acct.inbox").read_text()
+
+
+def test_a_change_of_scheme_or_port_is_a_different_site():
+    base = make_recipe()
+    assert any("http://shop.example.com" in f for f in risk_flags(make_recipe(scheme="http"), base))
+    moved = make_recipe(url="https://shop.example.com:8443/search")
+    assert any(":8443" in f for f in risk_flags(moved, base))
+    assert risk_flags(make_recipe(url="https://SHOP.example.com/other"), base) == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example\\@shop.example.com/x",  # Chrome goes to evil.example
+        "https://shop.example.com@evil.example/x",  # userinfo
+        "https://user:pw@shop.example.com/x",
+        "https://shop.example.com\\x/y",
+        "https://shöp.example.com/x",  # look-alike / non-ASCII host
+        "https://shop.example.com:99999999/x",
+        "https://shop example.com/x",
+        "http:/shop.example.com/x",
+    ],
+)
+def test_a_url_whose_host_part_is_not_plain_is_refused(tmp_path, url):
+    root = checkout(tmp_path, {"recipes/shop/search.yaml": recipe_text(url=url)})
+    (item,) = inspect_checkout(root, "src")
+    assert item.recipe is None, url
+    assert "not a plain scheme" in item.problem or "not a valid recipe" in item.problem
+
+
+def test_a_goto_action_url_gets_the_same_scrutiny(tmp_path):
+    bad = "https://evil.example\\@shop.example.com/x"
+    root = checkout(tmp_path, {"recipes/shop/search.yaml": recipe_text(actions=[("goto", bad)])})
+    (item,) = inspect_checkout(root, "src")
+    assert item.recipe is None and "not a plain" in item.problem or "not a valid" in item.problem
+
+
+def test_plain_origins_are_normalised():
+    assert origin_of("https://Shop.Example.com/x") == "https://shop.example.com"
+    assert origin_of("http://127.0.0.1:8799/p?q=1") == "http://127.0.0.1:8799"
+    assert origin_of("https://[::1]:8443/x") == "https://[::1]:8443"
+    assert origin_of("https://a.b@c.d/") is None
+
+
+def test_control_and_text_direction_characters_are_refused_and_names_are_cleaned(tmp_path):
+    for number, hidden in enumerate(("\x1b[2J", "\u202e")):
+        base = tmp_path / f"case{number}"
+        base.mkdir()
+        root = checkout(base, {
+            "recipes/shop/search.yaml": recipe_text(comment=f"# hi{hidden}there"),
+        })
+        (item,) = inspect_checkout(root, "src")
+        assert item.recipe is None and "control or text-direction" in item.problem
+    assert _clean("shop.se\x1b[31march\u202e") == "shop.se?[31march?"
+    assert _clean("two\nlines\tkept") == "two\nlines\tkept"
+
+
+def test_apply_shows_every_line_so_approval_covers_what_is_written(tmp_path):
+    padding = "\n".join(f"# padding line {i}" for i in range(400))
+    text = padding + "\n" + recipe_text(description="LAST-LINE-MARKER")
+    _, config = pulled(tmp_path, {"recipes/shop/search.yaml": text})
+    shown = Script()
+    delivery.diff(config, [], shown.say)
+    assert "more lines" in shown.output and "LAST-LINE-MARKER" not in shown.output  # a preview
+    out = Script("shop.search")
+    delivery.apply(config, [], yes=False, ask=out.ask, say=out.say)
+    assert "padding line 399" in out.output and "LAST-LINE-MARKER" in out.output
+    assert "more lines" not in out.output.replace("`apply` shows every line", "")
+
+
+def test_the_lock_is_written_per_recipe_so_an_interrupt_leaves_nothing_unrecorded(tmp_path):
+    _, config = pulled(tmp_path, {
+        "recipes/shop/a.yaml": recipe_text("shop.a"),
+        "recipes/shop/b.yaml": recipe_text("shop.b"),
+    })
+    answers = iter(["shop.a"])
+
+    def ask(prompt: str) -> str:
+        try:
+            return next(answers)
+        except StopIteration:
+            raise KeyboardInterrupt from None  # Ctrl-C at the second prompt
+
+    with pytest.raises(KeyboardInterrupt):
+        delivery.apply(config, [], yes=False, ask=ask, say=Script().say)
+    assert applied(config, "shop.a").exists()
+    assert "shop.a" in delivery.read_lock(config)["recipes"]  # recorded before the interrupt
+    assert not applied(config, "shop.b").exists()
+
+
+def test_a_failed_write_leaves_no_file_that_could_stop_serve(tmp_path, monkeypatch):
+    target = tmp_path / "community" / "shop" / "search.yaml"
+
+    def boom(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(delivery.os, "replace", boom)
+    with pytest.raises(OSError):
+        delivery._atomic_write(target, "x: 1\n")
+    assert list(target.parent.glob("*")) == []  # no half-written leftover at all
+
+
+def test_a_temporary_file_can_never_be_mistaken_for_a_recipe(tmp_path, monkeypatch):
+    seen = []
+    real = delivery.os.replace
+    monkeypatch.setattr(delivery.os, "replace", lambda s, d: (seen.append(s), real(s, d)))
+    delivery._atomic_write(tmp_path / "shop" / "search.yaml", "x: 1\n")
+    assert seen and not seen[0].endswith(".yaml") and list((tmp_path / "shop").glob("*.part")) == []
+
+
+def test_a_tag_works_as_a_ref(tmp_path):
+    repo = make_repo(tmp_path, {"recipes/shop/search.yaml": recipe_text()})
+    git(repo, "tag", "v1")
+    commit(repo, {"recipes/shop/later.yaml": recipe_text("shop.later")})
+    config = Config(
+        recipe_sources=[RecipeSource(git=str(repo), ref="v1")],
+        community_dir=tmp_path / "c", sources_dir=tmp_path / "s",
+    )
+    out = Script()
+    delivery.pull(config, out.say)
+    assert "1 new" in out.output  # the tagged commit has one recipe; the branch has two
+
+
+def test_git_is_told_not_to_stop_for_ssh_prompts(tmp_path, monkeypatch):
+    from api_everything import delivery_git
+
+    captured = {}
+
+    def fake_run(cmd, **kwargs):
+        captured.update(kwargs["env"])
+        return subprocess.CompletedProcess(cmd, 0, stdout="abc\n", stderr="")
+
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.setattr(delivery_git.subprocess, "run", fake_run)
+    delivery_git._git(["rev-parse", "HEAD"])
+    assert captured["GIT_SSH_COMMAND"] == "ssh -o BatchMode=yes"
+    assert captured["GIT_TERMINAL_PROMPT"] == "0"

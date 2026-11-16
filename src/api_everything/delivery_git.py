@@ -48,6 +48,8 @@ def _git(args: list[str], *, cwd: Path | None = None) -> str:
     if shutil.which("git") is None:
         raise DeliveryError("git is required for recipe delivery but was not found on PATH")
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+    # ssh would otherwise stop to ask for a passphrase or host-key confirmation: fail instead.
+    env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
     try:
         done = subprocess.run(  # noqa: S603 - a fixed argument list, no shell
             ["git", *_SAFE, *args],
