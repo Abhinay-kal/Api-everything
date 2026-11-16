@@ -1,3 +1,11 @@
+## 2026-11-16 18:40 | Claude Code | v0.3 PR 2: record mode (`api-everything record`)
+- Changed: record.py + record_session.py (new), cli.py (`record`), mock_site/app.py (a page that calls one path twice), tests (test_record.py, test_record_session.py), README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0006
+- Why: second approved v0.3 PR: browse a page once and generate a verified recipe, instead of finding the call in DevTools and writing it by hand
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; a real `api-everything record` run with a visible Chrome and typed answers, then `validate` and `check` on the result (PASS); four mutation checks (replay always passes, failed replay written anyway, no structure comparison, input() in the default executor)
+- Undo: revert the commits after ef3114f on feature/record-mode; nothing changes unless `api-everything record` is run
+- Risks/unknown: recording clicks/typing is not built (such pages fail verification); single-endpoint APIs (GraphQL) cannot be told apart by a path matcher; only the local mock site was recorded, no live site; a visible `--profile` recording was not run; Linux/CI unverified; suite is about twice as long (real-browser tests)
+- Git: branch feature/record-mode, PR below
+
 ## 2026-11-16 15:20 | Claude Code | v0.3 PR 1: MCP bridge (`api-everything mcp`)
 - Changed: mcp_bridge.py (new), cli.py (`mcp` command, lazy SDK import), pyproject.toml + uv.lock (mcp), login.py (zombie fix), tests (test_mcp_bridge.py, cli, login), README, PRD, ROADMAP, GLOSSARY, ADR 0005
 - Why: first approved v0.3 PR: let an AI agent call stable, no-login recipes as typed tools through a thin stdio bridge to the running daemon

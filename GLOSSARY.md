@@ -36,6 +36,10 @@ _Avoid_: Backend, engine, browser type
 The `api-everything mcp` program an AI agent launches over stdio. It offers each exposed recipe as a tool and forwards calls to a running daemon; it owns no browser.
 _Avoid_: MCP server (it serves tools, but the daemon is the server that does the work)
 
+**Record**:
+`api-everything record`: browse a page once and generate a verified recipe for one JSON response. It captures network responses only, never clicks or typing.
+_Avoid_: Recorder, scraper builder
+
 **Pool**:
 The bounded set of leases the daemon keeps ready, backed by warm browsers, and hands out to runs.
 _Avoid_: Cluster, farm

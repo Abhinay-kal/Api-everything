@@ -45,6 +45,18 @@ _PAGE = """<!doctype html>
 # A page that does nothing on load. It has a search box, a "more" button and an infinite
 # scroll, so recipes can exercise the type, click and scroll actions. Calls are queued one
 # at a time because each answer hands back the token for the next call.
+# A page that calls ONE api path twice with different answers (like a GraphQL endpoint), so a
+# matcher made from the path alone cannot tell the calls apart.
+_DUAL = """<!doctype html>
+<title>Dual</title>
+<script>
+  (async () => {
+    await fetch("/api/dual?n=1");
+    await fetch("/api/dual?n=2");
+  })();
+</script>
+"""
+
 _INTERACTIVE = """<!doctype html>
 <meta charset="utf-8">
 <title>Interactive mock</title>
@@ -129,6 +141,17 @@ def create_app() -> FastAPI:
     @app.get("/page-interactive", response_class=HTMLResponse)
     async def page_interactive() -> HTMLResponse:
         return HTMLResponse(_INTERACTIVE.replace("__TOKEN__", mint_token()))
+
+    @app.get("/page-dual", response_class=HTMLResponse)
+    async def page_dual() -> HTMLResponse:
+        return HTMLResponse(_DUAL)
+
+    @app.get("/api/dual")
+    async def api_dual(n: int = 1) -> dict:
+        """Two different shapes behind one path: n=1 and n=2."""
+        if n == 1:
+            return {"data": {"first": {"id": 1}}, "extensions": {}}
+        return {"data": {"second": [{"id": 2}]}, "extensions": {}}
 
     @app.get("/page-empty", response_class=HTMLResponse)
     async def page_empty() -> HTMLResponse:

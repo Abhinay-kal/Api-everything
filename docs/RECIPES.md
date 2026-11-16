@@ -17,6 +17,48 @@ site's own page already received. It only reads; it never forges or alters a req
    parameters and tests the result against your assertions.
 6. **Call it:** `curl 'http://127.0.0.1:8750/v1/run/shop.search?q=shoes'` (with `serve` running).
 
+## The quick way: record it
+
+Instead of steps 1 to 3 you can let `api-everything record` do the finding and the writing:
+
+```bash
+uv run api-everything record "https://shop.example.com/search?q=shoes" --param q
+```
+
+A visible browser opens on the page. Let it load (browse if you need to), then press Enter in the
+terminal. It lists the JSON responses the page received, showing only key names, types and list
+lengths (not values), and asks which one you want. It then builds the recipe, **replays it once
+in a fresh browser** (with `--profile`: a new tab of the same Chrome, since the login lives there)
+and checks that the replay produced the response you picked, then writes `<site>/<endpoint>.yaml` into
+your recipes folder (`recipes_dir`, or `--recipes-dir`). Run `validate` and `check` on it as usual.
+
+What it does and does not do:
+
+- It captures the network only. It does not record your clicks or typing, so a page that makes
+  its call only after you type or click fails the replay and **nothing is written**. Write those
+  `actions` by hand, or add `--keep-unverified` to save the recipe as `status: experimental` with
+  a `# NOT VERIFIED` note.
+- `--param KEY` turns that query value of the page URL into a `{{KEY}}` parameter (repeatable); the
+  value you typed becomes the sample in `check.params`. Path segments are not parameterised: edit
+  those by hand.
+- The matcher is the picked response's host, port and path, anchored, with numeric, hex and UUID
+  segments generalised. The `check` block asserts structure only (keys, types, non-empty lists).
+- No response values, headers or cookies are written or printed. Key names and URL paths are kept
+  and can themselves contain data (an object keyed by user name, `/users/<name>/`), so read the
+  file before sharing it; keys that look like ids are left out of the check. The same input always
+  produces byte-identical text. It refuses to overwrite an existing recipe without `--force`.
+- A page that calls one path several times with different results (GraphQL, one `/api`
+  endpoint) shows each structure as its own row. A recipe matches by URL path, so it captures the
+  first such response; if that is not the one you picked, the replay fails and says so. Such
+  recipes need a hand-written matcher.
+- `--param` names must be lowercase letters, digits and `_` (so `sortBy` is refused); the sample
+  value you typed goes into `check.params`.
+- Unattended: `--match TEXT` (the one response whose URL contains TEXT) or `--pick N` chooses
+  without asking, and `--seconds S` records for S seconds instead of waiting for Enter.
+- Logged-in pages: start `api-everything chrome NAME`, sign in there, then
+  `api-everything record URL --profile NAME`. It records in a new tab of that Chrome and writes
+  `session: profile:NAME`.
+
 ## A complete example
 
 ```yaml

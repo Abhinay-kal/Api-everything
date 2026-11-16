@@ -79,6 +79,13 @@ depend on promotion, not on the code.
   `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
   everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
   `503 browser_unavailable` naming the command, retried with the usual capped backoff.
+- Record mode (added after v0.1; ADR 0006): `api-everything record <url>` opens a visible browser
+  (or a new tab in an attached profile's Chrome with `--profile`), collects the page's JSON
+  responses, lists them with key names and types only, lets the user pick one and the query
+  parameters, builds an ordinary recipe, replays it once in a fresh browser (a new tab of the same
+  Chrome with `--profile`), and writes it only if the replay produced a response of the same
+  structure as the one picked (`--keep-unverified` writes it as experimental). Output is deterministic
+  and holds no response values, headers or cookies. It does not record clicks or typing.
 - MCP bridge (added after v0.1; ADR 0005): `api-everything mcp` runs an MCP server on stdio that
   calls a running daemon's `/v1` API. One tool per recipe, with a typed parameter schema built
   from `GET /v1/recipes`. By default it offers only `status: stable`, `session: none` recipes;
@@ -287,7 +294,8 @@ depend on promotion, not on the code.
 
 - A browser that hides automation (never planned: the managed Chromium and attached Chrome are
   plain automated browsers)
-- Record-to-YAML (v0.3, second PR)
+- Recording clicks, typing and scrolls into `actions` (record mode captures network responses
+  only)
 - Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
 - CAPTCHA solving of any kind
