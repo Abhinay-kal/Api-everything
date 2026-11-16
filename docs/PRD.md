@@ -79,6 +79,18 @@ depend on promotion, not on the code.
   `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
   everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
   `503 browser_unavailable` naming the command, retried with the usual capped backoff.
+- Recipe delivery (added after v0.1; ADR 0007): `api-everything recipes pull | diff | apply |
+  remove` fetches shared recipes from the git repositories in `recipe_sources` (default
+  `https://github.com/Abhinay-kal/api-everything-recipes.git`, a branch or tag as `ref`), shows what
+  would change, and applies only what the user approves into `community_dir`, a managed folder
+  loaded between the bundled recipes and the user's own (so a user recipe of the same name always
+  wins and `recipes_dir` is never edited). `pull` is read-only for everything in use. Every incoming
+  file is validated with the real loader. Recipes naming a hook are refused (hooks are local code);
+  recipes using `eval` are never applied; a new recipe, a new host, a switch to a logged-in session,
+  new `actions`, or replacing a hand-edited copy need the recipe's name typed, and `apply --yes`
+  skips those. A lock file records each applied recipe's hash and commit. Nothing verifies who
+  wrote a recipe: the protection is the chosen source and the approved diff. A running daemon
+  needs a restart to see applied recipes.
 - Record mode (added after v0.1; ADR 0006): `api-everything record <url>` opens a visible browser
   (or a new tab in an attached profile's Chrome with `--profile`), collects the page's JSON
   responses, lists them with key names and types only, lets the user pick one and the query
@@ -182,8 +194,8 @@ depend on promotion, not on the code.
 - Recipe sources: the package bundles the reference recipes (`reddit.search`,
   `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
   setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
-  name overrides the bundled one. Further community recipes come through git until v0.4
-  delivery.
+  name overrides the bundled one. Shared recipes come through `api-everything recipes`
+  (below).
 - Recipe naming and layout: recipes are named `<site>.<endpoint>`, stored one folder per
   site (`recipes/reddit/search.yaml` is `reddit.search`, called as
   `/v1/run/reddit.search`). Validation enforces that the name matches the path. Revisions
@@ -296,7 +308,7 @@ depend on promotion, not on the code.
   plain automated browsers)
 - Recording clicks, typing and scrolls into `actions` (record mode captures network responses
   only)
-- Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
+- Scheduled or automatic apply of pulled recipes, and AI repair (v0.5). Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
 - CAPTCHA solving of any kind
 - Automated login or any credential handling

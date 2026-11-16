@@ -48,6 +48,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
 | `api-everything mcp` | Let an AI agent call your recipes as tools over MCP (see below) |
+| `api-everything recipes pull\|diff\|apply\|remove` | Fetch shared recipes from git and apply the ones you approve |
 | `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
@@ -125,6 +126,20 @@ this machine that can reach that port can control that Chrome, which is why only
 addresses are accepted. It is still an automated browser and does not hide that: sites that
 block automation can block it too. If it is closed, runs answer `503 browser_unavailable` with
 the command to start it again.
+
+## Get shared recipes
+
+```bash
+uv run api-everything recipes pull     # fetch (changes nothing you use)
+uv run api-everything recipes diff     # see exactly what would change
+uv run api-everything recipes apply    # approve one recipe at a time
+```
+
+Recipes come from git repositories in `recipe_sources` (default: the community repo). They install
+into a managed folder *below* your own recipes, which always win by name. Anything risky (a new
+recipe, a new site, a logged-in session, new actions) needs you to type the recipe's name; recipes
+using `eval` are never applied. Nothing verifies who wrote a recipe, so read the diff. See
+[docs/RECIPES.md](docs/RECIPES.md#getting-shared-recipes).
 
 ## Record a recipe instead of writing it
 

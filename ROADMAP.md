@@ -30,9 +30,10 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
   see docs/adr/0005-mcp-bridge-to-the-daemon.md)
 
 ## v0.4: recipe delivery
-- `api-everything recipes pull | diff | apply`: fetch updates from the community recipe
-  repo (git), show what changed, apply only after approval; recipes using `eval` are
-  never auto-applied.
+- `api-everything recipes pull | diff | apply | remove` (built; see
+  docs/adr/0007-recipe-delivery.md): fetch updates from the community recipe repo (git), show
+  what changed, apply only after approval; recipes using `eval` are never applied. Not built:
+  automatic or scheduled apply, signature checking, reloading a running daemon without a restart
 
 ## v0.5: AI repair
 - On a failed live check, re-record the flow (needs v0.3 record mode), have Claude Code
