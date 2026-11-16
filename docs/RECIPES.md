@@ -27,8 +27,9 @@ uv run api-everything record "https://shop.example.com/search?q=shoes" --param q
 
 A visible browser opens on the page. Let it load (browse if you need to), then press Enter in the
 terminal. It lists the JSON responses the page received, showing only key names, types and list
-lengths (never values), and asks which one you want. It then builds the recipe, **replays it once
-in a fresh browser** to prove it reproduces the capture, and writes `<site>/<endpoint>.yaml` into
+lengths (not values), and asks which one you want. It then builds the recipe, **replays it once
+in a fresh browser** (with `--profile`: a new tab of the same Chrome, since the login lives there)
+and checks that the replay produced the response you picked, then writes `<site>/<endpoint>.yaml` into
 your recipes folder (`recipes_dir`, or `--recipes-dir`). Run `validate` and `check` on it as usual.
 
 What it does and does not do:
@@ -42,8 +43,16 @@ What it does and does not do:
   those by hand.
 - The matcher is the picked response's host, port and path, anchored, with numeric, hex and UUID
   segments generalised. The `check` block asserts structure only (keys, types, non-empty lists).
-- Nothing from a response (values, headers, cookies) is written or printed. The same input always
+- No response values, headers or cookies are written or printed. Key names and URL paths are kept
+  and can themselves contain data (an object keyed by user name, `/users/<name>/`), so read the
+  file before sharing it; keys that look like ids are left out of the check. The same input always
   produces byte-identical text. It refuses to overwrite an existing recipe without `--force`.
+- A page that calls one path several times with different results (GraphQL, one `/api`
+  endpoint) shows each structure as its own row. A recipe matches by URL path, so it captures the
+  first such response; if that is not the one you picked, the replay fails and says so. Such
+  recipes need a hand-written matcher.
+- `--param` names must be lowercase letters, digits and `_` (so `sortBy` is refused); the sample
+  value you typed goes into `check.params`.
 - Unattended: `--match TEXT` (the one response whose URL contains TEXT) or `--pick N` chooses
   without asking, and `--seconds S` records for S seconds instead of waiting for Enter.
 - Logged-in pages: start `api-everything chrome NAME`, sign in there, then

@@ -14,11 +14,18 @@ Decisions:
   deterministic. A page that needs an action before it calls the API fails the replay and needs
   hand-written `actions` for now; recorded actions are a possible later PR.
 - **Verify by replay, and refuse otherwise.** Without it a recording is a guess that fails later
-  at `check` time. A failed replay writes nothing and says why; `--keep-unverified` writes the file
+  at `check` time. The replay must pass the recipe's own check AND produce a response with the same
+  structure (key names and types, three levels deep, ignoring list lengths and nulls) as the one
+  picked. The second condition matters: a matcher is made from the URL path, so a page that calls
+  one path several times is captured as its first response, which can differ from the one picked
+  while a top-level check still passes. Such responses are listed as separate rows. A failed replay
+  writes nothing and says why; `--keep-unverified` writes the file
   as `status: experimental` with a `# NOT VERIFIED` note, so a recipe on disk is always either
   verified or visibly marked. The replay waits at most 15 seconds.
-- **Structure only.** The list the person sees, the recipe, and the check block contain key
-  names, types and list lengths, never response values, headers or cookies. The recording happens
+- **Structure, not values.** The list the person sees, the recipe, and the check block contain key
+  names, types and list lengths, not response values, headers or cookies. Key names and URL paths
+  are kept and can themselves be data, so keys that look like ids are left out of the check and the
+  file header tells the reader to look before sharing. The recording happens
   in the person's own browser, possibly logged in, so what it prints and stores is deliberately
   limited. The one thing written from the person's input is the sample value of each chosen
   parameter, taken from the page URL they typed.
@@ -38,7 +45,12 @@ the page (injects UI into pages, cannot run unattended); always writing a failed
 experimental (half-working files pile up).
 
 Limits, stated plainly: a recording can still pick a response that is only reachable with a login
-or a click and so fails verification; query values in the page URL can be parameterised but path
-segments cannot; real-site recording was tested only against the local mock site, not live sites.
+or a click and so fails verification; a single-endpoint API (GraphQL) whose calls differ only by
+request body cannot be told apart by a path matcher and fails verification; query values in the
+page URL can be parameterised but path segments cannot, and `--param` names must be lowercase
+with `_` (no camelCase or hyphens); `.co.uk`-style host names are handled for common second
+levels only; with `--profile` the replay runs in a new tab of the same attached Chrome (the
+login lives there), not a fresh one; real-site recording was tested only against the local mock
+site, not live sites, and a visible `--profile` recording has not been run.
 A bug found while building it: a matcher made from the host alone never matched a URL with a port,
 so the matcher now includes the port. Linux and CI are not verified.

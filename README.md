@@ -133,8 +133,8 @@ uv run api-everything record "https://shop.example.com/search?q=shoes" --param q
 ```
 
 A visible browser opens; let the page load and press Enter. You pick which JSON response is the
-data you want (the list shows key names and types, never values), and the recipe is replayed once
-in a fresh browser before it is written, so a file on disk has either been verified or is marked
+data you want (the list shows key names and types, not values), and the recipe is replayed once
+in a fresh browser before it is written and compared with what you picked, so a file on disk has either been verified or is marked
 experimental. It captures network responses only, not your clicks or typing. See
 [docs/RECIPES.md](docs/RECIPES.md#the-quick-way-record-it).
 

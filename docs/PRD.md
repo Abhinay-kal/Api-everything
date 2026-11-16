@@ -81,9 +81,10 @@ depend on promotion, not on the code.
   `503 browser_unavailable` naming the command, retried with the usual capped backoff.
 - Record mode (added after v0.1; ADR 0006): `api-everything record <url>` opens a visible browser
   (or a new tab in an attached profile's Chrome with `--profile`), collects the page's JSON
-  responses, lists them with structure only, lets the user pick one and the query parameters, builds
-  an ordinary recipe, replays it once in a fresh browser, and writes it only if the replay
-  reproduced the capture (`--keep-unverified` writes it as experimental). Output is deterministic
+  responses, lists them with key names and types only, lets the user pick one and the query
+  parameters, builds an ordinary recipe, replays it once in a fresh browser (a new tab of the same
+  Chrome with `--profile`), and writes it only if the replay produced a response of the same
+  structure as the one picked (`--keep-unverified` writes it as experimental). Output is deterministic
   and holds no response values, headers or cookies. It does not record clicks or typing.
 - MCP bridge (added after v0.1; ADR 0005): `api-everything mcp` runs an MCP server on stdio that
   calls a running daemon's `/v1` API. One tool per recipe, with a typed parameter schema built
