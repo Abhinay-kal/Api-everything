@@ -669,6 +669,24 @@ def test_the_claude_envelope_is_read_from_structured_output_or_the_result_text()
     assert parse_envelope(json.dumps({"is_error": False, "result": fenced})) == answer
 
 
+def test_the_real_answer_envelope_of_a_schema_constrained_call_is_read():
+    """The shape `claude -p --output-format json --json-schema` really returned (2026-11-17, a
+    Claude subscription login): the answer is in `structured_output` AND repeated as JSON text
+    in `result`, after two turns (the model's own structured-output step, not a user tool)."""
+    answer = {"choice": 1, "expect": [{"path": "$.results", "type": "list", "non_empty": True}],
+              "reason": "items were renamed to results"}
+    real = {
+        "type": "result", "subtype": "success", "is_error": False, "num_turns": 2,
+        "stop_reason": "tool_use", "permission_denials": [],
+        "result": json.dumps(answer, separators=(",", ":")),
+        "structured_output": answer,
+        "total_cost_usd": 0.0239,
+    }
+    assert parse_envelope(json.dumps(real)) == answer
+    del real["structured_output"]  # and the text alone is enough if a version drops the field
+    assert parse_envelope(json.dumps(real)) == answer
+
+
 @pytest.mark.parametrize(
     ("stdout", "message", "environment"),
     [

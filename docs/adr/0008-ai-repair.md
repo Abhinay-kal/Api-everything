@@ -65,11 +65,16 @@ pull request now (see above); sending sample values for accuracy (breaks the "ne
 
 Limits and findings, stated plainly:
 
-- The headless `claude -p` was **not logged in** in the development environment ("Not logged in ·
-  Please run /login", reported as `is_error: true` with exit code 0, so the wrapper reads the
-  JSON, not the exit code). A **successful live call was therefore never observed**: the wrapper
-  accepts the answer from `structured_output` or from the `result` text, and is tested against a
-  fake `claude` executable and recorded error shapes. A first real run may need the parser adjusted.
+- **Live check.** During development the headless `claude -p` first answered "Not logged in ·
+  Please run /login" (`is_error: true` with exit code 0, so the wrapper reads the JSON, not the exit
+  code), even from a clean environment: the CLI login is separate from a host app's. After a
+  one-time `claude /login` (a Claude subscription), the real command ran end to end on 2026-11-17:
+  on the reshaped mock page it chose the right response, wrote correct assertions, the replay
+  verified, `repair apply` installed it, and `check` passed. The real envelope has the answer in
+  `structured_output` and repeated as JSON text in `result` (two turns, no permission denials); the
+  parser reads `structured_output` first and falls back to the text, and a test pins that shape.
+  Only one scenario (and one small prompt) was tried live: other prompts, larger candidate lists and
+  other models are covered by the fake-`claude` tests, not by real calls.
 - A deterministic pick is only as strong as the recipe's old assertions: weak ones can make an
   unrelated response "the only one that satisfies" them. `--include-profiles` was never run
   against a real attached Chrome.
