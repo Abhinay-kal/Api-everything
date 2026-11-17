@@ -641,6 +641,7 @@ def test_a_change_of_scheme_or_port_is_a_different_site():
         "https://shop.example.com\\x/y",
         "https://shöp.example.com/x",  # look-alike / non-ASCII host
         "https://shop.example.com:99999999/x",
+        "https://example.com:8\u0660/x",  # Unicode digit in port
         "https://shop example.com/x",
         "http:/shop.example.com/x",
     ],
@@ -656,14 +657,23 @@ def test_a_goto_action_url_gets_the_same_scrutiny(tmp_path):
     bad = "https://evil.example\\@shop.example.com/x"
     root = checkout(tmp_path, {"recipes/shop/search.yaml": recipe_text(actions=[("goto", bad)])})
     (item,) = inspect_checkout(root, "src")
-    assert item.recipe is None and "not a plain" in item.problem or "not a valid" in item.problem
+    assert item.recipe is None and (
+        "not a plain" in item.problem or "not a valid" in item.problem
+    )
 
 
 def test_plain_origins_are_normalised():
     assert origin_of("https://Shop.Example.com/x") == "https://shop.example.com"
     assert origin_of("http://127.0.0.1:8799/p?q=1") == "http://127.0.0.1:8799"
     assert origin_of("https://[::1]:8443/x") == "https://[::1]:8443"
+    assert origin_of("https://[0:0:0:0:0:0:0:1]/x") == "https://[::1]"
     assert origin_of("https://a.b@c.d/") is None
+    assert origin_of("https://example.com:65536/x") is None
+    assert origin_of("https://example.com:0/x") is None
+    assert origin_of("https://example.com\n") is None
+    assert origin_of("https://[:::]/x") is None
+    assert origin_of("https://0177.0.0.1/x") is None
+    assert origin_of("https://example.com:8\u0660/x") is None
 
 
 def test_control_and_text_direction_characters_are_refused_and_names_are_cleaned(tmp_path):

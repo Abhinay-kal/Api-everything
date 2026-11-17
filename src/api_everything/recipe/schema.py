@@ -7,6 +7,7 @@ checked here, at load time, so a bad recipe fails at startup with the file and f
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any, Literal
 
@@ -23,9 +24,43 @@ HOOK_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 # Same shape as the profile names the config accepts, so a recipe can never name a profile the
 # config would refuse (or one that escapes the profiles directory).
 SESSION_PROFILE = re.compile(r"^profile:[a-z0-9][a-z0-9_-]{0,63}$")
-# The scheme and host must be literal text: no `{{...}}` before the first path, query or
-# fragment character. This is what keeps a caller from steering the browser to another site.
-_LITERAL_ORIGIN = re.compile(r"^https?://[^/?#{}\s]+(?:[/?#]|$)")
+_HOST_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+# WHATWG URL parses any host whose final label is decimal, octal or hex (even bare `0x`) as IPv4.
+_IPV4_ENDS_IN_NUMBER = re.compile(r"^(?:[0-9]+|0[xX][0-9A-Fa-f]*)\Z")
+# A plain ASCII `scheme://host[:port]` or IPv6 literal. Browsers read `\` as `/` and
+# `user@host` as a login, so `https://evil.example\@shop.example.com/x` goes to evil.example in
+# Chrome while Python's URL parser reports shop.example.com. Parameters may fill the path, query
+# or fragment, never the scheme or host.
+PLAIN_ORIGIN = re.compile(
+    rf"^(https?)://({_HOST_LABEL}(?:\.{_HOST_LABEL})*|\[[0-9A-Fa-f:.]+\])"
+    r"(?::([1-9][0-9]{0,4}))?(?:[/?#]|\Z)"
+)
+
+
+def plain_origin(url: str) -> str | None:
+    """`scheme://host[:port]` for a plain URL, or None when the authority is invalid or unusual."""
+    match = PLAIN_ORIGIN.match(url)
+    if match is None:
+        return None
+    scheme, host, port = match.groups()
+    if port is not None and int(port) > 65535:
+        return None
+    if host.startswith("["):
+        try:
+            normalized = f"[{ipaddress.IPv6Address(host[1:-1])}]"
+        except ValueError:
+            return None
+    else:
+        if len(host) > 253:
+            return None
+        if _IPV4_ENDS_IN_NUMBER.match(host.rsplit(".", 1)[-1]):
+            try:
+                normalized = str(ipaddress.IPv4Address(host))
+            except ValueError:
+                return None
+        else:
+            normalized = host.lower()
+    return f"{scheme}://{normalized}" + (f":{port}" if port else "")
 
 JsonType = Literal["string", "integer", "number", "boolean", "list", "object"]
 _TYPE_CHECKS: dict[str, Any] = {
@@ -190,10 +225,10 @@ class Recipe(BaseModel):
     def _cross_checks(self) -> Recipe:
         urls = [self.url] + [a.url for a in self.actions if isinstance(a, Goto)]
         for url in urls:
-            if not _LITERAL_ORIGIN.match(url):
+            if plain_origin(url) is None:
                 raise ValueError(
-                    f"url {url!r} must start with a literal http(s) scheme and host; "
-                    "parameters may fill the path, query or fragment, never the host"
+                    f"url {url!r} must start with a literal http(s) scheme and plain host[:port] "
+                    "(no credentials, backslashes or parameters in the host)"
                 )
         used: set[str] = set()
         for url in urls:
