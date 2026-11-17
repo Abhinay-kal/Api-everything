@@ -150,6 +150,8 @@ def test_a_parameter_can_never_fill_the_scheme_or_host(url):
         "https://shop.example.com:65536/x",
         "https://shop.example.com:99999/x",
         "https://shop.example.com:99999999/x",
+        "https://example.com:8\u0660/x",
+        "https://example.com:8\uff10/x",
         "https://shop.example.com:abc/x",
         "https://shop.example.com:/x",
         "https://shop example.com/x",
@@ -183,9 +185,13 @@ def test_a_parameter_can_never_fill_the_scheme_or_host(url):
 )
 def test_confusing_and_non_plain_authorities_are_rejected(url):
     assert plain_origin(url) is None
-    with pytest.raises(ValidationError, match="literal http"):
+    pattern = (
+        r"literal http\(s\) scheme and plain host\[:port\] "
+        r"\(no credentials, backslashes or parameters in the host\)"
+    )
+    with pytest.raises(ValidationError, match=pattern):
         make(url=url)
-    with pytest.raises(ValidationError, match="literal http"):
+    with pytest.raises(ValidationError, match=pattern):
         make(actions=[{"action": "goto", "url": url}])
 
 

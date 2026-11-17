@@ -26,14 +26,14 @@ HOOK_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 SESSION_PROFILE = re.compile(r"^profile:[a-z0-9][a-z0-9_-]{0,63}$")
 _HOST_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 # WHATWG URL parses any host whose final label is decimal, octal or hex (even bare `0x`) as IPv4.
-_IPV4_ENDS_IN_NUMBER = re.compile(r"^(?:\d+|0[xX][0-9A-Fa-f]*)\Z")
+_IPV4_ENDS_IN_NUMBER = re.compile(r"^(?:[0-9]+|0[xX][0-9A-Fa-f]*)\Z")
 # A plain ASCII `scheme://host[:port]` or IPv6 literal. Browsers read `\` as `/` and
 # `user@host` as a login, so `https://evil.example\@shop.example.com/x` goes to evil.example in
 # Chrome while Python's URL parser reports shop.example.com. Parameters may fill the path, query
 # or fragment, never the scheme or host.
 PLAIN_ORIGIN = re.compile(
     rf"^(https?)://({_HOST_LABEL}(?:\.{_HOST_LABEL})*|\[[0-9A-Fa-f:.]+\])"
-    r"(?::([1-9]\d{0,4}))?(?:[/?#]|\Z)"
+    r"(?::([1-9][0-9]{0,4}))?(?:[/?#]|\Z)"
 )
 
 
@@ -227,8 +227,8 @@ class Recipe(BaseModel):
         for url in urls:
             if plain_origin(url) is None:
                 raise ValueError(
-                    f"url {url!r} must start with a literal http(s) scheme and host; "
-                    "parameters may fill the path, query or fragment, never the host"
+                    f"url {url!r} must start with a literal http(s) scheme and plain host[:port] "
+                    "(no credentials, backslashes or parameters in the host)"
                 )
         used: set[str] = set()
         for url in urls:
