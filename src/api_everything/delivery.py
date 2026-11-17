@@ -17,7 +17,6 @@ import difflib
 import hashlib
 import json
 import os
-import re
 import tempfile
 import unicodedata
 from collections.abc import Callable
@@ -43,7 +42,7 @@ from api_everything.recipe.loader import (
     load_recipe_file,
     load_recipes,
 )
-from api_everything.recipe.schema import RECIPE_NAME
+from api_everything.recipe.schema import PLAIN_ORIGIN, RECIPE_NAME
 
 MAX_FILE_BYTES = 64 * 1024
 MAX_FILES = 500
@@ -149,12 +148,8 @@ def _inspect_file(path: Path, site: str, name: str, source: str) -> Incoming:
 # --- comparing with what is installed --------------------------------------------------------
 
 
-# A plain ASCII `scheme://host[:port]`. Browsers read `\` as `/` and `user@host` as a login, so
-# `https://evil.example\@shop.example.com/x` goes to evil.example in Chrome while Python's URL
-# parser reports shop.example.com. Anything that is not this plain shape is refused.
-_ORIGIN = re.compile(
-    r"^(https?)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?(?:[/?#]|$)"
-)
+# Reused from schema.py so URL rules never drift between delivery and recipe loading.
+_ORIGIN = PLAIN_ORIGIN
 
 
 def origin_of(url: str) -> str | None:

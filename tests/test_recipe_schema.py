@@ -126,6 +126,49 @@ def test_a_parameter_can_never_fill_the_scheme_or_host(url):
             "params": {"host": "h", "scheme": "s"}, "expect": [{"path": "$.x"}]})
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example\\@shop.example.com/x",
+        "https://shop.example.com\\x/y",
+        "https://shop.example.com@evil.example/x",
+        "https://user:pass@shop.example.com/x",
+        "https://user:123@shop.example.com/x",
+        "https://user@shop.example.com/x",
+        "https://user@[::1]/x",
+        "https://[::1]\\@evil.example/x",
+        "https://shöp.example.com/x",
+        "https://shop.example.com:99999999/x",
+        "https://shop.example.com:abc/x",
+        "https://shop example.com/x",
+        "http:/shop.example.com/x",
+        "https://",
+        "https://[not-ipv6]/x",
+    ],
+)
+def test_confusing_and_non_plain_authorities_are_rejected(url):
+    with pytest.raises(ValidationError, match="literal http"):
+        make(url=url)
+    with pytest.raises(ValidationError, match="literal http"):
+        make(actions=[{"action": "goto", "url": url}])
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com",
+        "https://example.com/",
+        "http://127.0.0.1:8799/page?x=1",
+        "https://[::1]:8443/api",
+        "https://[2001:db8::1]/items#top",
+        "https://Shop.Example.com/search?q=a",
+    ],
+)
+def test_plain_origins_including_ports_and_ipv6_are_accepted(url):
+    assert make(url=url).url == url
+    assert make(actions=[{"action": "goto", "url": url}]).actions[0].url == url
+
+
 def test_an_undeclared_parameter_is_rejected():
     with pytest.raises(ValidationError, match="undeclared parameter.*q"):
         make(url="https://example.com/?q={{q}}")

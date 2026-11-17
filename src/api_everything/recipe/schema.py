@@ -23,9 +23,15 @@ HOOK_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 # Same shape as the profile names the config accepts, so a recipe can never name a profile the
 # config would refuse (or one that escapes the profiles directory).
 SESSION_PROFILE = re.compile(r"^profile:[a-z0-9][a-z0-9_-]{0,63}$")
-# The scheme and host must be literal text: no `{{...}}` before the first path, query or
-# fragment character. This is what keeps a caller from steering the browser to another site.
-_LITERAL_ORIGIN = re.compile(r"^https?://[^/?#{}\s]+(?:[/?#]|$)")
+# A plain ASCII `scheme://host[:port]` or IPv6 literal. Browsers read `\` as `/` and
+# `user@host` as a login, so `https://evil.example\@shop.example.com/x` goes to evil.example in
+# Chrome while Python's URL parser reports shop.example.com. Parameters may fill the path, query
+# or fragment, never the scheme or host.
+PLAIN_ORIGIN = re.compile(
+    r"^(https?)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?(?:[/?#]|$)"
+)
+_PLAIN_ORIGIN = PLAIN_ORIGIN
+_LITERAL_ORIGIN = PLAIN_ORIGIN
 
 JsonType = Literal["string", "integer", "number", "boolean", "list", "object"]
 _TYPE_CHECKS: dict[str, Any] = {
@@ -190,7 +196,7 @@ class Recipe(BaseModel):
     def _cross_checks(self) -> Recipe:
         urls = [self.url] + [a.url for a in self.actions if isinstance(a, Goto)]
         for url in urls:
-            if not _LITERAL_ORIGIN.match(url):
+            if not PLAIN_ORIGIN.match(url):
                 raise ValueError(
                     f"url {url!r} must start with a literal http(s) scheme and host; "
                     "parameters may fill the path, query or fragment, never the host"
