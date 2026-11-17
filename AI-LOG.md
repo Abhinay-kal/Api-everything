@@ -1,3 +1,11 @@
+## 2026-11-17 10:40 | Claude Code | v0.5: AI repair (`api-everything repair NAME | apply | list | discard`)
+- Changed: repair.py + repair_ai.py (new), cli.py (`repair`), config.py (repairs_dir), delivery.py (load_layers now passes hooks_dir: a bug fix), mock_site/app.py (changing-site pages), example config, tests/test_repair.py + test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0008
+- Why: v0.5 of the approved roadmap: when a recipe's check fails because the site changed, draft a verified fix as a proposal a human applies; deterministic first, one tool-less Claude call only if ambiguous
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; real CLI runs (reshaped recipe with the real not-logged-in claude: exit 3; --no-ai: exit 1; no browser installed: one line, exit 3); 13 mutation checks on the safety rules. A real `claude -p` call was run after the user logged in (claude.ai subscription): reshaped mock page repaired, applied and `check` passed; the real envelope shape is pinned in a test. Not run: `--include-profiles` against a real attached Chrome, other live prompts
+- Undo: revert the commits after 0e4d55b on feature/ai-repair; nothing changes unless `repair` is run
+- Risks/unknown: only one live scenario was tried; the user's global CLAUDE.md can still be read by the call; key names go to Anthropic via the plan; repair cannot fix actions or blocked sites; suite now about 6 minutes
+- Git: branch feature/ai-repair, PR below
+
 ## 2026-11-16 21:30 | Claude Code | v0.4: recipe delivery (`api-everything recipes pull|diff|apply|remove`)
 - Changed: delivery.py + delivery_git.py (new), config.py (recipe_sources, community_dir, sources_dir), cli.py (`recipes`, community layer in the load order), recipe/loader.py (load_recipe_file), example config, tests/test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0007
 - Why: v0.4 of the approved roadmap: update recipes without a new release, with a human approving each change

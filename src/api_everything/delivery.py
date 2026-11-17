@@ -247,9 +247,14 @@ def load_layers(config: Config) -> Layers:
     if community.is_dir():
         dirs.append(community)
     try:
-        baseline = load_recipes(*dirs, allow_eval=True, eval_in_profiles=_Any())
+        # The configured hooks folder is needed, or any of your recipes that names a hook
+        # would make every comparison fail as "invalid".
+        common: dict[str, Any] = {
+            "allow_eval": True, "eval_in_profiles": _Any(), "hooks_dir": config.hooks_dir,
+        }
+        baseline = load_recipes(*dirs, **common)
         user = (
-            load_recipes(config.recipes_dir, allow_eval=True, eval_in_profiles=_Any())
+            load_recipes(config.recipes_dir, **common)
             if config.recipes_dir and config.recipes_dir.expanduser().is_dir()
             else None
         )

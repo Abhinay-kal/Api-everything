@@ -36,9 +36,10 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
   automatic or scheduled apply, signature checking, reloading a running daemon without a restart
 
 ## v0.5: AI repair
-- On a failed live check, re-record the flow (needs v0.3 record mode), have Claude Code
-  headless draft a patched recipe, and open a pull request for a human to approve;
-  optionally propose the fix upstream to the community repo.
+- `api-everything repair NAME` (built; see docs/adr/0008-ai-repair.md): re-record, draft (no AI
+  when one response satisfies the old assertions, otherwise one no-tools `claude -p` call), verify
+  live, and save a proposal that `repair apply` installs on approval. Not built: a scheduled
+  `check --all --repair`, opening a pull request upstream, repairing `actions`
 
 ## Autonomous recipes (requirement)
 Both delivery and repair, staged (v0.4 and v0.5 above), with a human approving each step:

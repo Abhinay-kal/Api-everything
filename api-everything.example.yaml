@@ -58,6 +58,7 @@ recipe_sources:
     ref: main
 community_dir: ~/.api-everything/community
 sources_dir: ~/.api-everything/sources   # clones of the sources, kept between pulls
+repairs_dir: ~/.api-everything/repairs     # drafted fixes waiting for `repair apply`
 
 # recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
 # hooks_dir: ~/my-hooks              # <name>.py files defining transform(data, params)

@@ -79,6 +79,16 @@ depend on promotion, not on the code.
   `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
   everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
   `503 browser_unavailable` naming the command, retried with the usual capped backoff.
+- AI repair (added after v0.1; ADR 0008): `api-everything repair NAME` re-runs the recipe's check
+  and repairs only "the site changed" failures; a block, an expired login, a broken action or a
+  browser fault is reported, never worked around. It re-records the page headless, drafts a fix
+  (deterministically when exactly one response satisfies the old assertions, otherwise one `claude
+  -p` call with no tools and structure-only input), guards it (only the matcher and the check's
+  assertions may change; the matcher is built from a real response; the origin, session, actions,
+  hook and `eval` cannot change), replays it live (it must pass its own check and produce the
+  targeted structure) and saves a proposal in `repairs_dir`. `repair apply` shows a diff and installs
+  a copy in `recipes_dir` on approval. Logged-in recipes need `--include-profiles` and an attached
+  Chrome. Nothing is ever applied automatically.
 - Recipe delivery (added after v0.1; ADR 0007): `api-everything recipes pull | diff | apply |
   remove` fetches shared recipes from the git repositories in `recipe_sources` (default
   `https://github.com/Abhinay-kal/api-everything-recipes.git`, a branch or tag as `ref`), shows what
@@ -308,7 +318,7 @@ depend on promotion, not on the code.
   plain automated browsers)
 - Recording clicks, typing and scrolls into `actions` (record mode captures network responses
   only)
-- Scheduled or automatic apply of pulled recipes, and AI repair (v0.5). Both are required eventually
+- Scheduled or automatic apply of pulled recipes or of repairs. Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
 - CAPTCHA solving of any kind
 - Automated login or any credential handling

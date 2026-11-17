@@ -759,3 +759,17 @@ def test_git_is_told_not_to_stop_for_ssh_prompts(tmp_path, monkeypatch):
     delivery_git._git(["rev-parse", "HEAD"])
     assert captured["GIT_SSH_COMMAND"] == "ssh -o BatchMode=yes"
     assert captured["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_a_recipe_of_yours_that_uses_a_hook_does_not_break_comparisons(tmp_path):
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    (hooks / "h.py").write_text("def transform(data, params):\n    return data\n")
+    mine = tmp_path / "mine"
+    write_files(mine, {"shop/hooked.yaml": recipe_text("shop.hooked", hook="h")})
+    repo = make_repo(tmp_path, {"recipes/shop/search.yaml": recipe_text()})
+    config = config_for(tmp_path, repo, recipes_dir=mine).model_copy(update={"hooks_dir": hooks})
+    delivery.pull(config, Script().say)
+    out = Script()
+    delivery.diff(config, [], out.say)  # used to fail: hook needs a hooks_dir
+    assert "1 new" in out.output

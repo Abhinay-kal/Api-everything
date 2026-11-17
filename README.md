@@ -49,6 +49,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
 | `api-everything mcp` | Let an AI agent call your recipes as tools over MCP (see below) |
 | `api-everything recipes pull\|diff\|apply\|remove` | Fetch shared recipes from git and apply the ones you approve |
+| `api-everything repair NAME` | Draft a verified fix for a recipe whose check failed because the site changed |
 | `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
@@ -126,6 +127,19 @@ this machine that can reach that port can control that Chrome, which is why only
 addresses are accepted. It is still an automated browser and does not hide that: sites that
 block automation can block it too. If it is closed, runs answer `503 browser_unavailable` with
 the command to start it again.
+
+## Repair a recipe the site broke
+
+```bash
+uv run api-everything repair reddit.search     # drafts a fix; applies nothing
+uv run api-everything repair apply reddit.search   # shows the diff, installs if you approve
+```
+
+It re-runs the recipe's check, loads the page again, and drafts a fix: the one response that still
+satisfies the recipe's old assertions (**no AI**), or one Claude call that has **no tools** and sees
+only structure (key names and types, never values). The draft is replayed live and saved only if it
+works; it can change just the matcher and the assertions. It never tries to get around a site that
+blocks you or an expired login. A recipe that reshapes its result (`extract`, `collect: all`) is refused. See [docs/RECIPES.md](docs/RECIPES.md#when-a-recipe-breaks-repair-it).
 
 ## Get shared recipes
 
