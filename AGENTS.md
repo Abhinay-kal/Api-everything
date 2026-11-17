@@ -120,9 +120,8 @@ closed as superseded; the community recipe repo `Abhinay-kal/api-everything-reci
 seeded). Recipe schema URL tightening (`plain_origin` / `PLAIN_ORIGIN` shared with delivery;
 rejects backslash authority confusion, userinfo, trailing newlines, invalid or non-ASCII ports,
 degenerate hosts, ambiguous IPv4, and malformed IPv6 on `recipe.url` and `goto` actions) is
-implemented on `bugfix/tighten-recipe-url-schema`. 635 tests exist (`scripts/check`: 489 fast
-tests passed; last complete `scripts/check full` run was 570 passed). Update this section and its
-date when you change the state.
+implemented on `bugfix/tighten-recipe-url-schema` (PR #14). 635 tests exist; `scripts/check full`
+passed (635 passed, ruff clean). Update this section and its date when you change the state.
 
 Open items, none started:
 

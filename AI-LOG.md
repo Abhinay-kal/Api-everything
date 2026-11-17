@@ -1,10 +1,10 @@
 ## 2026-11-18 00:18 | Antigravity | Tighten recipe URL schema to reject authority confusion, userinfo and malformed origins
 - Changed: src/api_everything/recipe/schema.py (`PLAIN_ORIGIN`, `plain_origin`, clarified error), src/api_everything/delivery.py (`origin_of` delegates to `plain_origin`), tests/test_recipe_schema.py (+63 cases), tests/test_delivery.py (fix precedence bug + origin edge cases), AGENTS.md (Handoff updated)
 - Why: close open item 4 with one shared origin validator/normalizer rejecting backslash confusion, userinfo, trailing `\n`, invalid or non-ASCII ports, degenerate host labels, octal/hex/shorthand IPv4, and malformed IPv6 on `url` and `goto`
-- Verify: `scripts/check` passed (ruff clean, 489 fast tests), `uv run api-everything validate` passed (3 bundled recipes), and mutation checks (including `[0-9]{0,4}` -> `\d{0,4}` failing 4 Unicode-port checks) failed as expected; not run after final edit: `scripts/check full` (8 browser test files)
+- Verify: `scripts/check full` passed (ruff clean, all 635 tests including real-browser suites in 5m55s), `uv run api-everything validate` passed (3 bundled recipes), 7 mutation checks failed as expected, CodeRabbit CLI returned 0 findings on final diff; not run: Linux/CI
 - Undo: revert the commits on `bugfix/tighten-recipe-url-schema`
-- Risks/unknown: standalone `Goto(...)` outside `Recipe` skips origin check; 8 browser test files and CI/Linux not run after the final edit
-- Git: branch `bugfix/tighten-recipe-url-schema` (latest code commit `6902cc0`)
+- Risks/unknown: standalone `Goto(...)` outside `Recipe` skips origin check; CI/Linux not run (Actions billing disabled)
+- Git: branch `bugfix/tighten-recipe-url-schema`, PR #14 (https://github.com/Abhinay-kal/Api-everything/pull/14)
 
 ## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)
 - Changed: AGENTS.md (new briefing), CLAUDE.md (new, `@AGENTS.md`), scripts/check (new), README (one pointer)
