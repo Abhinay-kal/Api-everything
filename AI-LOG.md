@@ -1,3 +1,11 @@
+## 2026-11-17 23:56 | Antigravity | Tighten recipe URL schema to reject authority confusion and userinfo
+- Changed: src/api_everything/recipe/schema.py (`PLAIN_ORIGIN`), src/api_everything/delivery.py (reuse `PLAIN_ORIGIN`), tests/test_recipe_schema.py (+21 cases), AGENTS.md (Handoff updated)
+- Why: close open item 4 so hand-written recipes reject backslash authority confusion (`evil.example\@host/`), userinfo (`user@`), and non-ASCII/invalid origins on `url` and `goto` actions, sharing one regex with delivery
+- Verify: `scripts/check` passed (ruff lint clean, 446 fast tests passed), `uv run api-everything validate` passed (3 bundled recipes), 2 mutation checks (loosened regex -> 12 failed; skipped goto check -> 16 failed); not run: `scripts/check full` (8 browser test files)
+- Undo: revert the commits on `bugfix/tighten-recipe-url-schema`
+- Risks/unknown: port range accepts up to 5 digits (`\d{1,5}`, e.g. >65535) and host regex allows bare dots/leading hyphens (matching prior delivery rule); browser suite and CI not run
+- Git: branch `bugfix/tighten-recipe-url-schema`
+
 ## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)
 - Changed: AGENTS.md (new briefing), CLAUDE.md (new, `@AGENTS.md`), scripts/check (new), README (one pointer)
 - Why: the user's Claude usage is nearly out and they want to continue in Antigravity; no project-level instruction file existed. Antigravity reads a workspace `AGENTS.md` (checked in its docs, not by running it)

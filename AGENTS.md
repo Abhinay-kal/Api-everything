@@ -117,8 +117,11 @@ in that conversation. Never push the default branch, force-push or delete branch
 
 Everything on the roadmap through v0.5 is merged to `main` (PRs 1, 6 to 12 merged; 2 to 5 were
 closed as superseded; the community recipe repo `Abhinay-kal/api-everything-recipes` is private and
-seeded). 571 tests exist; the last complete run (570, before the final test was added) passed.
-Update this section and its date when you change the state.
+seeded). Recipe schema URL tightening (`PLAIN_ORIGIN` shared with delivery; rejects backslash
+authority confusion, userinfo, and non-ASCII/invalid origins on `recipe.url` and `goto` actions)
+is implemented on `bugfix/tighten-recipe-url-schema`. 592 tests exist (`scripts/check`: 446 fast
+tests passed; last complete `scripts/check full` run was 570 passed). Update this section and its
+date when you change the state.
 
 Open items, none started:
 
@@ -127,12 +130,9 @@ Open items, none started:
 2. **Fix GitHub Actions billing** (the user's account), then confirm CI is green; the Linux path is
    unverified for everything.
 3. **`quora.answers`** is untested (needs the user to sign in by hand and pass Cloudflare).
-4. **Tighten the recipe schema:** it still accepts `https://evil.example\@host/` and `user@` URLs
-   for hand-written recipes (Chrome reads the first as another host). Delivery and repair already
-   refuse them.
-5. Before going public: re-check the PyPI name `api-everything`, decide when to make the recipes
+4. Before going public: re-check the PyPI name `api-everything`, decide when to make the recipes
    repo public, and review the README disclaimer.
-6. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
+5. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
    typing into `actions`, a daemon that reloads recipes without restart.
 
 Ask the user before choosing among these; they like decisions settled one question at a time, each
