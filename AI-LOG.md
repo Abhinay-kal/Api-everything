@@ -1,9 +1,9 @@
-## 2026-11-17 23:56 | Antigravity | Tighten recipe URL schema to reject authority confusion and userinfo
-- Changed: src/api_everything/recipe/schema.py (`PLAIN_ORIGIN`), src/api_everything/delivery.py (reuse `PLAIN_ORIGIN`), tests/test_recipe_schema.py (+21 cases), AGENTS.md (Handoff updated)
-- Why: close open item 4 so hand-written recipes reject backslash authority confusion (`evil.example\@host/`), userinfo (`user@`), and non-ASCII/invalid origins on `url` and `goto` actions, sharing one regex with delivery
-- Verify: `scripts/check` passed (ruff lint clean, 446 fast tests passed), `uv run api-everything validate` passed (3 bundled recipes), 2 mutation checks (loosened regex -> 12 failed; skipped goto check -> 16 failed); not run: `scripts/check full` (8 browser test files)
+## 2026-11-18 00:09 | Antigravity | Tighten recipe URL schema to reject authority confusion, userinfo and malformed origins
+- Changed: src/api_everything/recipe/schema.py (`PLAIN_ORIGIN`, `plain_origin`), src/api_everything/delivery.py (`origin_of` delegates to `plain_origin`), tests/test_recipe_schema.py (+61 cases), tests/test_delivery.py (fix precedence bug + origin edge cases), AGENTS.md (Handoff updated)
+- Why: close open item 4 with one shared origin validator/normalizer rejecting backslash confusion, userinfo, trailing `\n`, ports outside 1–65535 or leading-zero, degenerate host labels, octal/hex/shorthand IPv4, and malformed IPv6 on `url` and `goto`
+- Verify: `scripts/check` passed (ruff clean, 486 fast tests), `uv run api-everything validate` passed (3 bundled recipes), `test_engine_actions.py` (23 passed), `test_repair.py` guard/apply subset passed, and 6 mutation checks all failed as expected; not run: full `scripts/check full` (remaining 6 browser files)
 - Undo: revert the commits on `bugfix/tighten-recipe-url-schema`
-- Risks/unknown: port range accepts up to 5 digits (`\d{1,5}`, e.g. >65535) and host regex allows bare dots/leading hyphens (matching prior delivery rule); browser suite and CI not run
+- Risks/unknown: standalone `Goto(...)` outside `Recipe` skips origin check; remaining 6 browser test files and CI/Linux not run after the final edit
 - Git: branch `bugfix/tighten-recipe-url-schema`
 
 ## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)

@@ -113,15 +113,17 @@ in that conversation. Never push the default branch, force-push or delete branch
   `repair apply`.
 - Stop what you start: mock-site and Chrome processes from experiments, scratch folders.
 
-## Handoff (state on 2026-11-17)
+## Handoff (state on 2026-11-18)
 
 Everything on the roadmap through v0.5 is merged to `main` (PRs 1, 6 to 12 merged; 2 to 5 were
 closed as superseded; the community recipe repo `Abhinay-kal/api-everything-recipes` is private and
-seeded). Recipe schema URL tightening (`PLAIN_ORIGIN` shared with delivery; rejects backslash
-authority confusion, userinfo, and non-ASCII/invalid origins on `recipe.url` and `goto` actions)
-is implemented on `bugfix/tighten-recipe-url-schema`. 592 tests exist (`scripts/check`: 446 fast
-tests passed; last complete `scripts/check full` run was 570 passed). Update this section and its
-date when you change the state.
+seeded). Recipe schema URL tightening (`plain_origin` / `PLAIN_ORIGIN` shared with delivery;
+rejects backslash authority confusion, userinfo, trailing newlines, invalid ports, degenerate
+hosts, ambiguous IPv4, and malformed IPv6 on `recipe.url` and `goto` actions) is implemented on
+`bugfix/tighten-recipe-url-schema`. 632 tests exist (`scripts/check`: 486 fast tests passed, plus
+`test_engine_actions.py` 23 passed and `test_repair.py` guard/apply subset passed; last complete
+`scripts/check full` run was 570 passed). Update this section and its date when you change the
+state.
 
 Open items, none started:
 
