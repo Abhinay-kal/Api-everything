@@ -1,3 +1,11 @@
+## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)
+- Changed: AGENTS.md (new briefing), CLAUDE.md (new, `@AGENTS.md`), scripts/check (new), README (one pointer)
+- Why: the user's Claude usage is nearly out and they want to continue in Antigravity; no project-level instruction file existed. Antigravity reads a workspace `AGENTS.md` (checked in its docs, not by running it)
+- Verify: `scripts/check` ran: lint clean, 425 fast tests passed in 10 s; a bad argument exits 2. Every file named in AGENTS.md exists. Not run: Antigravity itself, `scripts/check full` (no code changed; the last full run was 570 passed)
+- Undo: delete AGENTS.md, CLAUDE.md and scripts/check, and the README pointer
+- Risks/unknown: the fast-test list is by file and will drift; the Handoff section goes stale unless updated; no source, test or CI file was touched
+- Git: branch docs/ai-change-ready
+
 ## 2026-11-17 10:40 | Claude Code | v0.5: AI repair (`api-everything repair NAME | apply | list | discard`)
 - Changed: repair.py + repair_ai.py (new), cli.py (`repair`), config.py (repairs_dir), delivery.py (load_layers now passes hooks_dir: a bug fix), mock_site/app.py (changing-site pages), example config, tests/test_repair.py + test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0008
 - Why: v0.5 of the approved roadmap: when a recipe's check fails because the site changed, draft a verified fix as a proposal a human applies; deterministic first, one tool-less Claude call only if ambiguous
