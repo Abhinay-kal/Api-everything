@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from api_everything.recipe import Expectation, Matcher, Recipe
+from api_everything.recipe.schema import plain_origin
 
 
 def make(**overrides):
@@ -131,22 +132,57 @@ def test_a_parameter_can_never_fill_the_scheme_or_host(url):
     [
         "https://evil.example\\@shop.example.com/x",
         "https://shop.example.com\\x/y",
+        "https://shop.example.com:443\\@evil.example/x",
         "https://shop.example.com@evil.example/x",
         "https://user:pass@shop.example.com/x",
         "https://user:123@shop.example.com/x",
         "https://user@shop.example.com/x",
         "https://user@[::1]/x",
         "https://[::1]\\@evil.example/x",
+        "https://evil.example%2f@shop.example.com/x",
+        "https://example.com\n",
+        "https://example.com\r",
+        "https://example.com\t",
+        "https://evil.example\n@shop.example.com/x",
         "https://shöp.example.com/x",
+        "https://shop.example.com:0/x",
+        "https://shop.example.com:00443/x",
+        "https://shop.example.com:65536/x",
+        "https://shop.example.com:99999/x",
         "https://shop.example.com:99999999/x",
         "https://shop.example.com:abc/x",
+        "https://shop.example.com:/x",
         "https://shop example.com/x",
         "http:/shop.example.com/x",
+        "HTTP://example.com/x",
         "https://",
+        "https://./x",
+        "https://../x",
+        "https://.example.com/x",
+        "https://example..com/x",
+        "https://example.com./x",
+        "https://-bad.example/x",
+        "https://bad-.example/x",
+        "https://" + "a" * 64 + ".example.com/x",
+        "https://" + ".".join(["a" * 50] * 6) + "/x",
+        "https://0177.0.0.1/x",
+        "https://127.1/x",
+        "https://2130706433/x",
+        "https://0x7f000001/x",
+        "https://0x/x",
+        "https://0x7f.0.0.1/x",
+        "https://999.999.999.999/x",
         "https://[not-ipv6]/x",
+        "https://[:::]/x",
+        "https://[...]/x",
+        "https://[1:2:3:4:5:6:7:8:9]/x",
+        "https://[dead::beef::1]/x",
+        "https://[::1.2.3.999]/x",
+        "https://[fe80::1%25eth0]/x",
     ],
 )
 def test_confusing_and_non_plain_authorities_are_rejected(url):
+    assert plain_origin(url) is None
     with pytest.raises(ValidationError, match="literal http"):
         make(url=url)
     with pytest.raises(ValidationError, match="literal http"):
@@ -154,17 +190,24 @@ def test_confusing_and_non_plain_authorities_are_rejected(url):
 
 
 @pytest.mark.parametrize(
-    "url",
+    ("url", "expected_origin"),
     [
-        "https://example.com",
-        "https://example.com/",
-        "http://127.0.0.1:8799/page?x=1",
-        "https://[::1]:8443/api",
-        "https://[2001:db8::1]/items#top",
-        "https://Shop.Example.com/search?q=a",
+        ("https://example.com", "https://example.com"),
+        ("https://example.com/", "https://example.com"),
+        ("http://localhost:8750/v1", "http://localhost:8750"),
+        ("http://127.0.0.1:8799/page?x=1", "http://127.0.0.1:8799"),
+        ("https://example.com:1/min-port", "https://example.com:1"),
+        ("https://example.com:65535/max-port", "https://example.com:65535"),
+        ("https://[::1]:8443/api", "https://[::1]:8443"),
+        ("https://[0:0:0:0:0:0:0:1]/x", "https://[::1]"),
+        ("https://[2001:db8::1]/items#top", "https://[2001:db8::1]"),
+        ("https://Shop.Example.com/search?q=a", "https://shop.example.com"),
+        ("https://a-1.b2.example.com?q=1", "https://a-1.b2.example.com"),
+        ("https://example.com#section", "https://example.com"),
     ],
 )
-def test_plain_origins_including_ports_and_ipv6_are_accepted(url):
+def test_plain_origins_including_ports_and_ipv6_are_accepted(url, expected_origin):
+    assert plain_origin(url) == expected_origin
     assert make(url=url).url == url
     assert make(actions=[{"action": "goto", "url": url}]).actions[0].url == url
 

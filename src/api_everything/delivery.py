@@ -42,7 +42,7 @@ from api_everything.recipe.loader import (
     load_recipe_file,
     load_recipes,
 )
-from api_everything.recipe.schema import PLAIN_ORIGIN, RECIPE_NAME
+from api_everything.recipe.schema import RECIPE_NAME, plain_origin
 
 MAX_FILE_BYTES = 64 * 1024
 MAX_FILES = 500
@@ -149,16 +149,9 @@ def _inspect_file(path: Path, site: str, name: str, source: str) -> Incoming:
 
 
 # Reused from schema.py so URL rules never drift between delivery and recipe loading.
-_ORIGIN = PLAIN_ORIGIN
-
-
 def origin_of(url: str) -> str | None:
     """`scheme://host[:port]` for a plain URL, or None when the authority is unusual."""
-    match = _ORIGIN.match(url)
-    if match is None:
-        return None
-    scheme, host, port = match.groups()
-    return f"{scheme}://{host.lower()}" + (f":{port}" if port else "")
+    return plain_origin(url)
 
 
 def urls_of(recipe: Recipe) -> list[str]:
