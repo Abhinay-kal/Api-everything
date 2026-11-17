@@ -118,12 +118,11 @@ in that conversation. Never push the default branch, force-push or delete branch
 Everything on the roadmap through v0.5 is merged to `main` (PRs 1, 6 to 12 merged; 2 to 5 were
 closed as superseded; the community recipe repo `Abhinay-kal/api-everything-recipes` is private and
 seeded). Recipe schema URL tightening (`plain_origin` / `PLAIN_ORIGIN` shared with delivery;
-rejects backslash authority confusion, userinfo, trailing newlines, invalid ports, degenerate
-hosts, ambiguous IPv4, and malformed IPv6 on `recipe.url` and `goto` actions) is implemented on
-`bugfix/tighten-recipe-url-schema`. 632 tests exist (`scripts/check`: 486 fast tests passed, plus
-`test_engine_actions.py` 23 passed and `test_repair.py` guard/apply subset passed; last complete
-`scripts/check full` run was 570 passed). Update this section and its date when you change the
-state.
+rejects backslash authority confusion, userinfo, trailing newlines, invalid or non-ASCII ports,
+degenerate hosts, ambiguous IPv4, and malformed IPv6 on `recipe.url` and `goto` actions) is
+implemented on `bugfix/tighten-recipe-url-schema`. 635 tests exist (`scripts/check`: 489 fast
+tests passed; last complete `scripts/check full` run was 570 passed). Update this section and its
+date when you change the state.
 
 Open items, none started:
 
