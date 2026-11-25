@@ -1,0 +1,31 @@
+# Search Substack posts, newsletters, and writers. Captures the fetch call fired by substack.com/search.
+schema_version: 1
+name: substack.search
+recipe_version: "1"
+status: stable
+description: Search Substack and return its structured JSON results from the search page's fetch call.
+session: none
+
+params:
+  q:
+    type: string
+    max_length: 100
+    description: Search query for Substack posts, publications, and writers.
+
+url: "https://substack.com/search/{{q}}"
+
+matcher:
+  url_regex: 'substack\.com/api/v1/top/search(\?|$)'
+
+collect: first
+
+check:
+  params:
+    q: ai
+  expect:
+    - path: "$.items"
+      non_empty: true
+      type: list
+    - path: "$.items[*].type"
+      non_empty: true
+      type: string

@@ -6,13 +6,18 @@ the daemon returns the JSON the site's own page already received. It only reads
 responses; it never forges or alters requests, so the browser itself produces any
 tokens the site needs.
 
-**Status: pre-alpha.** The core works end to end against the bundled local demo site: the
-daemon, the browser pool with backpressure, recipes, checks and logins. The two real-site
-reference recipes (Reddit and Quora) are **blocked by those sites for automated Chrome** and
-ship as experimental (see the table below). The latency targets have not been met or validly
-measured yet; see [bench/README.md](bench/README.md) for every run, honestly reported.
+**Status: alpha.** The core works end to end (the daemon, warm browser pool with backpressure,
+recipes, checks, logins, and the recipe-scaffolding pipeline), and **51 real-site recipes ship
+`stable` out of the box** (starting with the 5 flagship reference recipes below, plus 46 more from
+the [100-site developer catalog](docs/CATALOG.md)), each verified with 5 consecutive passing live
+checks. `reddit.search` and `quora.answers` remain `experimental` at the bottom of the recipe table
+because those sites return HTTP 403 to automated Chrome. The mock-site latency targets have not
+been validly measured on a quiet machine yet; see [bench/README.md](bench/README.md) for every
+run, honestly reported.
 
 - Design: [docs/PRD.md](docs/PRD.md)
+- Writing recipes: [docs/RECIPES.md](docs/RECIPES.md)
+- 100-site developer catalog: [docs/CATALOG.md](docs/CATALOG.md) ([catalog/sites.yaml](catalog/sites.yaml))
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - What is planned and when: [ROADMAP.md](ROADMAP.md)
 
@@ -22,11 +27,17 @@ Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome.
 
 ```bash
 uv sync
-uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799
 uv run api-everything serve                   # the daemon on 127.0.0.1:8750
 ```
 
 ```bash
+curl 'http://127.0.0.1:8750/v1/run/hackernews.search?q=playwright'
+```
+
+Or try the bundled token-gated local demo site (`127.0.0.1:8799`):
+
+```bash
+uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799
 curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
 ```
 
@@ -44,6 +55,9 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
+| `api-everything probe TARGET` | Inspect live XHR/fetch JSON calls from a URL or catalog site ID |
+| `api-everything scaffold TARGET` | Generate a draft YAML recipe (with optional `--probe` auto-detection) |
+| `api-everything promote NAME` | Run N consecutive live checks (default 5) and promote to `stable` |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
@@ -53,15 +67,23 @@ Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{nam
 
 | Recipe | Status | Last checked | Result |
 |---|---|---|---|
+| `hackernews.search` | stable | 2026-11-25 | Passes 5/5 live checks (captures `hn.algolia.com` Algolia XHR JSON) |
+| `github.explore` | stable | 2026-11-25 | Passes 5/5 live checks (public `api.github.com/search/repositories` JSON) |
+| `wikipedia.summary` | stable | 2026-11-25 | Passes 5/5 live checks (Wikimedia REST summary JSON) |
+| `mastodon.explore` | stable | 2026-11-25 | Passes 5/5 live checks (captures `mastodon.social/explore` trends XHR JSON) |
+| `substack.search` | stable | 2026-11-25 | Passes 5/5 live checks (captures `substack.com/search` fetch JSON) |
 | `mock.items` | stable | 2026-11-15 | Passes (the local demo site) |
 | `reddit.search` | experimental | 2026-11-15 | HTTP 403 block page for automated Chrome, headless and with a visible window |
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
-The agreed rule was: a reference recipe must pass its live check five times in a row, or ship
-labelled experimental with its status written down. Neither real site passed even once, so both
-are experimental. This project deliberately does not solve CAPTCHAs or evade bot detection, so it
-does not try to get past those checks. `check --all` skips experimental recipes unless you pass
-`--include-experimental`. To write a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md).
+The agreed rule is: a reference recipe must pass its live check five times in a row, or ship
+labelled experimental with its status written down. All five flagship recipes above (plus 46
+more `stable` developer recipes in [docs/CATALOG.md](docs/CATALOG.md)) passed five consecutive
+live checks; `reddit.search` and `quora.answers` did not pass and stay `experimental`. This project
+deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those
+blocks. `check --all` skips experimental recipes unless you pass `--include-experimental`. To write
+a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md), or use the
+[100-site catalog](docs/CATALOG.md) with `probe`, `scaffold`, and `promote`.
 
 ## Scheduling live checks
 

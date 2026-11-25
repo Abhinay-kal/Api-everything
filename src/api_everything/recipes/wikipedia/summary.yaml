@@ -1,0 +1,33 @@
+# Fetch a clean Wikipedia article summary.
+# https://en.wikipedia.org/wiki/{{title}} is server-rendered HTML with no summary XHR on load,
+# so this recipe falls back to Wikimedia's public REST summary endpoint.
+schema_version: 1
+name: wikipedia.summary
+recipe_version: "1"
+status: stable
+description: Return Wikipedia's structured JSON summary (title, description, extract, content_urls) for an article.
+session: none
+
+params:
+  title:
+    type: string
+    max_length: 200
+    description: Wikipedia article title, for example Amazon or Playwright_(software).
+
+url: "https://en.wikipedia.org/api/rest_v1/page/summary/{{title}}"
+
+matcher:
+  url_regex: 'en\.wikipedia\.org/api/rest_v1/page/summary/'
+
+collect: first
+
+check:
+  params:
+    title: Amazon
+  expect:
+    - path: "$.title"
+      non_empty: true
+      type: string
+    - path: "$.extract"
+      non_empty: true
+      type: string

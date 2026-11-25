@@ -1,0 +1,26 @@
+# Trending public posts on Mastodon. Captures the XHR that mastodon.social/explore fires in the browser.
+schema_version: 1
+name: mastodon.explore
+recipe_version: "1"
+status: stable
+description: Return Mastodon's trending public statuses by capturing the explore page's XHR response.
+session: none
+
+url: "https://mastodon.social/explore"
+
+matcher:
+  url_regex: 'mastodon\.social/api/v1/trends/statuses(\?|$)'
+
+collect: first
+
+check:
+  expect:
+    - path: "$"
+      non_empty: true
+      type: list
+    - path: "$[*].id"
+      non_empty: true
+      type: string
+    - path: "$[*].account.username"
+      non_empty: true
+      type: string
