@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
+import shlex
 import socket
 import sys
 from pathlib import Path
@@ -35,6 +37,16 @@ from api_everything.check import (
 from api_everything.config import Config, ConfigError, load_config
 from api_everything.errors import RunError
 from api_everything.login import LoginError, run_login
+from api_everything.pipeline import (
+    PipelineError,
+    default_catalog_path,
+    load_catalog,
+    parse_kv_params,
+    probe_target,
+    promote_recipe,
+    resolve_probe_url,
+    scaffold_recipe,
+)
 from api_everything.recipe.loader import (
     LoadedRecipes,
     RecipeLoadError,
@@ -105,6 +117,62 @@ def build_parser() -> argparse.ArgumentParser:
     login.add_argument("profile", help="profile name (lowercase letters, digits, - and _)")
     login.add_argument("--url", help="a page to open, for example the site's login page")
     _add_common(login, recipes=False)
+
+    probe = commands.add_parser(
+        "probe",
+        help="inspect live XHR/fetch JSON calls from a URL or catalog site",
+        description="Open a URL (or catalog site ID) in real Chrome and list JSON responses "
+        "along with suggested matchers and check assertions.",
+    )
+    probe.add_argument("target", help="URL or site id from catalog/sites.yaml")
+    probe.add_argument("--catalog", type=Path, help="path to sites.yaml")
+    probe.add_argument("--wait-ms", type=int, default=2500, help="ms to wait after load")
+    probe.add_argument("--param", action="append", default=[], help="KEY=VALUE sample param")
+    probe.add_argument("--json", action="store_true", dest="as_json", help="print JSON output")
+    probe.add_argument("--out", type=Path, help="write JSON probe report to this file")
+
+    scaffold = commands.add_parser(
+        "scaffold",
+        help="generate a draft YAML recipe",
+        description="Create a validated draft YAML recipe (status: experimental) from a "
+        "catalog site ID or <site>.<endpoint> name, optionally probing live Chrome first.",
+    )
+    scaffold.add_argument("target", help="<site>.<endpoint> or catalog site id")
+    scaffold.add_argument("--catalog", type=Path, help="path to sites.yaml")
+    scaffold.add_argument("--url", help="page or JSON endpoint URL")
+    scaffold.add_argument("--matcher", help="override matcher.url_regex")
+    scaffold.add_argument("--session", help="session mode ('none' or 'profile:<name>')")
+    scaffold.add_argument("--param", action="append", default=[], help="KEY=VALUE sample param")
+    scaffold.add_argument(
+        "--probe", action="store_true", help="probe the URL in Chrome first to infer matcher/expect"
+    )
+    scaffold.add_argument("--wait-ms", type=int, default=2500, help="probe wait time in ms")
+    scaffold.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("recipes_staging"),
+        help="output recipes directory (default: recipes_staging)",
+    )
+    scaffold.add_argument("--overwrite", action="store_true", help="overwrite an existing file")
+
+    promote = commands.add_parser(
+        "promote",
+        help="run N consecutive live checks and promote a recipe to stable",
+        description="Verify a recipe by running its live check N times in a row (default 5); "
+        "only if every run passes, mark status: stable (and optionally bundle it).",
+    )
+    promote.add_argument("name", help="recipe name (<site>.<endpoint>)")
+    promote.add_argument(
+        "--runs", type=int, default=5, help="consecutive passes required (default 5)"
+    )
+    promote.add_argument("--dest-dir", type=Path, help="destination recipes directory")
+    promote.add_argument(
+        "--bundle",
+        action="store_true",
+        help="install the promoted recipe into the bundled recipes directory",
+    )
+    promote.add_argument("--catalog", type=Path, help="path to sites.yaml to update status")
+    _add_common(promote)
     return parser
 
 
@@ -274,6 +342,135 @@ def _login_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_optional_catalog(path: Path | None):
+    if path is not None:
+        return load_catalog(path)
+    default_path = default_catalog_path()
+    return load_catalog(default_path) if default_path.is_file() else None
+
+
+def _probe_command(args: argparse.Namespace) -> int:
+    try:
+        if args.wait_ms < 0:
+            raise PipelineError("--wait-ms must be at least 0")
+        catalog = _load_optional_catalog(args.catalog)
+        params = parse_kv_params(args.param)
+        target_url, _ = resolve_probe_url(args.target, catalog=catalog, params=params)
+        report = asyncio.run(probe_target(target_url, wait_ms=args.wait_ms))
+    except PipelineError as exc:
+        code = 3 if "Chrome could not be started" in str(exc) else 2
+        print(f"error: {exc}", file=sys.stderr)
+        return code
+
+    payload = report.to_dict()
+    if args.out is not None:
+        try:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(payload, indent=2) + "\n")
+        except OSError as exc:
+            print(f"error: cannot write {args.out}: {exc}", file=sys.stderr)
+            return 2
+    if args.as_json:
+        print(json.dumps(payload, indent=2))
+        return 1 if report.blocked else 0
+
+    print(
+        f"Probed {report.target_url} "
+        f"(document_status={report.document_status}, blocked={report.blocked})"
+    )
+    if not report.candidates:
+        print("No non-noise 2xx JSON responses captured.")
+    else:
+        print(f"Found {len(report.candidates)} candidate JSON response(s):")
+        for idx, hit in enumerate(report.candidates, start=1):
+            keys = ", ".join(hit.keys[:6]) if hit.keys else "-"
+            print(
+                f"  {idx}. [{hit.status} {hit.resource_type}] {hit.url}\n"
+                f"     shape={hit.shape} keys=[{keys}]\n"
+                f"     suggested url_regex: {hit.suggested_regex}"
+            )
+    return 1 if report.blocked else 0
+
+
+def _scaffold_command(args: argparse.Namespace) -> int:
+    try:
+        if args.wait_ms < 0:
+            raise PipelineError("--wait-ms must be at least 0")
+        catalog = _load_optional_catalog(args.catalog)
+        params = parse_kv_params(args.param)
+        report = None
+        if args.probe:
+            probe_url, _ = resolve_probe_url(
+                args.target,
+                catalog=catalog,
+                params=params,
+                url_override=args.url,
+            )
+            report = asyncio.run(probe_target(probe_url, wait_ms=args.wait_ms))
+        path, recipe = scaffold_recipe(
+            args.target,
+            out_dir=args.out_dir,
+            catalog=catalog,
+            url=args.url,
+            url_regex=args.matcher,
+            session=args.session,
+            params=params,
+            probe_report=report,
+            overwrite=args.overwrite,
+        )
+    except PipelineError as exc:
+        code = 3 if "Chrome could not be started" in str(exc) else 2
+        print(f"error: {exc}", file=sys.stderr)
+        return code
+
+    print(f"Scaffolded {recipe.name} ({recipe.status}) -> {path}")
+    print(f"  matcher: {recipe.matcher.url_regex}")
+    print(
+        f"  next: uv run api-everything promote {recipe.name} "
+        f"--recipes-dir {shlex.quote(str(args.out_dir))}"
+    )
+    return 0
+
+
+def _promote_command(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    dest_dir = bundled_recipes_dir() if args.bundle else args.dest_dir
+    default_cat = default_catalog_path()
+    catalog_path = args.catalog or (
+        default_cat if args.bundle and default_cat.is_file() else None
+    )
+    try:
+        target_path, results = asyncio.run(
+            promote_recipe(
+                args.name,
+                config=config,
+                recipes_dir=args.recipes_dir,
+                dest_dir=dest_dir,
+                runs=args.runs,
+                catalog_path=catalog_path,
+            )
+        )
+    except PipelineError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except RunError as exc:
+        print(f"cannot run checks: {exc.message}", file=sys.stderr)
+        return 3
+
+    for idx, res in enumerate(results, start=1):
+        mark = "PASS" if res.ok else "FAIL"
+        print(f"[{idx}/{args.runs}] {mark}  {res.recipe}  ({res.duration_ms}ms)  {res.detail}")
+    if len(results) < args.runs or any(not r.ok for r in results):
+        print(f"Promotion refused for {args.name}: did not pass {args.runs}/{args.runs} runs.")
+        return 1
+    print(f"Promoted {args.name} -> status: stable ({target_path})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -282,6 +479,9 @@ def main(argv: list[str] | None = None) -> int:
         "serve": _serve,
         "check": _check_command,
         "login": _login_command,
+        "probe": _probe_command,
+        "scaffold": _scaffold_command,
+        "promote": _promote_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)
