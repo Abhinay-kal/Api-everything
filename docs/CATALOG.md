@@ -1,6 +1,6 @@
 # Developer Target Catalog (100 Sites)
 
-Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **100** (`stable`: 51, `experimental`: 2, `candidate`: 39, `blocked`: 8).
+Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **100** (`stable`: 50, `experimental`: 3, `candidate`: 39, `blocked`: 8).
 
 Use the built-in pipeline to turn any site into a verified recipe:
 
@@ -67,7 +67,7 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 53 | `bugzilla` | Mozilla Bugzilla | code-hosting | `stable` | `json_endpoint` | `bugzilla.bugs` | Firefox and Gecko issue tracker REST JSON. |
 | 54 | `chromium_bugs` | Chromium Issue Tracker | code-hosting | `candidate` | `xhr` | `chromium_bugs.issues` (planned) | Blink/V8/Chrome bug tracker internal XHR responses. |
 | 55 | `deps_dev` | Google deps.dev | code-hosting | `stable` | `json_endpoint` | `deps_dev.package` | npm package identity and available versions via Google deps.dev. |
-| 56 | `ecosystems` | Ecosyste.ms | code-hosting | `stable` | `json_endpoint` | `ecosystems.package` | Aggregated cross-registry package metadata and repo links. |
+| 56 | `ecosystems` | Ecosyste.ms | code-hosting | `experimental` | `json_endpoint` | `ecosystems.package` | Returned HTTP 402 (Payment Required) on live check --all; kept experimental. |
 | 57 | `libraries_io` | Libraries.io | code-hosting | `candidate` | `unknown` | `libraries_io.search` (planned) | Cross-ecosystem package discovery and dependent counts. |
 | 58 | `ossinsight` | OSSInsight | code-hosting | `candidate` | `xhr` | `ossinsight.trending` (planned) | OSSInsight live analytics service scheduled for deprecation (Dec 2026); kept out of stable until a supported endpoint exists. |
 | 59 | `dockerhub` | Docker Hub | cloud-devops | `blocked` | `xhr` | `dockerhub.search` (planned) | hub.docker.com/search returned HTTP 403 block page to automated Chrome when probed. |

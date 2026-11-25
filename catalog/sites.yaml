@@ -622,11 +622,11 @@ sites:
   endpoint: package
   session: none
   capture_mode: json_endpoint
-  status: stable
+  status: experimental
   recipe: ecosystems.package
   sample_params:
     pkg: vite
-  notes: Aggregated cross-registry package metadata and repo links.
+  notes: Returned HTTP 402 (Payment Required) on live check --all; kept experimental.
 - id: libraries_io
   name: Libraries.io
   category: code-hosting

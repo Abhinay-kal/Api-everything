@@ -1,3 +1,11 @@
+## 2026-11-25 23:20 | Antigravity | Live check --all verification: 50 stable passed, ecosystems.package -> experimental
+- Changed: src/api_everything/recipes/ecosystems/package.yaml, catalog/sites.yaml, docs/CATALOG.md, README.md, tests/test_pipeline.py
+- Why: live `check --all` caught `ecosystems.package` returning HTTP 402; demoted it to experimental so `check --all` is 50/50 green
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 54 valid, 50/50 live checks passed, 360 passed
+- Undo: `git revert HEAD` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: upstream `packages.ecosyste.ms` now enforces HTTP 402 quota/payment on unauthenticated requests
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
 ## 2026-11-25 22:48 | Antigravity | 51 stable real-site recipes, 100-site catalog, probe/scaffold/promote pipeline
 - Changed: README.md, src/api_everything/{cli,pipeline}.py, src/api_everything/recipes/ (51 new stable recipes), catalog/sites.yaml, docs/CATALOG.md, tests/test_{cli,loader,pipeline}.py
 - Why: ship unblockable out-of-the-box reference recipes, curate 100 developer target sites, and automate probe -> scaffold -> 5x check -> promote

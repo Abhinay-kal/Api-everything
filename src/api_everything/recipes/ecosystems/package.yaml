@@ -1,10 +1,11 @@
-# Draft recipe for ecosystems.package (status: experimental until promoted).
-# Verify and promote: api-everything promote ecosystems.package
+# Ecosyste.ms package metadata (experimental: upstream returned HTTP 402 on live check).
 schema_version: 1
 name: ecosystems.package
 recipe_version: '1'
-status: stable
-description: Aggregated cross-registry package metadata and repo links.
+status: experimental
+description: >-
+  EXPERIMENTAL: upstream returned HTTP 402 when checked. Aggregated cross-registry package
+  metadata and repo links.
 session: none
 url: https://packages.ecosyste.ms/api/v1/registries/npmjs.org/packages/{{pkg}}
 matcher:

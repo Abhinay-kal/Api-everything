@@ -56,8 +56,9 @@ def test_the_site_catalog_has_100_unique_sites_and_matches_bundled_recipes():
     assert catalog_stable_recipes == bundled_non_local_stable
 
     experimental_in_catalog = [s for s in catalog.sites if s.status == "experimental"]
-    assert {e.recipe for e in experimental_in_catalog} == {"reddit.search", "quora.answers"}
+    assert {"reddit.search", "quora.answers"} <= {e.recipe for e in experimental_in_catalog}
     for entry in experimental_in_catalog:
+        assert entry.recipe in bundled
         assert bundled[entry.recipe].status == "experimental"
 
 
