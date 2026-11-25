@@ -1,3 +1,11 @@
+## 2026-11-25 22:48 | Antigravity | 51 stable real-site recipes, 100-site catalog, probe/scaffold/promote pipeline
+- Changed: README.md, src/api_everything/{cli,pipeline}.py, src/api_everything/recipes/ (51 new stable recipes), catalog/sites.yaml, docs/CATALOG.md, tests/test_{cli,loader,pipeline}.py
+- Why: ship unblockable out-of-the-box reference recipes, curate 100 developer target sites, and automate probe -> scaffold -> 5x check -> promote
+- Verify: `uv run ruff check && uv run api-everything validate && uv run pytest -q` -> lint clean, 54 recipes valid, 360 passed; 5x live checks passed on all 51 stable recipes; CodeRabbit reviewed src/api_everything
+- Undo: `git switch main` and delete `feature/reference-recipes-and-pipeline` (pre-existing `* 2.*` files untouched)
+- Risks/unknown: 38 catalog sites remain `candidate` and 8 `blocked`; upstream third-party endpoints can rate-limit or change schemas over time
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-15 23:40 | Claude Code | Follow-up: quiet-machine benchmark option, clean-install and clean-clone checks, PRD audit
 - Changed: bench/ (--wait-for-quiet judged by CPU busy %, tests/test_bench_harness.py), bench/README.md (two more not-quiet runs, onboarding results), docs/PRD.md (audited against the code: marked unbuilt items headed, GraphQL operation matcher, --debug-capture, per-recipe deadline), README (cron and launchd examples), ROADMAP.md
 - Why: you asked to re-measure when quiet and to keep working; the machine never got quiet, so I made the benchmark able to wait for it and verified what could be verified without it
