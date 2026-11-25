@@ -1,0 +1,17 @@
+# Draft recipe for himalayas.jobs (status: experimental until promoted).
+# Verify and promote: api-everything promote himalayas.jobs
+schema_version: 1
+name: himalayas.jobs
+recipe_version: '1'
+status: stable
+description: Remote tech jobs with timezone, seniority, and compensation metadata.
+session: none
+url: https://himalayas.app/jobs/api?limit=20
+matcher:
+  url_regex: himalayas\.app/jobs/api(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.jobs
+    non_empty: true
+    type: list

@@ -1,0 +1,27 @@
+# Draft recipe for packagist.search (status: experimental until promoted).
+# Verify and promote: api-everything promote packagist.search
+schema_version: 1
+name: packagist.search
+recipe_version: '1'
+status: stable
+description: PHP Composer package registry search JSON.
+session: none
+url: https://packagist.org/search.json?q={{q}}
+matcher:
+  url_regex: packagist\.org/search\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list
+  - path: $.results[*].name
+    non_empty: true
+    type: string
+  params:
+    q: laravel
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for packagist.search.

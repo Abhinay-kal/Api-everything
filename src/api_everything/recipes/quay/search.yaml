@@ -1,0 +1,27 @@
+# Draft recipe for quay.search (status: experimental until promoted).
+# Verify and promote: api-everything promote quay.search
+schema_version: 1
+name: quay.search
+recipe_version: '1'
+status: stable
+description: Red Hat Quay container repository search JSON.
+session: none
+url: https://quay.io/api/v1/find/repositories?query={{q}}
+matcher:
+  url_regex: quay\.io/api/v1/find/repositories(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list
+  - path: $.results[*].title
+    non_empty: true
+    type: string
+  params:
+    q: prometheus
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for quay.search.

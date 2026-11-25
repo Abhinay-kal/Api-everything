@@ -1,0 +1,27 @@
+# Draft recipe for rubygems.search (status: experimental until promoted).
+# Verify and promote: api-everything promote rubygems.search
+schema_version: 1
+name: rubygems.search
+recipe_version: '1'
+status: stable
+description: Ruby gem search, versions, and reverse dependency counts.
+session: none
+url: https://rubygems.org/api/v1/search.json?query={{q}}
+matcher:
+  url_regex: rubygems\.org/api/v1/search\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string
+  params:
+    q: rails
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for rubygems.search.

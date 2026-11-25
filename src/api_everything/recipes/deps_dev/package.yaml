@@ -1,0 +1,23 @@
+# Fetch npm package identity and available versions via Google deps.dev.
+schema_version: 1
+name: deps_dev.package
+recipe_version: '1'
+status: stable
+description: Return npm package identity and available versions via Google deps.dev.
+session: none
+url: https://api.deps.dev/v3/systems/npm/packages/{{pkg}}
+matcher:
+  url_regex: api\.deps\.dev/v3/systems/npm/packages/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list
+  params:
+    pkg: express
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for deps_dev.package.

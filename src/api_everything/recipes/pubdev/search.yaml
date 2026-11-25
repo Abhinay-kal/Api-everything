@@ -1,0 +1,24 @@
+# Draft recipe for pubdev.search (status: experimental until promoted).
+# Verify and promote: api-everything promote pubdev.search
+schema_version: 1
+name: pubdev.search
+recipe_version: '1'
+status: stable
+description: Dart and Flutter package search and pub points.
+session: none
+url: https://pub.dev/api/search?q={{q}}
+matcher:
+  url_regex: pub\.dev/api/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.packages
+    non_empty: true
+    type: list
+  params:
+    q: riverpod
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for pubdev.search.

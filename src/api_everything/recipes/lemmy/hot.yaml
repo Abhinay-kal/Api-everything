@@ -1,0 +1,17 @@
+# Draft recipe for lemmy.hot (status: experimental until promoted).
+# Verify and promote: api-everything promote lemmy.hot
+schema_version: 1
+name: lemmy.hot
+recipe_version: '1'
+status: stable
+description: Federated programming forum posts and discussion counts.
+session: none
+url: https://programming.dev/api/v3/post/list?sort=Hot&limit=20
+matcher:
+  url_regex: programming\.dev/api/v3/post/list(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.posts
+    non_empty: true
+    type: list

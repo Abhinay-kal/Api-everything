@@ -1,0 +1,24 @@
+# Draft recipe for crates.search (status: experimental until promoted).
+# Verify and promote: api-everything promote crates.search
+schema_version: 1
+name: crates.search
+recipe_version: '1'
+status: stable
+description: Rust crate search and download stats via Ember XHR calls.
+session: none
+url: https://crates.io/search?q={{q}}
+matcher:
+  url_regex: crates\.io/api/v1/crates(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.crates
+    non_empty: true
+    type: list
+  params:
+    q: tokio
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for crates.search.

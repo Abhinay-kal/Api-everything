@@ -1,0 +1,17 @@
+# Draft recipe for vercel_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote vercel_status.summary
+schema_version: 1
+name: vercel_status.summary
+recipe_version: '1'
+status: stable
+description: Vercel builds, edge network, and serverless incident feed.
+session: none
+url: https://www.vercel-status.com/api/v2/summary.json
+matcher:
+  url_regex: www\.vercel\-status\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

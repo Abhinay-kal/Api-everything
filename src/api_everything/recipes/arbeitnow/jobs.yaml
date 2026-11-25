@@ -1,0 +1,20 @@
+# Draft recipe for arbeitnow.jobs (status: experimental until promoted).
+# Verify and promote: api-everything promote arbeitnow.jobs
+schema_version: 1
+name: arbeitnow.jobs
+recipe_version: '1'
+status: stable
+description: European and remote engineering job board JSON.
+session: none
+url: https://www.arbeitnow.com/api/job-board-api
+matcher:
+  url_regex: www\.arbeitnow\.com/api/job\-board\-api(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list
+  - path: $.data[*].title
+    non_empty: true
+    type: string

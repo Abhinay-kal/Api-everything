@@ -1,0 +1,17 @@
+# Draft recipe for w3c.specs (status: experimental until promoted).
+# Verify and promote: api-everything promote w3c.specs
+schema_version: 1
+name: w3c.specs
+recipe_version: '1'
+status: stable
+description: W3C web standards catalog and specification status.
+session: none
+url: https://api.w3.org/specifications?items=20
+matcher:
+  url_regex: api\.w3\.org/specifications(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object

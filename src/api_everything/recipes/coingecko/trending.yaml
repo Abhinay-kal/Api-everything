@@ -1,0 +1,17 @@
+# Draft recipe for coingecko.trending (status: experimental until promoted).
+# Verify and promote: api-everything promote coingecko.trending
+schema_version: 1
+name: coingecko.trending
+recipe_version: '1'
+status: stable
+description: Trending crypto tokens, prices, and market cap ranks.
+session: none
+url: https://api.coingecko.com/api/v3/search/trending
+matcher:
+  url_regex: api\.coingecko\.com/api/v3/search/trending(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.coins
+    non_empty: true
+    type: list

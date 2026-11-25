@@ -1,0 +1,17 @@
+# Draft recipe for remoteok.jobs (status: experimental until promoted).
+# Verify and promote: api-everything promote remoteok.jobs
+schema_version: 1
+name: remoteok.jobs
+recipe_version: '1'
+status: stable
+description: Remote software engineering job listings with tags and salary ranges.
+session: none
+url: https://remoteok.com/api
+matcher:
+  url_regex: remoteok\.com/api(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list

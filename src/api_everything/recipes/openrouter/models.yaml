@@ -1,0 +1,20 @@
+# Draft recipe for openrouter.models (status: experimental until promoted).
+# Verify and promote: api-everything promote openrouter.models
+schema_version: 1
+name: openrouter.models
+recipe_version: '1'
+status: stable
+description: Live catalog of LLM pricing, context lengths, and provider routing.
+session: none
+url: https://openrouter.ai/api/v1/models
+matcher:
+  url_regex: openrouter\.ai/api/v1/models(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list
+  - path: $.data[*].id
+    non_empty: true
+    type: string

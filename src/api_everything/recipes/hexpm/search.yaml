@@ -1,0 +1,27 @@
+# Draft recipe for hexpm.search (status: experimental until promoted).
+# Verify and promote: api-everything promote hexpm.search
+schema_version: 1
+name: hexpm.search
+recipe_version: '1'
+status: stable
+description: Elixir and Erlang package registry JSON.
+session: none
+url: https://hex.pm/api/packages?search={{q}}
+matcher:
+  url_regex: hex\.pm/api/packages(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string
+  params:
+    q: phoenix
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for hexpm.search.

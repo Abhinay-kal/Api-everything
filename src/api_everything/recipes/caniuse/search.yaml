@@ -1,0 +1,24 @@
+# Draft recipe for caniuse.search (status: experimental until promoted).
+# Verify and promote: api-everything promote caniuse.search
+schema_version: 1
+name: caniuse.search
+recipe_version: '1'
+status: stable
+description: Browser support matrix data for web platform APIs.
+session: none
+url: https://caniuse.com/?search={{q}}
+matcher:
+  url_regex: caniuse\.com/process/query\.php(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.featureIds
+    non_empty: true
+    type: list
+  params:
+    q: popover
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for caniuse.search.

@@ -1,0 +1,17 @@
+# Draft recipe for npm_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote npm_status.summary
+schema_version: 1
+name: npm_status.summary
+recipe_version: '1'
+status: stable
+description: npm registry uptime and active incident status.
+session: none
+url: https://status.npmjs.org/api/v2/summary.json
+matcher:
+  url_regex: status\.npmjs\.org/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

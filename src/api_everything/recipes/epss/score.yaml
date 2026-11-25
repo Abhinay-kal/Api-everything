@@ -1,0 +1,24 @@
+# Draft recipe for epss.score (status: experimental until promoted).
+# Verify and promote: api-everything promote epss.score
+schema_version: 1
+name: epss.score
+recipe_version: '1'
+status: stable
+description: Exploit Prediction Scoring System probability and percentile per CVE.
+session: none
+url: https://api.first.org/data/v1/epss?cve={{cve}}
+matcher:
+  url_regex: api\.first\.org/data/v1/epss(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list
+  params:
+    cve: CVE-2024-3094
+params:
+  cve:
+    type: string
+    max_length: 200
+    description: Parameter cve for epss.score.

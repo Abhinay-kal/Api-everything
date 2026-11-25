@@ -1,0 +1,24 @@
+# Draft recipe for crossref.works (status: experimental until promoted).
+# Verify and promote: api-everything promote crossref.works
+schema_version: 1
+name: crossref.works
+recipe_version: '1'
+status: stable
+description: Scholarly DOI metadata, authors, publishers, and citation counts.
+session: none
+url: https://api.crossref.org/works?query={{q}}&rows=10
+matcher:
+  url_regex: api\.crossref\.org/works(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.status
+    non_empty: true
+    type: string
+  params:
+    q: reinforcement learning
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for crossref.works.

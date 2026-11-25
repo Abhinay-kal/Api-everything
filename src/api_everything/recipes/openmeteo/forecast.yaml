@@ -1,0 +1,17 @@
+# Draft recipe for openmeteo.forecast (status: experimental until promoted).
+# Verify and promote: api-everything promote openmeteo.forecast
+schema_version: 1
+name: openmeteo.forecast
+recipe_version: '1'
+status: stable
+description: Free weather forecast JSON for developer demos and pipelines.
+session: none
+url: https://api.open-meteo.com/v1/forecast?latitude=37.77&longitude=-122.41&current=temperature_2m
+matcher:
+  url_regex: api\.open\-meteo\.com/v1/forecast(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.timezone
+    non_empty: true
+    type: string

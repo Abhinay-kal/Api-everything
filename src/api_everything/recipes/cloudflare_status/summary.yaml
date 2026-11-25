@@ -1,0 +1,17 @@
+# Draft recipe for cloudflare_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote cloudflare_status.summary
+schema_version: 1
+name: cloudflare_status.summary
+recipe_version: '1'
+status: stable
+description: Cloudflare edge/DNS/Workers operational status and incidents.
+session: none
+url: https://www.cloudflarestatus.com/api/v2/summary.json
+matcher:
+  url_regex: www\.cloudflarestatus\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list
