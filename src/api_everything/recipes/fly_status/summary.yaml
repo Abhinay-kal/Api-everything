@@ -1,0 +1,17 @@
+# Draft recipe for fly_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote fly_status.summary
+schema_version: 1
+name: fly_status.summary
+recipe_version: '1'
+status: stable
+description: Fly.io edge compute operational status JSON.
+session: none
+url: https://status.flyio.net/api/v2/summary.json
+matcher:
+  url_regex: status\.flyio\.net/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

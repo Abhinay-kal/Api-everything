@@ -1,0 +1,27 @@
+# Draft recipe for hashicorp_releases.list (status: experimental until promoted).
+# Verify and promote: api-everything promote hashicorp_releases.list
+schema_version: 1
+name: hashicorp_releases.list
+recipe_version: '1'
+status: stable
+description: Official HashiCorp product release builds JSON.
+session: none
+url: https://api.releases.hashicorp.com/v1/releases/{{product}}?limit=5
+matcher:
+  url_regex: api\.releases\.hashicorp\.com/v1/releases/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string
+  params:
+    product: terraform
+params:
+  product:
+    type: string
+    max_length: 200
+    description: Parameter product for hashicorp_releases.list.

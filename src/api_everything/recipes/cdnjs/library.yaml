@@ -1,0 +1,22 @@
+schema_version: 1
+name: cdnjs.library
+recipe_version: '1'
+status: stable
+description: Fetch metadata and asset files for a library on cdnjs.
+session: none
+url: https://api.cdnjs.com/libraries/{{lib}}
+matcher:
+  url_regex: api\.cdnjs\.com/libraries/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    lib: react
+  expect:
+  - path: $.name
+    non_empty: true
+    type: string
+params:
+  lib:
+    type: string
+    max_length: 100
+    description: Library name.

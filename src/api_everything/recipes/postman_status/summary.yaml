@@ -1,0 +1,17 @@
+# Draft recipe for postman_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote postman_status.summary
+schema_version: 1
+name: postman_status.summary
+recipe_version: '1'
+status: stable
+description: Postman API platform operational status JSON.
+session: none
+url: https://status.postman.com/api/v2/summary.json
+matcher:
+  url_regex: status\.postman\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

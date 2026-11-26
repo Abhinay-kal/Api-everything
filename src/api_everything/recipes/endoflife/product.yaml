@@ -1,0 +1,24 @@
+# Draft recipe for endoflife.product (status: experimental until promoted).
+# Verify and promote: api-everything promote endoflife.product
+schema_version: 1
+name: endoflife.product
+recipe_version: '1'
+status: stable
+description: Release and end-of-life dates JSON via endoflife.date.
+session: none
+url: https://endoflife.date/api/{{product}}.json
+matcher:
+  url_regex: endoflife\.date/api/[^/?#]+\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  params:
+    product: python
+params:
+  product:
+    type: string
+    max_length: 200
+    description: Parameter product for endoflife.product.

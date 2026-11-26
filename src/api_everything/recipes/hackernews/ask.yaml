@@ -1,0 +1,18 @@
+schema_version: 1
+name: hackernews.ask
+recipe_version: '1'
+status: stable
+description: Fetch recent Ask HN stories via Algolia JSON.
+session: none
+url: https://hn.algolia.com/api/v1/search?tags=ask_hn
+matcher:
+  url_regex: hn\.algolia\.com/api/v1/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.hits
+    non_empty: true
+    type: list
+  - path: $.hits[*].title
+    non_empty: true
+    type: string

@@ -1,0 +1,25 @@
+schema_version: 1
+name: huggingface.datasets
+recipe_version: '1'
+status: stable
+description: Search Hugging Face datasets via public JSON API.
+session: none
+url: https://huggingface.co/api/datasets?search={{q}}&limit=10
+matcher:
+  url_regex: huggingface\.co/api/datasets(\?|$)
+collect: first
+check:
+  params:
+    q: squad
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    non_empty: true
+    type: string
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Dataset search query.

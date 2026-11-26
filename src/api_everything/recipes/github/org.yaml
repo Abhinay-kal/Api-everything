@@ -1,0 +1,22 @@
+schema_version: 1
+name: github.org
+recipe_version: '1'
+status: stable
+description: Fetch public GitHub organization metadata.
+session: none
+url: https://api.github.com/orgs/{{org}}
+matcher:
+  url_regex: api\.github\.com/orgs/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    org: python
+  expect:
+  - path: $.login
+    non_empty: true
+    type: string
+params:
+  org:
+    type: string
+    max_length: 100
+    description: GitHub org name.

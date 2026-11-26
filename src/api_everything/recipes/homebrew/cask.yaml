@@ -1,0 +1,22 @@
+schema_version: 1
+name: homebrew.cask
+recipe_version: '1'
+status: stable
+description: Fetch Homebrew Cask metadata and artifacts JSON.
+session: none
+url: https://formulae.brew.sh/api/cask/{{cask}}.json
+matcher:
+  url_regex: formulae\.brew\.sh/api/cask/[^/?#]+\.json(\?|$)
+collect: first
+check:
+  params:
+    cask: visual-studio-code
+  expect:
+  - path: $.token
+    non_empty: true
+    type: string
+params:
+  cask:
+    type: string
+    max_length: 100
+    description: Homebrew cask token.

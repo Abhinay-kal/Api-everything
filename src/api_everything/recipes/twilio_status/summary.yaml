@@ -1,0 +1,17 @@
+# Draft recipe for twilio_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote twilio_status.summary
+schema_version: 1
+name: twilio_status.summary
+recipe_version: '1'
+status: stable
+description: Twilio communications API operational status JSON.
+session: none
+url: https://status.twilio.com/api/v2/summary.json
+matcher:
+  url_regex: status\.twilio\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

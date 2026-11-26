@@ -1,0 +1,17 @@
+# Draft recipe for openfda.events (status: experimental until promoted).
+# Verify and promote: api-everything promote openfda.events
+schema_version: 1
+name: openfda.events
+recipe_version: '1'
+status: stable
+description: FDA adverse drug event reports JSON.
+session: none
+url: https://api.fda.gov/drug/event.json?limit=5
+matcher:
+  url_regex: api\.fda\.gov/drug/event\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list

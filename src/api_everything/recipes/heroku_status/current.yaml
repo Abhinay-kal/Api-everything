@@ -1,0 +1,17 @@
+# Draft recipe for heroku_status.current (status: experimental until promoted).
+# Verify and promote: api-everything promote heroku_status.current
+schema_version: 1
+name: heroku_status.current
+recipe_version: '1'
+status: stable
+description: Heroku platform operational status JSON.
+session: none
+url: https://status.heroku.com/api/v4/current-status
+matcher:
+  url_regex: status\.heroku\.com/api/v4/current\-status(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.status
+    non_empty: true
+    type: list

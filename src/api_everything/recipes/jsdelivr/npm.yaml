@@ -1,0 +1,24 @@
+# Draft recipe for jsdelivr.npm (status: experimental until promoted).
+# Verify and promote: api-everything promote jsdelivr.npm
+schema_version: 1
+name: jsdelivr.npm
+recipe_version: '1'
+status: stable
+description: jsDelivr npm package versions and tags JSON.
+session: none
+url: https://data.jsdelivr.com/v1/packages/npm/{{pkg}}
+matcher:
+  url_regex: data\.jsdelivr\.com/v1/packages/npm/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list
+  params:
+    pkg: react
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for jsdelivr.npm.

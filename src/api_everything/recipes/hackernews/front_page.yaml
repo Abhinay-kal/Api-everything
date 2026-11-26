@@ -1,0 +1,18 @@
+schema_version: 1
+name: hackernews.front_page
+recipe_version: '1'
+status: stable
+description: Fetch current Hacker News front-page stories via Algolia JSON.
+session: none
+url: https://hn.algolia.com/api/v1/search?tags=front_page
+matcher:
+  url_regex: hn\.algolia\.com/api/v1/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.hits
+    non_empty: true
+    type: list
+  - path: $.hits[*].title
+    non_empty: true
+    type: string

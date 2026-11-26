@@ -1,0 +1,22 @@
+schema_version: 1
+name: github.user
+recipe_version: '1'
+status: stable
+description: Fetch public GitHub user profile metadata.
+session: none
+url: https://api.github.com/users/{{user}}
+matcher:
+  url_regex: api\.github\.com/users/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    user: torvalds
+  expect:
+  - path: $.login
+    non_empty: true
+    type: string
+params:
+  user:
+    type: string
+    max_length: 100
+    description: GitHub username.

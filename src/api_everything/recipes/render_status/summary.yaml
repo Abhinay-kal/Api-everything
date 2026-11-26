@@ -1,0 +1,17 @@
+# Draft recipe for render_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote render_status.summary
+schema_version: 1
+name: render_status.summary
+recipe_version: '1'
+status: stable
+description: Render cloud platform operational status JSON.
+session: none
+url: https://status.render.com/api/v2/summary.json
+matcher:
+  url_regex: status\.render\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

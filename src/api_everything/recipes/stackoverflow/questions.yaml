@@ -1,0 +1,18 @@
+schema_version: 1
+name: stackoverflow.questions
+recipe_version: '1'
+status: stable
+description: Fetch hot questions on Stack Overflow via Stack Exchange API.
+session: none
+url: https://api.stackexchange.com/2.3/questions?order=desc&sort=hot&site=stackoverflow&pagesize=15
+matcher:
+  url_regex: api\.stackexchange\.com/2\.3/questions(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].title
+    non_empty: true
+    type: string

@@ -1,0 +1,24 @@
+# Draft recipe for hackage.versions (status: experimental until promoted).
+# Verify and promote: api-everything promote hackage.versions
+schema_version: 1
+name: hackage.versions
+recipe_version: '1'
+status: stable
+description: Haskell Hackage preferred package versions JSON.
+session: none
+url: https://hackage.haskell.org/package/{{pkg}}/preferred.json
+matcher:
+  url_regex: hackage\.haskell\.org/package/[^/?#]+/preferred\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object
+  params:
+    pkg: aeson
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for hackage.versions.

@@ -1,0 +1,20 @@
+# Draft recipe for gcp_status.incidents (status: experimental until promoted).
+# Verify and promote: api-everything promote gcp_status.incidents
+schema_version: 1
+name: gcp_status.incidents
+recipe_version: '1'
+status: stable
+description: Google Cloud Platform incident history JSON.
+session: none
+url: https://status.cloud.google.com/incidents.json
+matcher:
+  url_regex: status\.cloud\.google\.com/incidents\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    non_empty: true
+    type: string

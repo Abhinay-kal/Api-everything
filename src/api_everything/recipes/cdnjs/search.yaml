@@ -1,0 +1,27 @@
+# Draft recipe for cdnjs.search (status: experimental until promoted).
+# Verify and promote: api-everything promote cdnjs.search
+schema_version: 1
+name: cdnjs.search
+recipe_version: '1'
+status: stable
+description: cdnjs frontend library search JSON.
+session: none
+url: https://api.cdnjs.com/libraries?search={{q}}&limit=10
+matcher:
+  url_regex: api\.cdnjs\.com/libraries(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list
+  - path: $.results[*].name
+    non_empty: true
+    type: string
+  params:
+    q: react
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for cdnjs.search.

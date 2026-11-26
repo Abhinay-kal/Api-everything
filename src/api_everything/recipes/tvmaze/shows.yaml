@@ -1,0 +1,24 @@
+# Draft recipe for tvmaze.shows (status: experimental until promoted).
+# Verify and promote: api-everything promote tvmaze.shows
+schema_version: 1
+name: tvmaze.shows
+recipe_version: '1'
+status: stable
+description: TV show search JSON for demo apps.
+session: none
+url: https://api.tvmaze.com/search/shows?q={{q}}
+matcher:
+  url_regex: api\.tvmaze\.com/search/shows(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  params:
+    q: silicon valley
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for tvmaze.shows.

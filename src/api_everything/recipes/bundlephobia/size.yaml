@@ -1,0 +1,24 @@
+# Draft recipe for bundlephobia.size (status: experimental until promoted).
+# Verify and promote: api-everything promote bundlephobia.size
+schema_version: 1
+name: bundlephobia.size
+recipe_version: '1'
+status: stable
+description: npm package bundle size and gzip cost JSON.
+session: none
+url: https://bundlephobia.com/api/size?package={{pkg}}
+matcher:
+  url_regex: bundlephobia\.com/api/size(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.assets
+    non_empty: true
+    type: list
+  params:
+    pkg: react
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for bundlephobia.size.

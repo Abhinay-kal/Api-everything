@@ -1,0 +1,15 @@
+schema_version: 1
+name: crates.summary
+recipe_version: '1'
+status: stable
+description: Fetch crates.io homepage summary (new crates, most downloaded, just updated).
+session: none
+url: https://crates.io/api/v1/summary
+matcher:
+  url_regex: crates\.io/api/v1/summary(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.most_downloaded
+    non_empty: true
+    type: list
