@@ -1,3 +1,11 @@
+## 2026-11-26 23:22 | Antigravity | Add opt-in Web Playground UI (`serve --ui` -> `/ui`) and README screenshot
+- Changed: `src/api_everything/ui.py` (new), `src/api_everything/{server,cli}.py`, `tests/test_{server,cli}.py`, `docs/playground.png` (new), `README.md`
+- Why: let developers visually browse recipes, run them with auto-generated forms, inspect JSON output, and view `/metrics` health
+- Verify: `ruff check` clean; `pytest tests/test_server.py tests/test_cli.py tests/test_metrics.py tests/test_docs.py -q` -> 62 passed; live `serve --ui` tested with `hackernews.search` (`HTTP 200`, `1788 ms`) and captured in `docs/playground.png`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: full browser suite (`scripts/check full`) not run; `/ui` only active when `--ui` is passed
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-26 23:18 | Antigravity | Update demo.tape and demo.gif to show uvx probe, serve, and hackernews.search
 - Changed: `docs/demo.tape`, `docs/demo.gif` (1000x520, 14.13s, 83 KB)
 - Why: replace illustrative `hn.search` with real bundled `hackernews.search` recipe and `uvx` zero-clone flow

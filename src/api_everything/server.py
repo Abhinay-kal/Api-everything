@@ -36,7 +36,7 @@ from typing import Any
 
 import psutil
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from api_everything import __version__
 from api_everything.config import Config
@@ -46,6 +46,7 @@ from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.runlog import log_run
+from api_everything.ui import PLAYGROUND_HTML
 
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # A JSON body of parameters is tiny; anything bigger is a mistake or an attack.
@@ -191,7 +192,12 @@ def _summary(recipe) -> dict[str, Any]:
 
 
 def create_app(
-    config: Config, recipes: LoadedRecipes, *, pool: Pool | None = None, docs: bool = False
+    config: Config,
+    recipes: LoadedRecipes,
+    *,
+    pool: Pool | None = None,
+    docs: bool = False,
+    ui: bool = False,
 ) -> FastAPI:
     pool = pool or Pool(config)
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
@@ -228,7 +234,7 @@ def create_app(
                     "this server only answers requests addressed to localhost or 127.0.0.1",
                     403,
                 )
-        elif not hmac.compare_digest(
+        elif not (ui and request.url.path == "/ui") and not hmac.compare_digest(
             _bearer(request).encode(), token.get_secret_value().encode()
         ):
             return _error(
@@ -242,6 +248,12 @@ def create_app(
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    if ui:
+
+        @app.get("/ui", include_in_schema=False)
+        async def playground_ui() -> HTMLResponse:
+            return HTMLResponse(PLAYGROUND_HTML)
 
     @app.get("/metrics")
     async def metrics() -> PlainTextResponse:

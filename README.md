@@ -75,7 +75,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
-| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (pass `--docs` for interactive Swagger UI at `/docs`) |
+| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (`--ui` for Playground at `/ui`, `--docs` for Swagger UI at `/docs`) |
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
@@ -91,6 +91,16 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Settings live in an optional
 `api-everything.yaml` (see `api-everything.example.yaml`).
+
+### Web Playground (`--ui`)
+
+Start the daemon with `--ui` to browse all bundled recipes, test parameters with auto-generated forms, copy `curl` commands, and inspect `/metrics` health locally at `http://127.0.0.1:8750/ui` (off by default):
+
+```bash
+uvx api-everything serve --ui
+```
+
+![Api-everything Web Playground UI](docs/playground.png)
 
 ## Why Not X?
 

@@ -73,13 +73,13 @@ class StubPool:
         return {"lanes": {}, "runs": {"total": 0, "by_outcome": {}}, "latency_ms": {}}
 
 
-def build(recipes=None, *, token=None, hooks_dir=None, docs=False):
+def build(recipes=None, *, token=None, hooks_dir=None, docs=False, ui=False):
     loaded = LoadedRecipes()
     for r in recipes or [recipe()]:
         loaded.recipes[r.name] = r
     config = Config(token=SecretStr(token) if token else None, hooks_dir=hooks_dir)
     pool = StubPool()
-    app = create_app(config, loaded, pool=pool, docs=docs)
+    app = create_app(config, loaded, pool=pool, docs=docs, ui=ui)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
     return client, pool, app
 
@@ -274,6 +274,27 @@ async def test_api_docs_are_exposed_when_opted_in():
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert (await client.get(path)).status_code == 200
     assert (await client.get("/openapi.json")).json()["info"]["title"] == "Api-everything"
+
+
+async def test_no_ui_is_exposed_by_default():
+    client, _, _ = build()
+    assert (await client.get("/ui")).status_code == 404
+
+
+async def test_ui_is_exposed_when_opted_in():
+    client, _, _ = build(ui=True)
+    res = await client.get("/ui")
+    assert res.status_code == 200
+    assert "text/html" in res.headers["content-type"]
+    assert "Api-everything Playground" in res.text
+
+
+async def test_ui_shell_accessible_with_token_while_api_stays_protected():
+    client, _, _ = build(token=TOKEN, ui=True)
+    assert (await client.get("/ui")).status_code == 200
+    assert (await client.get("/v1/recipes")).status_code == 401
+    assert (await client.get("/metrics")).status_code == 401
+    assert (await client.get("/v1/recipes", headers=AUTH)).status_code == 200
 
 
 # --- recipes and stats ------------------------------------------------------------------

@@ -143,6 +143,21 @@ def test_serve_docs_flag_enables_api_docs(monkeypatch, capsys):
     assert "http://127.0.0.1:8750/docs" in capsys.readouterr().out
 
 
+def test_serve_ui_flag_enables_playground_ui(monkeypatch, capsys):
+    import api_everything.cli as cli
+
+    seen = {}
+
+    async def serve(app, config):
+        seen["routes"] = [getattr(r, "path", None) for r in app.routes]
+
+    monkeypatch.setattr(cli, "Pool", FakePool)
+    monkeypatch.setattr(cli, "serve_until_stopped", serve)
+    assert main(["serve", "--ui"]) == 0
+    assert "/ui" in seen["routes"]
+    assert "http://127.0.0.1:8750/ui" in capsys.readouterr().out
+
+
 def test_the_uvicorn_server_is_built_with_the_access_log_off(monkeypatch):
     import asyncio
 
