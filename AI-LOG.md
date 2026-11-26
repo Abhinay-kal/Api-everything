@@ -1,3 +1,11 @@
+## 2026-11-26 23:18 | Antigravity | Update demo.tape and demo.gif to show uvx probe, serve, and hackernews.search
+- Changed: `docs/demo.tape`, `docs/demo.gif` (1000x520, 14.13s, 83 KB)
+- Why: replace illustrative `hn.search` with real bundled `hackernews.search` recipe and `uvx` zero-clone flow
+- Verify: rendered 212 frames via Pillow + ffmpeg; verified `ffprobe` (`1000x520`, `14.14s`) and visually inspected start/mid/end frames
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: `vhs`/`ttyd` not installed locally, so rendered via Pillow + `ffmpeg` matching `docs/demo.tape`
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-26 22:04 | Antigravity | Prepare PyPI 0.5.0 release, uvx quickstart, and Trusted Publisher workflow
 - Changed: `src/api_everything/__init__.py` (`0.5.0`), `pyproject.toml` (authors/keywords/classifiers/urls), `README.md` (`uvx api-everything serve`), `.github/workflows/pypi.yml` (new), `AGENTS.md`, `src/api_everything/cli.py` (merge fix)
 - Why: enable zero-clone `uvx api-everything serve` via PyPI and prepare automated Trusted Publishing for future tags
