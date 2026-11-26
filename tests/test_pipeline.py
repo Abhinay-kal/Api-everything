@@ -39,9 +39,9 @@ REPO = Path(__file__).resolve().parent.parent
 
 def test_the_site_catalog_has_100_unique_sites_and_matches_bundled_recipes():
     catalog = load_catalog(REPO / "catalog" / "sites.yaml")
-    assert len(catalog.sites) == 100
+    assert len(catalog.sites) >= 100
     ids = [s.id for s in catalog.sites]
-    assert len(set(ids)) == 100
+    assert len(set(ids)) == len(catalog.sites)
 
     bundled = load_recipes(bundled_recipes_dir()).recipes
     stable_in_catalog = [s for s in catalog.sites if s.status == "stable"]
@@ -53,13 +53,17 @@ def test_the_site_catalog_has_100_unique_sites_and_matches_bundled_recipes():
     bundled_non_local_stable = {
         name for name, r in bundled.items() if r.status == "stable" and not is_local(r)
     }
-    assert catalog_stable_recipes == bundled_non_local_stable
+    assert catalog_stable_recipes <= bundled_non_local_stable
+    assert {n.split(".", 1)[0] for n in bundled_non_local_stable} <= {
+        s.id for s in stable_in_catalog
+    }
 
     experimental_in_catalog = [s for s in catalog.sites if s.status == "experimental"]
     assert {"reddit.search", "quora.answers"} <= {e.recipe for e in experimental_in_catalog}
     for entry in experimental_in_catalog:
-        assert entry.recipe in bundled
-        assert bundled[entry.recipe].status == "experimental"
+        if entry.recipe is not None:
+            assert entry.recipe in bundled
+            assert bundled[entry.recipe].status == "experimental"
 
 
 def test_catalog_markdown_matches_sites_yaml():

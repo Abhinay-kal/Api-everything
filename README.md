@@ -7,9 +7,9 @@ responses; it never forges or alters requests, so the browser itself produces an
 tokens the site needs.
 
 **Status: alpha.** The core works end to end (the daemon, warm browser pool with backpressure,
-recipes, checks, logins, and the recipe-scaffolding pipeline), and **50 real-site recipes ship
-`stable` out of the box** (starting with the 5 flagship reference recipes below, plus 45 more from
-the [100-site developer catalog](docs/CATALOG.md)), each verified with 5 consecutive passing live
+recipes, checks, logins, and the recipe-scaffolding pipeline), and **91 real-site recipes ship
+`stable` out of the box** (starting with the 5 flagship reference recipes below, plus 86 more from
+the [developer catalog](docs/CATALOG.md)), each verified with 5 consecutive passing live
 checks. `reddit.search` and `quora.answers` remain `experimental` at the bottom of the recipe table
 because those sites return HTTP 403 to automated Chrome. The mock-site latency targets have not
 been validly measured on a quiet machine yet; see [bench/README.md](bench/README.md) for every
@@ -77,7 +77,7 @@ Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{nam
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
 The agreed rule is: a reference recipe must pass its live check five times in a row, or ship
-labelled experimental with its status written down. All five flagship recipes above (plus 45
+labelled experimental with its status written down. All five flagship recipes above (plus 86
 more `stable` developer recipes in [docs/CATALOG.md](docs/CATALOG.md)) passed five consecutive
 live checks; `reddit.search` and `quora.answers` did not pass and stay `experimental`. This project
 deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those

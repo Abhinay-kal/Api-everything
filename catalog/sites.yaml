@@ -189,10 +189,10 @@ sites:
   endpoint: search
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: experimental
   sample_params:
     q: jackson
-  notes: Java/JVM artifact search on Maven Central.
+  notes: search.maven.org frequently exceeds 10s page timeout.
 - id: pkg_go_dev
   name: Go Modules (deps.dev)
   category: package-registries
@@ -200,7 +200,8 @@ sites:
   endpoint: package
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: pkg_go_dev.package
   sample_params:
     module: github.com/gin-gonic/gin
   notes: Go module versions, dependencies, and Scorecard metadata via deps.dev JSON.
@@ -223,32 +224,37 @@ sites:
   endpoint: package
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: conda_forge.package
   sample_params:
-    pkg: numpy
-  notes: Conda-forge builds, platforms, and version metadata.
+    pkg: click
+  notes: Conda-forge package metadata via Anaconda API (smaller packages stay under
+    5 MB).
 - id: jsr
   name: JSR Registry
   category: package-registries
-  url: https://jsr.io/packages?search={{q}}
+  url: https://api.jsr.io/packages?query={{q}}
   endpoint: search
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: stable
+  recipe: jsr.search
   sample_params:
-    q: hono
-  notes: Modern TypeScript/Deno/Node JSR registry search.
+    q: http
+  notes: Modern TypeScript/Deno/Node JSR package search JSON.
 - id: huggingface
   name: Hugging Face
   category: ai-ml
-  url: https://huggingface.co/models?search={{q}}
+  url: https://huggingface.co/api/models?search={{q}}&limit=10
   endpoint: models
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: stable
+  recipe: huggingface.models
   sample_params:
-    q: qwen
-  notes: Open-weight AI models, downloads, likes, and pipeline tags.
+    q: llama
+  notes: Open-weight AI models, likes, and trending scores via Hugging Face public
+    JSON API.
 - id: arxiv
   name: arXiv
   category: ai-ml
@@ -256,21 +262,21 @@ sites:
   endpoint: search
   session: none
   capture_mode: unknown
-  status: candidate
+  status: experimental
   sample_params:
     q: llm
-  notes: Preprint papers in CS, ML, math, and physics (Atom/XHR probe needed).
+  notes: export.arxiv.org returns Atom XML rather than JSON.
 - id: semanticscholar
   name: Semantic Scholar
   category: ai-ml
-  url: https://www.semanticscholar.org/search?q={{q}}
+  url: https://api.semanticscholar.org/graph/v1/paper/search?query={{q}}&limit=5
   endpoint: search
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: blocked
   sample_params:
-    q: transformers
-  notes: Academic paper citations, abstracts, and open-access PDFs via XHR.
+    q: llm
+  notes: api.semanticscholar.org returned HTTP 429 rate-limit block.
 - id: openreview
   name: OpenReview
   category: ai-ml
@@ -278,20 +284,21 @@ sites:
   endpoint: search
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: experimental
   sample_params:
     q: diffusion
-  notes: ML conference papers (ICLR/NeurIPS/ICML), scores, and peer reviews.
+  notes: api2.openreview.net search query endpoint returned HTTP 400.
 - id: hf_papers
   name: Hugging Face Daily Papers
   category: ai-ml
-  url: https://huggingface.co/papers
+  url: https://huggingface.co/api/daily_papers
   endpoint: daily
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hf_papers.daily
   sample_params: {}
-  notes: Daily trending AI/ML research papers curated on Hugging Face.
+  notes: Daily trending AI/ML research papers via Hugging Face public JSON API.
 - id: ollama
   name: Ollama Library
   category: ai-ml
@@ -299,10 +306,10 @@ sites:
   endpoint: search
   session: none
   capture_mode: unknown
-  status: candidate
+  status: experimental
   sample_params:
     q: llama
-  notes: Local LLM weights, quantization tags, and pull counts.
+  notes: ollama.com/search is server-rendered HTML with no JSON XHR.
 - id: replicate
   name: Replicate
   category: ai-ml
@@ -310,9 +317,9 @@ sites:
   endpoint: explore
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Hosted inference models, run counts, and schema definitions.
+  notes: replicate.com/explore only emits Remix manifest JSON, not model list API.
 - id: civitai
   name: Civitai
   category: ai-ml
@@ -332,10 +339,10 @@ sites:
   endpoint: datasets
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params:
     q: llm
-  notes: Public datasets, notebooks, and ML competition leaderboards.
+  notes: kaggle.com/datasets only emits feature-flag JSON on initial load.
 - id: openrouter
   name: OpenRouter Models
   category: ai-ml
@@ -354,9 +361,9 @@ sites:
   endpoint: leaderboard
   session: none
   capture_mode: xhr
-  status: candidate
+  status: blocked
   sample_params: {}
-  notes: Crowdsourced LLM Elo ratings and model rankings.
+  notes: lmarena.ai/leaderboard returned HTTP 403 block to automated Chrome.
 - id: wandb
   name: Weights & Biases
   category: ai-ml
@@ -364,9 +371,9 @@ sites:
   endpoint: feed
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Public ML engineering reports and experiment benchmarks.
+  notes: wandb.ai only emits cookie-consent JSON on initial load.
 - id: together
   name: Together AI
   category: ai-ml
@@ -374,9 +381,9 @@ sites:
   endpoint: models
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Hosted open-source model catalog and context specs.
+  notes: together.ai/models only emits cookie-consent JSON on initial load.
 - id: smith_langchain
   name: LangSmith Hub
   category: ai-ml
@@ -384,9 +391,9 @@ sites:
   endpoint: prompts
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Community LLM prompt templates and pull counts.
+  notes: smith.langchain.com/hub only emits status summary JSON on initial load.
 - id: lobsters
   name: Lobste.rs
   category: news-community
@@ -417,9 +424,9 @@ sites:
   endpoint: explore
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Engineering articles via Hashnode's GraphQL XHR feed.
+  notes: hashnode.com/explore only emits changelog JSON on initial load.
 - id: medium
   name: Medium
   category: news-community
@@ -450,7 +457,8 @@ sites:
   endpoint: sites
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: stackexchange.sites
   sample_params: {}
   notes: Directory of technical Q&A communities across Stack Exchange.
 - id: slashdot
@@ -460,9 +468,9 @@ sites:
   endpoint: feed
   session: none
   capture_mode: unknown
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Classic tech news headlines and discussion counts.
+  notes: slashdot.org is server-rendered HTML with no content JSON XHR.
 - id: infoq
   name: InfoQ
   category: news-community
@@ -470,9 +478,9 @@ sites:
   endpoint: news
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Software architecture news, QCon talks, and engineering trends.
+  notes: infoq.com/news is server-rendered HTML with no content JSON XHR.
 - id: producthunt
   name: Product Hunt
   category: news-community
@@ -501,9 +509,9 @@ sites:
   endpoint: feed
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Curated developer news feed via GraphQL XHR.
+  notes: app.daily.dev only emits boot config JSON when logged out.
 - id: bluesky
   name: Bluesky
   category: news-community
@@ -532,7 +540,8 @@ sites:
   endpoint: feed
   session: none
   capture_mode: xhr
-  status: candidate
+  status: stable
+  recipe: lesswrong.feed
   sample_params: {}
   notes: Technical rationality and AI alignment essays via GraphQL XHR.
 - id: gitlab
@@ -566,9 +575,9 @@ sites:
   endpoint: projects
   session: none
   capture_mode: unknown
-  status: candidate
+  status: blocked
   sample_params: {}
-  notes: Minimalist open-source projects, mailing lists, and builds.
+  notes: sr.ht/projects returned HTTP 502 Bad Gateway when probed.
 - id: launchpad
   name: Ubuntu Launchpad
   category: code-hosting
@@ -599,10 +608,10 @@ sites:
   endpoint: issues
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params:
     q: devtools
-  notes: Blink/V8/Chrome bug tracker internal XHR responses.
+  notes: issues.chromium.org only emits internal RPC metadata when probed.
 - id: deps_dev
   name: Google deps.dev
   category: code-hosting
@@ -634,10 +643,10 @@ sites:
   endpoint: search
   session: none
   capture_mode: unknown
-  status: candidate
+  status: blocked
   sample_params:
     q: fastapi
-  notes: Cross-ecosystem package discovery and dependent counts.
+  notes: libraries.io/search returned HTTP 403 block to automated Chrome.
 - id: ossinsight
   name: OSSInsight
   category: code-hosting
@@ -704,10 +713,10 @@ sites:
   endpoint: search
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: experimental
   sample_params:
     q: docker
-  notes: Ansible collections and automation roles search JSON.
+  notes: galaxy.ansible.com/api/v3 search did not return JSON in browser load.
 - id: github_status
   name: GitHub Status
   category: cloud-devops
@@ -766,13 +775,14 @@ sites:
 - id: cncf_landscape
   name: CNCF Landscape
   category: cloud-devops
-  url: https://landscape.cncf.io/
+  url: https://landscape.cncf.io/data/base.json
   endpoint: projects
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cncf_landscape.projects
   sample_params: {}
-  notes: Cloud Native Computing Foundation graduated and incubating projects.
+  notes: CNCF Landscape categories, groups, and projects JSON.
 - id: caniuse
   name: Can I Use
   category: cloud-devops
@@ -800,14 +810,15 @@ sites:
 - id: osv
   name: Google OSV
   category: security-cve
-  url: https://osv.dev/list?q={{q}}
-  endpoint: search
+  url: https://api.osv.dev/v1/vulns/{{id}}
+  endpoint: vuln
   session: none
-  capture_mode: xhr
-  status: candidate
+  capture_mode: json_endpoint
+  status: stable
+  recipe: osv.vuln
   sample_params:
-    q: log4j
-  notes: Open-source vulnerability database across PyPI, npm, Go, Rust, and Linux.
+    id: GHSA-73m2-3pwg-5fgc
+  notes: Open-source vulnerability record JSON from OSV.dev.
 - id: cisa_kev
   name: CISA KEV Catalog
   category: security-cve
@@ -815,7 +826,8 @@ sites:
   endpoint: catalog
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: cisa_kev.catalog
   sample_params: {}
   notes: CISA Known Exploited Vulnerabilities feed for security triage.
 - id: epss
@@ -860,10 +872,10 @@ sites:
   endpoint: certs
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: blocked
   sample_params:
     domain: example.com
-  notes: Certificate Transparency subdomain and issuer logs.
+  notes: crt.sh returned HTTP 502 Bad Gateway when probed.
 - id: urlhaus
   name: abuse.ch URLhaus
   category: security-cve
@@ -871,9 +883,10 @@ sites:
   endpoint: recent
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Recent malware distribution URLs for threat-intel pipelines.
+  notes: urlhaus-api.abuse.ch triggers browser file download instead of inline JSON
+    view.
 - id: mdn
   name: MDN Web Docs
   category: docs-reference
@@ -893,7 +906,8 @@ sites:
   endpoint: search
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: wikidata.search
   sample_params:
     q: Python
   notes: Knowledge graph entity IDs and structured descriptions.
@@ -959,9 +973,10 @@ sites:
   endpoint: results
   session: none
   capture_mode: xhr
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Web framework throughput and latency benchmark results.
+  notes: techempower.com/benchmarks did not emit benchmark JSON within probe wait
+    window.
 - id: db_engines
   name: DB-Engines Ranking
   category: docs-reference
@@ -969,19 +984,20 @@ sites:
   endpoint: ranking
   session: none
   capture_mode: unknown
-  status: candidate
+  status: experimental
   sample_params: {}
-  notes: Monthly database popularity scores across SQL and NoSQL engines.
+  notes: db-engines.com/en/ranking is server-rendered HTML with no JSON XHR.
 - id: apis_guru
   name: APIs.guru Directory
   category: apis-standards
-  url: https://api.apis.guru/v2/list.json
-  endpoint: list
+  url: https://api.apis.guru/v2/providers.json
+  endpoint: providers
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: stable
+  recipe: apis_guru.providers
   sample_params: {}
-  notes: OpenAPI/Swagger directory of public web APIs.
+  notes: OpenAPI/Swagger directory providers list (list.json exceeds 5 MB cap).
 - id: remoteok
   name: RemoteOK
   category: productivity-jobs
@@ -1018,13 +1034,15 @@ sites:
 - id: yc_companies
   name: Y Combinator Companies
   category: productivity-jobs
-  url: https://www.ycombinator.com/companies
+  url: https://www.ycombinator.com/companies?q={{q}}
   endpoint: directory
   session: none
   capture_mode: xhr
-  status: candidate
-  sample_params: {}
-  notes: YC startup directory via Algolia XHR search (batch, tags, hiring status).
+  status: experimental
+  sample_params:
+    q: ai
+  notes: ycombinator.com/companies Algolia XHR did not fire within 30s in headless
+    check.
 - id: wellfound
   name: Wellfound (AngelList)
   category: productivity-jobs
@@ -1042,7 +1060,8 @@ sites:
   endpoint: events
   session: none
   capture_mode: xhr
-  status: candidate
+  status: stable
+  recipe: luma.events
   sample_params: {}
   notes: Developer meetups, hackathons, and AI events via XHR JSON.
 - id: openmeteo
@@ -1097,10 +1116,10 @@ sites:
   endpoint: search
   session: none
   capture_mode: json_endpoint
-  status: candidate
+  status: blocked
   sample_params:
     q: NVDA
-  notes: Public US company 10-K/10-Q/8-K filings index JSON.
+  notes: efts.sec.gov returned HTTP 403 (requires custom SEC User-Agent header).
 - id: crossref
   name: Crossref
   category: data-science
@@ -1113,3 +1132,231 @@ sites:
   sample_params:
     q: reinforcement learning
   notes: Scholarly DOI metadata, authors, publishers, and citation counts.
+- id: pypistats
+  name: PyPI Stats
+  category: package-registries
+  url: https://pypistats.org/api/packages/{{pkg}}/recent
+  endpoint: recent
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    pkg: fastapi
+  notes: pypistats.org returned HTTP 429 rate-limit block when probed.
+- id: npm_downloads
+  name: npm Downloads
+  category: package-registries
+  url: https://api.npmjs.org/downloads/point/last-week/{{pkg}}
+  endpoint: weekly
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: npm_downloads.weekly
+  sample_params:
+    pkg: playwright
+  notes: Weekly npm package download counts JSON.
+- id: arch_aur
+  name: Arch Linux AUR
+  category: package-registries
+  url: https://aur.archlinux.org/rpc/v5/search/{{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: neovim
+  notes: aur.archlinux.org/rpc/v5/search did not return inline JSON in browser load.
+- id: clojars
+  name: Clojars
+  category: package-registries
+  url: https://clojars.org/api/v1/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: ring
+  notes: clojars.org/api/v1/search triggers file download instead of inline JSON view.
+- id: metacpan
+  name: MetaCPAN
+  category: package-registries
+  url: https://fastapi.metacpan.org/v1/release/_search?q={{q}}&size=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: metacpan.search
+  sample_params:
+    q: Moose
+  notes: Perl CPAN release search JSON via MetaCPAN.
+- id: deno_land
+  name: Deno Apiland
+  category: package-registries
+  url: https://apiland.deno.dev/v2/modules?query={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: oak
+  notes: apiland.deno.dev failed DNS resolution (ERR_NAME_NOT_RESOLVED) when probed.
+- id: dns_google
+  name: Google DNS-over-HTTPS
+  category: cloud-devops
+  url: https://dns.google/resolve?name={{domain}}&type=A
+  endpoint: resolve
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: dns_google.resolve
+  sample_params:
+    domain: github.com
+  notes: DNS A-record resolution JSON via dns.google.
+- id: rdap
+  name: RDAP Domain Lookup
+  category: security-cve
+  url: https://rdap.org/domain/{{domain}}
+  endpoint: domain
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: rdap.domain
+  sample_params:
+    domain: github.com
+  notes: Domain registration RDAP JSON lookup.
+- id: shodan_internetdb
+  name: Shodan InternetDB
+  category: security-cve
+  url: https://internetdb.shodan.io/{{ip}}
+  endpoint: host
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: shodan_internetdb.host
+  sample_params:
+    ip: 1.1.1.1
+  notes: Open ports, hostnames, and CVEs for an IP via Shodan InternetDB.
+- id: ipapi
+  name: ipapi.co
+  category: cloud-devops
+  url: https://ipapi.co/{{ip}}/json/
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    ip: 8.8.8.8
+  notes: ipapi.co returned HTTP 403 block when probed.
+- id: openlibrary
+  name: Open Library
+  category: docs-reference
+  url: https://openlibrary.org/search.json?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openlibrary.search
+  sample_params:
+    q: designing data intensive applications
+  notes: Open Library book search JSON.
+- id: pubmed
+  name: PubMed E-utilities
+  category: data-science
+  url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={{q}}&retmode=json&retmax=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pubmed.search
+  sample_params:
+    q: transformer
+  notes: PubMed biomedical literature search JSON.
+- id: zenodo
+  name: Zenodo
+  category: data-science
+  url: https://zenodo.org/api/records?q={{q}}&size=10
+  endpoint: records
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zenodo.records
+  sample_params:
+    q: machine learning
+  notes: Open science datasets and publications JSON on Zenodo.
+- id: datadog_status
+  name: Datadog Status
+  category: cloud-devops
+  url: https://status.datadoghq.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params: {}
+  notes: status.datadoghq.com returned HTTP 403 block when probed.
+- id: anthropic_status
+  name: Anthropic Status
+  category: cloud-devops
+  url: https://status.anthropic.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: anthropic_status.summary
+  sample_params: {}
+  notes: Anthropic API and Claude operational status JSON.
+- id: reddit_status
+  name: Reddit Status
+  category: cloud-devops
+  url: https://www.redditstatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: reddit_status.summary
+  sample_params: {}
+  notes: Reddit platform operational status JSON.
+- id: atlassian_status
+  name: Atlassian Status
+  category: cloud-devops
+  url: https://status.atlassian.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: atlassian_status.summary
+  sample_params: {}
+  notes: Atlassian Jira/Confluence/Bitbucket status JSON.
+- id: discord_status
+  name: Discord Status
+  category: cloud-devops
+  url: https://discordstatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: discord_status.summary
+  sample_params: {}
+  notes: Discord API and gateway operational status JSON.
+- id: stripe_status
+  name: Stripe Status
+  category: cloud-devops
+  url: https://status.stripe.com/current
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: stripe_status.current
+  sample_params: {}
+  notes: Stripe API and dashboard operational status JSON.
+- id: repology
+  name: Repology
+  category: package-registries
+  url: https://repology.org/api/v1/project/{{pkg}}
+  endpoint: project
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: repology.project
+  sample_params:
+    pkg: ripgrep
+  notes: Cross-distro package version tracking JSON on Repology.

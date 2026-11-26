@@ -309,7 +309,7 @@ def render_catalog_markdown(catalog: SiteCatalog) -> str:
         counts[site.status] = counts.get(site.status, 0) + 1
 
     lines = [
-        "# Developer Target Catalog (100 Sites)",
+        f"# Developer Target Catalog ({len(catalog.sites)} Sites)",
         "",
         "Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). "
         f"Total sites: **{len(catalog.sites)}** "

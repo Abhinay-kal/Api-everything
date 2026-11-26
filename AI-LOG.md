@@ -1,3 +1,11 @@
+## 2026-11-26 17:12 | Antigravity | Waves 1-3: expand to 91 stable real-site recipes and 120-site catalog
+- Changed: src/api_everything/recipes/ (41 new 5x-verified stable recipes), catalog/sites.yaml (120 sites), docs/CATALOG.md, README.md, src/api_everything/pipeline.py, tests/test_pipeline.py
+- Why: kick-start developer coverage across registries, AI/ML, code hosting, security, status, and open data
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 95 valid, 91/91 live checks passed, 360 passed
+- Undo: `git reset --hard 8e98092` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 25 catalog entries marked experimental and 17 blocked; upstream third-party endpoints can rate-limit or change schemas
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
 ## 2026-11-25 23:20 | Antigravity | Live check --all verification: 50 stable passed, ecosystems.package -> experimental
 - Changed: src/api_everything/recipes/ecosystems/package.yaml, catalog/sites.yaml, docs/CATALOG.md, README.md, tests/test_pipeline.py
 - Why: live `check --all` caught `ecosystems.package` returning HTTP 402; demoted it to experimental so `check --all` is 50/50 green
