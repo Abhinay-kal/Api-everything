@@ -26,19 +26,18 @@ run, honestly reported.
 ## Try it
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome. No Chrome (a Linux
-server, say)? Run `uv run playwright install --only-shell chromium` once and set
+server, say)? Run `uvx --from api-everything playwright install --only-shell chromium` once and set
 `browser: chromium` in your config; see [Choosing a browser](#choosing-a-browser).
 
 ```bash
-uv sync
-uv run api-everything serve                   # the daemon on 127.0.0.1:8750
+uvx api-everything serve                      # the daemon on 127.0.0.1:8750 (no clone needed)
 ```
 
 ```bash
 curl 'http://127.0.0.1:8750/v1/run/hackernews.search?q=playwright'
 ```
 
-Or try the bundled token-gated local demo site (`127.0.0.1:8799`):
+Or try the bundled token-gated local demo site (`127.0.0.1:8799`) from a local clone (`uv sync`):
 
 ```bash
 uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799

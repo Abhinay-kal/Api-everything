@@ -132,9 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     login.add_argument("--url", help="a page to open, for example the site's login page")
     _add_common(login, recipes=False)
 
-    _add_common(promote)
-
-    chrome = commands.add_parser(
+    probe = commands.add_parser(
         "probe",
         help="inspect live XHR/fetch JSON calls from a URL or catalog site",
         description="Open a URL (or catalog site ID) in real Chrome and list JSON responses "

@@ -130,7 +130,7 @@ Open items, none started:
 4. **Tighten the recipe schema:** it still accepts `https://evil.example\@host/` and `user@` URLs
    for hand-written recipes (Chrome reads the first as another host). Delivery and repair already
    refuse them.
-5. Before going public: re-check the PyPI name `api-everything`, decide when to make the recipes
+5. Before going public: PyPI metadata/workflow prepared for `0.5.0` (`.github/workflows/pypi.yml`); confirm `api-everything` availability in browser before `uv publish`, decide when to make the recipes
    repo public, and review the README disclaimer.
 6. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
    typing into `actions`, a daemon that reloads recipes without restart.

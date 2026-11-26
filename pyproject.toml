@@ -9,6 +9,21 @@ description = "Serve a website's own internal JSON as an API by driving a real b
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+authors = [
+    { name = "Abhinay Kalkhanday" },
+]
+keywords = ["api", "playwright", "mcp", "json", "browser", "automation", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.163.0",
@@ -24,6 +39,11 @@ dependencies = [
 
 [project.scripts]
 api-everything = "api_everything.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Abhinay-kal/Api-everything"
+Repository = "https://github.com/Abhinay-kal/Api-everything"
+Issues = "https://github.com/Abhinay-kal/Api-everything/issues"
 
 [dependency-groups]
 dev = [

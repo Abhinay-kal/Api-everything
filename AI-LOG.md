@@ -1,3 +1,11 @@
+## 2026-11-26 22:04 | Antigravity | Prepare PyPI 0.5.0 release, uvx quickstart, and Trusted Publisher workflow
+- Changed: `src/api_everything/__init__.py` (`0.5.0`), `pyproject.toml` (authors/keywords/classifiers/urls), `README.md` (`uvx api-everything serve`), `.github/workflows/pypi.yml` (new), `AGENTS.md`, `src/api_everything/cli.py` (merge fix)
+- Why: enable zero-clone `uvx api-everything serve` via PyPI and prepare automated Trusted Publishing for future tags
+- Verify: `UV_PROJECT_ENVIRONMENT="$HOME/.venvs/api-everything" uv run ruff check` (pass), `pytest tests/test_cli.py tests/test_docs.py` (28 passed), `uv build` + `uvx --from dist/api_everything-0.5.0-py3-none-any.whl api-everything validate` (`OK: 239 recipe(s) valid`, `api-everything 0.5.0`)
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: TestPyPI / PyPI publish not yet run (requires user browser check for `api-everything` availability and user PyPI token); full test suite (`scripts/check full`) not run
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-26 18:02 | Antigravity | Wave 6: add 22 developer-in-code utility recipes (174 stable total)
 - Changed: src/api_everything/recipes/ (22 new 5x-verified stable recipes), catalog/sites.yaml (183 sites), docs/CATALOG.md, README.md
 - Why: add app utilities (link previews, holidays, FX, postal, elevation), dev/CI automation (SPDX, Rekor, Cert Spotter, HF models, GitHub licenses), IP/ASN lookup, and httpbin/postman-echo fixtures
