@@ -1,6 +1,6 @@
-# Developer Target Catalog (183 Sites)
+# Developer Target Catalog (240 Sites)
 
-Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **183** (`stable`: 131, `experimental`: 33, `candidate`: 1, `blocked`: 18).
+Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **240** (`stable`: 188, `experimental`: 33, `candidate`: 1, `blocked`: 18).
 
 Use the built-in pipeline to turn any site into a verified recipe:
 
@@ -195,3 +195,60 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 181 | `dns_quad9` | Quad9 DNS-over-HTTPS | cloud-devops | `experimental` | `json_endpoint` | `dns_quad9.resolve` (planned) | Probe failed: probe failed for https://dns.quad9.net:5053/dns-query?name=github.com&type=A: Page.goto: Timeout 150 |
 | 182 | `httpbin` | httpbin | apis-standards | `stable` | `json_endpoint` | `httpbin.json` | Deterministic sample JSON fixture for HTTP client tests. |
 | 183 | `postman_echo` | Postman Echo | apis-standards | `stable` | `json_endpoint` | `postman_echo.get` | HTTP GET echo JSON (args, headers, url) for integration tests. |
+| 184 | `astro_docs` | Astro Docs | docs-reference | `stable` | `xhr` | `astro_docs.search` | Captures search modal XHR on Astro Docs. |
+| 185 | `caddy_docs` | Caddy Docs | docs-reference | `stable` | `xhr` | `caddy_docs.search` | Captures search modal XHR on Caddy Docs. |
+| 186 | `drizzle_docs` | Drizzle ORM Docs | docs-reference | `stable` | `xhr` | `drizzle_docs.search` | Captures search modal XHR on Drizzle ORM Docs. |
+| 187 | `hono_docs` | Hono Docs | docs-reference | `stable` | `xhr` | `hono_docs.search` | Captures search modal XHR on Hono Docs. |
+| 188 | `pnpm_docs` | pnpm Docs | docs-reference | `stable` | `xhr` | `pnpm_docs.search` | Captures search modal XHR on pnpm Docs. |
+| 189 | `ray_docs` | Ray Docs | docs-reference | `stable` | `xhr` | `ray_docs.search` | Captures search modal XHR on Ray Docs. |
+| 190 | `react_docs` | React Docs | docs-reference | `stable` | `xhr` | `react_docs.search` | Captures search modal XHR on React Docs. |
+| 191 | `nextjs_docs` | Next.js Docs | docs-reference | `stable` | `xhr` | `nextjs_docs.search` | Captures search modal XHR on Next.js Docs. |
+| 192 | `nuxt_docs` | Nuxt Docs | docs-reference | `stable` | `xhr` | `nuxt_docs.search` | Captures search modal XHR on Nuxt Docs. |
+| 193 | `pinia_docs` | Pinia Docs | docs-reference | `stable` | `xhr` | `pinia_docs.search` | Captures search modal XHR on Pinia Docs. |
+| 194 | `playwright_docs` | Playwright Docs | docs-reference | `stable` | `xhr` | `playwright_docs.search` | Captures search modal XHR on Playwright Docs. |
+| 195 | `reactrouter_docs` | React Router Docs | docs-reference | `stable` | `xhr` | `reactrouter_docs.search` | Captures search modal XHR on React Router Docs. |
+| 196 | `webpack_docs` | Webpack Docs | docs-reference | `stable` | `xhr` | `webpack_docs.search` | Captures search modal XHR on Webpack Docs. |
+| 197 | `alignmentforum` | Alignment Forum | ai-ml | `stable` | `xhr` | `alignmentforum.feed` | AI alignment research posts via Alignment Forum GraphQL XHR. |
+| 198 | `devdocs` | DevDocs.io | docs-reference | `stable` | `xhr` | `devdocs.index` | Load DevDocs.io documentation catalog via browser XHR. |
+| 199 | `npmtrends` | npm trends | package-registries | `stable` | `xhr` | `npmtrends.compare` | Compare npm package download trends via npmtrends.com XHR. |
+| 200 | `opencollective` | Open Collective | code-hosting | `stable` | `xhr` | `opencollective.search` | Search open-source collectives via Open Collective GraphQL XHR. |
+| 201 | `alpine_docs` | Alpine.js Docs | docs-reference | `stable` | `xhr` | `alpine_docs.search` | Captures search modal XHR on Alpine.js Docs. |
+| 202 | `angular_docs` | Angular Docs | docs-reference | `stable` | `xhr` | `angular_docs.search` | Captures search modal XHR on Angular Docs. |
+| 203 | `babel_docs` | Babel Docs | docs-reference | `stable` | `xhr` | `babel_docs.search` | Captures search modal XHR on Babel Docs. |
+| 204 | `capacitor_docs` | Capacitor Docs | docs-reference | `stable` | `xhr` | `capacitor_docs.search` | Captures search modal XHR on Capacitor Docs. |
+| 205 | `helm_docs` | Helm Docs | docs-reference | `stable` | `xhr` | `helm_docs.search` | Captures search modal XHR on Helm Docs. |
+| 206 | `ionic_docs` | Ionic Docs | docs-reference | `stable` | `xhr` | `ionic_docs.search` | Captures search modal XHR on Ionic Docs. |
+| 207 | `jest_docs` | Jest Docs | docs-reference | `stable` | `xhr` | `jest_docs.search` | Captures search modal XHR on Jest Docs. |
+| 208 | `llamaindex_docs` | LlamaIndex Docs | docs-reference | `stable` | `xhr` | `llamaindex_docs.search` | Captures search modal XHR on LlamaIndex Docs. |
+| 209 | `neon_docs` | Neon Docs | docs-reference | `stable` | `xhr` | `neon_docs.search` | Captures search modal XHR on Neon Docs. |
+| 210 | `nestjs_docs` | NestJS Docs | docs-reference | `stable` | `xhr` | `nestjs_docs.search` | Captures search modal XHR on NestJS Docs. |
+| 211 | `posthog_docs` | PostHog Docs | docs-reference | `stable` | `xhr` | `posthog_docs.search` | Captures search modal XHR on PostHog Docs. |
+| 212 | `preact_docs` | Preact Docs | docs-reference | `stable` | `xhr` | `preact_docs.search` | Captures search modal XHR on Preact Docs. |
+| 213 | `qwik_docs` | Qwik Docs | docs-reference | `stable` | `xhr` | `qwik_docs.search` | Captures search modal XHR on Qwik Docs. |
+| 214 | `rsbuild_docs` | Rsbuild Docs | docs-reference | `stable` | `xhr` | `rsbuild_docs.search` | Captures search modal XHR on Rsbuild Docs. |
+| 215 | `strapi_docs` | Strapi Docs | docs-reference | `stable` | `xhr` | `strapi_docs.search` | Captures search modal XHR on Strapi Docs. |
+| 216 | `tanstack_docs` | TanStack Docs | docs-reference | `stable` | `xhr` | `tanstack_docs.search` | Captures search modal XHR on TanStack Docs. |
+| 217 | `temporal_docs` | Temporal Docs | docs-reference | `stable` | `xhr` | `temporal_docs.search` | Captures search modal XHR on Temporal Docs. |
+| 218 | `upstash_docs` | Upstash Docs | docs-reference | `stable` | `xhr` | `upstash_docs.search` | Captures search modal XHR on Upstash Docs. |
+| 219 | `vue_docs` | Vue.js Docs | docs-reference | `stable` | `xhr` | `vue_docs.search` | Captures search modal XHR on Vue.js Docs. |
+| 220 | `cheerio_docs` | Cheerio Docs | docs-reference | `stable` | `xhr` | `cheerio_docs.search` | Captures search modal XHR on Cheerio Docs. |
+| 221 | `formik_docs` | Formik Docs | docs-reference | `stable` | `xhr` | `formik_docs.search` | Captures search modal XHR on Formik Docs. |
+| 222 | `mikro_orm_docs` | MikroORM Docs | docs-reference | `stable` | `xhr` | `mikro_orm_docs.search` | Captures search modal XHR on MikroORM Docs. |
+| 223 | `puppeteer_docs` | Puppeteer Docs | docs-reference | `stable` | `xhr` | `puppeteer_docs.search` | Captures search modal XHR on Puppeteer Docs. |
+| 224 | `react_hook_form_docs` | React Hook Form Docs | docs-reference | `stable` | `xhr` | `react_hook_form_docs.search` | Captures search modal XHR on React Hook Form Docs. |
+| 225 | `rollup_docs` | Rollup Docs | docs-reference | `stable` | `xhr` | `rollup_docs.search` | Captures search modal XHR on Rollup Docs. |
+| 226 | `sequelize_docs` | Sequelize Docs | docs-reference | `stable` | `xhr` | `sequelize_docs.search` | Captures search modal XHR on Sequelize Docs. |
+| 227 | `strawberry_docs` | Strawberry GraphQL Docs | docs-reference | `stable` | `xhr` | `strawberry_docs.search` | Captures search modal XHR on Strawberry GraphQL Docs. |
+| 228 | `swr_docs` | SWR Docs | docs-reference | `stable` | `xhr` | `swr_docs.search` | Captures search modal XHR on SWR Docs. |
+| 229 | `testing_library_docs` | Testing Library Docs | docs-reference | `stable` | `xhr` | `testing_library_docs.search` | Captures search modal XHR on Testing Library Docs. |
+| 230 | `valibot_docs` | Valibot Docs | docs-reference | `stable` | `xhr` | `valibot_docs.search` | Captures search modal XHR on Valibot Docs. |
+| 231 | `webdriverio_docs` | WebdriverIO Docs | docs-reference | `stable` | `xhr` | `webdriverio_docs.search` | Captures search modal XHR on WebdriverIO Docs. |
+| 232 | `airbyte_docs` | Airbyte Docs | docs-reference | `stable` | `xhr` | `airbyte_docs.search` | Captures search modal XHR on Airbyte Docs. |
+| 233 | `cert_manager_docs` | cert-manager Docs | docs-reference | `stable` | `xhr` | `cert_manager_docs.search` | Captures search modal XHR on cert-manager Docs. |
+| 234 | `chroma_docs` | Chroma Docs | docs-reference | `stable` | `xhr` | `chroma_docs.search` | Captures search modal XHR on Chroma Docs. |
+| 235 | `crossplane_docs` | Crossplane Docs | docs-reference | `stable` | `xhr` | `crossplane_docs.search` | Captures search modal XHR on Crossplane Docs. |
+| 236 | `dagster_docs` | Dagster Docs | docs-reference | `stable` | `xhr` | `dagster_docs.search` | Captures search modal XHR on Dagster Docs. |
+| 237 | `kong_docs` | Kong Docs | docs-reference | `stable` | `xhr` | `kong_docs.search` | Captures search modal XHR on Kong Docs. |
+| 238 | `milvus_docs` | Milvus Docs | docs-reference | `stable` | `xhr` | `milvus_docs.search` | Captures search modal XHR on Milvus Docs. |
+| 239 | `prefect_docs` | Prefect Docs | docs-reference | `stable` | `xhr` | `prefect_docs.search` | Captures search modal XHR on Prefect Docs. |
+| 240 | `typesense_docs` | Typesense Docs | docs-reference | `stable` | `xhr` | `typesense_docs.search` | Captures search modal XHR on Typesense Docs. |
