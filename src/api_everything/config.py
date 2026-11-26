@@ -19,7 +19,8 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
@@ -44,6 +45,78 @@ class _Section(BaseModel):
 class ServerConfig(_Section):
     host: str = "127.0.0.1"
     port: int = Field(default=8750, ge=1, le=65535)
+
+
+DEFAULT_RECIPE_SOURCE = "https://github.com/Abhinay-kal/api-everything-recipes.git"
+
+# `git clone` URL forms we accept. Anything else (notably `ext::` and `fd::`, which make git run
+# a command) is refused, and a leading `-` could be read as an option.
+_GIT_URL = re.compile(
+    r"^(https://[^\s]+|ssh://[^\s]+|git@[A-Za-z0-9._-]+:[^\s]+|file:///[^\s]+|/[^\s]+|~/[^\s]+)$"
+)
+_GIT_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$")
+
+
+class RecipeSource(_Section):
+    """A git repository `api-everything recipes pull` fetches shared recipes from.
+
+    The repository holds `recipes/<site>/<endpoint>.yaml`. `ref` is a branch or tag.
+    """
+
+    git: str
+    ref: str = "main"
+
+    @model_validator(mode="after")
+    def _safe(self) -> RecipeSource:
+        if not _GIT_URL.match(self.git) or self.git.startswith("-"):
+            raise ValueError(
+                f"git must be an https://, ssh://, git@host:path, file:// or absolute path "
+                f"address, got {self.git!r}"
+            )
+        if not _GIT_REF.match(self.ref) or ".." in self.ref:
+            raise ValueError(f"ref must be a branch or tag name, got {self.ref!r}")
+        return self
+
+
+class AttachProfile(_Section):
+    """A profile served by a Chrome you started yourself (`api-everything chrome <name>`).
+
+    The daemon attaches to it over the Chrome DevTools Protocol instead of launching Chrome.
+    Anything that can reach that port can control the browser, so only this machine is allowed.
+    """
+
+    attach: str
+
+    @model_validator(mode="after")
+    def _loopback_http_with_port(self) -> AttachProfile:
+        parts = urlsplit(self.attach)
+        try:
+            port = parts.port
+        except ValueError:
+            port = None
+        ok = (
+            parts.scheme == "http"
+            and parts.hostname is not None
+            and _is_loopback(parts.hostname)
+            and port is not None
+            and parts.path in ("", "/")
+            and not parts.query
+            and not parts.fragment
+        )
+        if not ok:
+            raise ValueError(
+                f"attach must look like http://127.0.0.1:9222 (this machine only, with a "
+                f"port), got {self.attach!r}"
+            )
+        return self
+
+    @property
+    def port(self) -> int:
+        return urlsplit(self.attach).port or 0
+
+    @property
+    def url(self) -> str:
+        return self.attach.rstrip("/")
 
 
 class PoolConfig(_Section):
@@ -92,11 +165,30 @@ class Config(BaseModel):
     # Per-domain overrides of `rate_limit`, keyed by host name, e.g. "www.reddit.com".
     rate_limits: dict[str, RateLimitConfig] = Field(default_factory=dict)
 
+    # Which browser the shared (`session: none`) lane launches: your installed Google Chrome,
+    # or Playwright's managed Chromium (needs `playwright install --only-shell chromium`).
+    # Logged-in `profile:<name>` recipes always use real Chrome: Chrome and Chromium keep
+    # their cookies in incompatible ways, so one profile cannot be shared between them.
+    browser: Literal["chrome", "chromium"] = "chrome"
+
     recipes_dir: Path | None = None
     # Local Python hooks (`<name>.py` with `transform(data, params)`). Code you wrote and keep.
     hooks_dir: Path | None = None
     profiles_dir: Path = Path("~/.api-everything/profiles")
-    profiles: dict[str, Path] = Field(default_factory=dict)
+    # Per profile name: a directory (Chrome launched by the daemon on it), or
+    # `{attach: "http://127.0.0.1:9222"}` (a Chrome you started with `api-everything chrome`).
+    profiles: dict[str, Path | AttachProfile] = Field(default_factory=dict)
+
+    # Where `api-everything recipes pull` fetches shared recipes from, and where applied ones
+    # live. Applied recipes sit between the bundled ones and yours: yours always win by name.
+    # Set `recipe_sources: []` to turn delivery off.
+    recipe_sources: list[RecipeSource] = Field(
+        default_factory=lambda: [RecipeSource(git=DEFAULT_RECIPE_SOURCE)]
+    )
+    community_dir: Path = Path("~/.api-everything/community")
+    sources_dir: Path = Path("~/.api-everything/sources")
+    # Where `api-everything repair` keeps drafted fixes until you apply or discard them.
+    repairs_dir: Path = Path("~/.api-everything/repairs")
 
     # Recipes using the `eval` action are refused unless this is true.
     allow_eval: bool = False
@@ -130,9 +222,20 @@ class Config(BaseModel):
             raise ConfigError(
                 f"invalid profile name {name!r}: use lowercase letters, digits, '-' and '_'"
             )
-        if name in self.profiles:
-            return self.profiles[name].expanduser()
+        entry = self.profiles.get(name)
+        if isinstance(entry, Path):
+            return entry.expanduser()
+        # An attached profile still has a folder: where `api-everything chrome` keeps it.
         return (self.profiles_dir / name).expanduser()
+
+    def profile_attach(self, name: str) -> AttachProfile | None:
+        """The attach setting of a profile, or None when the daemon launches its own Chrome."""
+        if not _PROFILE_NAME.match(name):
+            raise ConfigError(
+                f"invalid profile name {name!r}: use lowercase letters, digits, '-' and '_'"
+            )
+        entry = self.profiles.get(name)
+        return entry if isinstance(entry, AttachProfile) else None
 
 
 def _is_loopback(host: str) -> bool:

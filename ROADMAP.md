@@ -15,23 +15,31 @@ Anything cut from a release lands here so it is not lost. See docs/PRD.md for v0
 - README with disclaimer, Apache-2.0 license
 
 ## v0.2: more browser backends
-- Stealth Chromium driver (opt-in, for easy sites and headless use)
-- CDP-attach driver (use the user's already-running Chrome and its sessions)
-- Driver selection via config; document trade-offs of all three
+- Managed Chromium driver for the shared lane, chosen with `browser: chromium` (built; see
+  docs/adr/0003-browser-setting-and-managed-chromium.md). It is not a "stealth" browser: it does
+  not hide that it is automated
+- CDP-attach driver (built): attach to a Chrome the user started with
+  `api-everything chrome <profile>` (not their everyday Chrome: Chrome 136+ ignores remote
+  debugging on the default profile); see docs/adr/0004-attach-to-a-user-started-chrome.md
+- Driver selection via config; document trade-offs (built for Chrome and Chromium)
 
 ## v0.3: adoption features
-- Record mode: browse once, generate a YAML recipe (deterministic output, same format as hand-written)
-- MCP server so agents (Claude etc.) can call recipes as tools
+- Record mode (built: `api-everything record`, network responses only, verified by replay; see
+  docs/adr/0006-record-mode.md). Recording clicks and typing into `actions` is not built
+- MCP server so agents (Claude etc.) can call recipes as tools (built: `api-everything mcp`,
+  see docs/adr/0005-mcp-bridge-to-the-daemon.md)
 
 ## v0.4: recipe delivery
-- `api-everything recipes pull | diff | apply`: fetch updates from the community recipe
-  repo (git), show what changed, apply only after approval; recipes using `eval` are
-  never auto-applied.
+- `api-everything recipes pull | diff | apply | remove` (built; see
+  docs/adr/0007-recipe-delivery.md): fetch updates from the community recipe repo (git), show
+  what changed, apply only after approval; recipes using `eval` are never applied. Not built:
+  automatic or scheduled apply, signature checking, reloading a running daemon without a restart
 
 ## v0.5: AI repair
-- On a failed live check, re-record the flow (needs v0.3 record mode), have Claude Code
-  headless draft a patched recipe, and open a pull request for a human to approve;
-  optionally propose the fix upstream to the community repo.
+- `api-everything repair NAME` (built; see docs/adr/0008-ai-repair.md): re-record, draft (no AI
+  when one response satisfies the old assertions, otherwise one no-tools `claude -p` call), verify
+  live, and save a proposal that `repair apply` installs on approval. Not built: a scheduled
+  `check --all --repair`, opening a pull request upstream, repairing `actions`
 
 ## Autonomous recipes (requirement)
 Both delivery and repair, staged (v0.4 and v0.5 above), with a human approving each step:

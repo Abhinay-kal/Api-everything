@@ -31,10 +31,19 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from api_everything.config import Config
-from api_everything.driver import BrowserDriver, ChromeDriver, ChromeProfileDriver, Lease
+from api_everything.driver import (
+    BrowserDriver,
+    BrowserNotInstalled,
+    BrowserNotRunning,
+    ChromeAttachDriver,
+    ChromeProfileDriver,
+    Lease,
+    shared_driver_class,
+)
 from api_everything.engine import RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
+from api_everything.metrics import LATENCY_BUCKETS_SECONDS
 from api_everything.ratelimit import RateLimiter
 from api_everything.recipe import Recipe
 
@@ -182,7 +191,7 @@ class _BrowserHolder:
         now = self._clock()
         if now < self._retry_at:
             raise self._unavailable(
-                "Chrome failed to start recently; backing off", self._retry_at - now
+                "the browser failed to start recently; backing off", self._retry_at - now
             )
         if old is not None:
             old.retiring = True
@@ -192,15 +201,24 @@ class _BrowserHolder:
         new = _Browser(self._factory(), now, self._warm_leases)
         try:
             await new.driver.start()
+        except BrowserNotInstalled as exc:
+            # Retrying cannot install a browser, so there is no backoff: every run says so.
+            if self._exclusive:
+                self._current = None
+            raise RunError("browser_not_installed", str(exc), http_status=503) from exc
         except Exception as exc:
             self._failures += 1
             backoff = min(2.0 ** (self._failures - 1), MAX_RESTART_BACKOFF)
             self._retry_at = now + backoff
             if self._exclusive:
                 self._current = None
-            raise self._unavailable(
-                f"Chrome could not be started ({type(exc).__name__})", backoff
-            ) from exc
+            # A Chrome the user must start says exactly how; other failures give only the type.
+            what = (
+                str(exc)
+                if isinstance(exc, BrowserNotRunning)
+                else f"the browser could not be started ({type(exc).__name__})"
+            )
+            raise self._unavailable(what, backoff) from exc
         self._failures = 0
         self._retry_at = 0.0
         self._current = new
@@ -284,13 +302,15 @@ class Pool:
         *,
         driver_factory: Callable[[], BrowserDriver] | None = None,
         profile_driver_factory: Callable[[Path], BrowserDriver] | None = None,
+        attach_driver_factory: Callable[[str, str], BrowserDriver] | None = None,
         runner: Runner = run_recipe,
         limiter: RateLimiter | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._config = config
-        self._driver_factory = driver_factory or ChromeDriver
+        self._driver_factory = driver_factory or shared_driver_class(config.browser)
         self._profile_factory = profile_driver_factory or ChromeProfileDriver
+        self._attach_factory = attach_driver_factory or ChromeAttachDriver
         self._runner = runner
         self._clock = clock
         self._limiter = limiter or RateLimiter(config.rate_limit_for, clock=clock)
@@ -298,6 +318,9 @@ class Pool:
         self._outcomes: Counter[str] = Counter()
         self._background: set[asyncio.Task[None]] = set()
         self._latencies: deque[float] = deque(maxlen=LATENCY_WINDOW)
+        self._latency_buckets: list[int] = [0] * (len(LATENCY_BUCKETS_SECONDS) + 1)
+        self._latency_sum_seconds: float = 0.0
+        self._latency_count: int = 0
 
     def _new_lane(
         self, label: str, factory: Callable[[], BrowserDriver], *, profile: bool = False
@@ -330,10 +353,19 @@ class Pool:
             return self._lanes["none"]
         label = f"profile:{name}"
         if label not in self._lanes:
+            attach = self._config.profile_attach(name)
             directory = self._config.profile_dir(name)
-            self._lanes[label] = self._new_lane(
-                label, lambda: self._profile_factory(directory), profile=True
-            )
+            if attach is not None:  # a Chrome the user started: connect, never launch
+                url = attach.url
+
+                def make() -> BrowserDriver:
+                    return self._attach_factory(url, name)
+            else:
+
+                def make() -> BrowserDriver:
+                    return self._profile_factory(directory)
+
+            self._lanes[label] = self._new_lane(label, make, profile=True)
         return self._lanes[label]
 
     async def run(
@@ -400,6 +432,18 @@ class Pool:
         finally:
             lane.leave()
 
+    @staticmethod
+    def _attached_login_required(recipe: Recipe, err: RunError) -> RunError:
+        """The engine names `login`; for an attached profile the right command is `chrome`."""
+        name = recipe.profile_name
+        return RunError(
+            "login_required",
+            f"the site showed a logged-out page; sign in in the Chrome started by "
+            f"`api-everything chrome {name}` (it stays open, no need to stop the daemon)",
+            http_status=err.http_status,
+            meta=err.meta,
+        )
+
     async def _call_runner(
         self,
         browser: _Browser,
@@ -424,6 +468,9 @@ class Pool:
         except RunError as err:
             if not browser.driver.is_alive():
                 raise self._crashed(recipe) from err
+            if err.code == "login_required" and recipe.profile_name:
+                if self._config.profile_attach(recipe.profile_name) is not None:
+                    raise self._attached_login_required(recipe, err) from err
             raise
         except Exception as exc:
             if not browser.driver.is_alive():
@@ -453,7 +500,14 @@ class Pool:
     def _record(self, outcome: str, started: float, info: _RunInfo) -> None:
         self._outcomes[outcome] += 1
         if info.executed:  # latency of runs that reached a browser, not instant rejections
-            self._latencies.append((self._clock() - started) * 1000)
+            elapsed_seconds = max(0.0, self._clock() - started)
+            self._latencies.append(elapsed_seconds * 1000)
+            self._latency_count += 1
+            self._latency_sum_seconds += elapsed_seconds
+            for idx, bound in enumerate(LATENCY_BUCKETS_SECONDS):
+                if elapsed_seconds <= bound:
+                    self._latency_buckets[idx] += 1
+            self._latency_buckets[-1] += 1
 
     def stats(self) -> dict[str, Any]:
         window = sorted(self._latencies)
@@ -477,4 +531,23 @@ class Pool:
             },
             "runs": {"total": sum(self._outcomes.values()), "by_outcome": dict(self._outcomes)},
             "latency_ms": {"p50": percentile(50), "p99": percentile(99), "window": len(window)},
+        }
+
+    def prometheus_metrics(self) -> dict[str, Any]:
+        """Snapshot of gauges, counters, and cumulative latency histogram for /metrics."""
+        return {
+            "lanes": {
+                label: {
+                    "queued": lane.waiting,
+                    "chrome_restarts": lane.holder.restarts,
+                }
+                for label, lane in self._lanes.items()
+            },
+            "runs": {"total": sum(self._outcomes.values()), "by_outcome": dict(self._outcomes)},
+            "latency_histogram": {
+                "bounds": LATENCY_BUCKETS_SECONDS,
+                "buckets": list(self._latency_buckets),
+                "sum_seconds": self._latency_sum_seconds,
+                "count": self._latency_count,
+            },
         }

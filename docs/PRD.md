@@ -70,6 +70,52 @@ depend on promotion, not on the code.
   was planned for sites that detect headless but is **not implemented**: a visible window
   was tested against Reddit on 2026-11-15 and was blocked exactly like headless, so it has
   no demonstrated use yet. It is revisited with the other drivers in v0.2.
+- A `browser: chrome | chromium` config setting (added after v0.1; ADR 0003) picks the shared
+  `none` lane's browser: installed Chrome (default) or Playwright's managed Chromium headless
+  shell, which needs `playwright install --only-shell chromium`. It does not apply to
+  `profile:<name>` lanes, which stay on real Chrome.
+- Attached profiles (added after v0.1; ADR 0004): `profiles: {name: {attach: "http://127.0.0.1:PORT"}}`
+  makes the profile's lane connect over the DevTools protocol to a Chrome the user started with
+  `api-everything chrome <name>` (visible, on the profile's own folder, loopback only, never the
+  everyday Chrome). The daemon only disconnects when it stops. A Chrome that is not running is
+  `503 browser_unavailable` naming the command, retried with the usual capped backoff.
+- AI repair (added after v0.1; ADR 0008): `api-everything repair NAME` re-runs the recipe's check
+  and repairs only "the site changed" failures; a block, an expired login, a broken action or a
+  browser fault is reported, never worked around. It re-records the page headless, drafts a fix
+  (deterministically when exactly one response satisfies the old assertions, otherwise one `claude
+  -p` call with no tools and structure-only input), guards it (only the matcher and the check's
+  assertions may change; the matcher is built from a real response; the origin, session, actions,
+  hook and `eval` cannot change), replays it live (it must pass its own check and produce the
+  targeted structure) and saves a proposal in `repairs_dir`. `repair apply` shows a diff and installs
+  a copy in `recipes_dir` on approval. Logged-in recipes need `--include-profiles` and an attached
+  Chrome. Nothing is ever applied automatically.
+- Recipe delivery (added after v0.1; ADR 0007): `api-everything recipes pull | diff | apply |
+  remove` fetches shared recipes from the git repositories in `recipe_sources` (default
+  `https://github.com/Abhinay-kal/api-everything-recipes.git`, a branch or tag as `ref`), shows what
+  would change, and applies only what the user approves into `community_dir`, a managed folder
+  loaded between the bundled recipes and the user's own (so a user recipe of the same name always
+  wins and `recipes_dir` is never edited). `pull` is read-only for everything in use. Every incoming
+  file is validated with the real loader. Recipes naming a hook are refused (hooks are local code);
+  recipes using `eval` are never applied; a new recipe, a new origin, any change to a logged-in recipe,
+  new `actions`, or replacing a hand-edited copy need the recipe's name typed, and `apply --yes`
+  skips those. A lock file records each applied recipe's hash and commit. Nothing verifies who
+  wrote a recipe: the protection is the chosen source and the approved diff. A running daemon
+  needs a restart to see applied recipes.
+- Record mode (added after v0.1; ADR 0006): `api-everything record <url>` opens a visible browser
+  (or a new tab in an attached profile's Chrome with `--profile`), collects the page's JSON
+  responses, lists them with key names and types only, lets the user pick one and the query
+  parameters, builds an ordinary recipe, replays it once in a fresh browser (a new tab of the same
+  Chrome with `--profile`), and writes it only if the replay produced a response of the same
+  structure as the one picked (`--keep-unverified` writes it as experimental). Output is deterministic
+  and holds no response values, headers or cookies. It does not record clicks or typing.
+- MCP bridge (added after v0.1; ADR 0005): `api-everything mcp` runs an MCP server on stdio that
+  calls a running daemon's `/v1` API. One tool per recipe, with a typed parameter schema built
+  from `GET /v1/recipes`. By default it offers only `status: stable`, `session: none` recipes;
+  `--include-experimental` and `--include-profiles` opt in. It never starts a daemon: with none
+  running it still starts and offers one tool, `api_everything_not_running`, whose description
+  and every call say how to start it. When a call shows the daemon is up after all, the bridge
+  tells clients the tool list changed (clients that listen), and the call says to refresh. Tool results are the recipe's JSON plus a `meta` line;
+  failures carry the daemon's error code and any wait time.
 - `api-everything login <profile>` command: opens a visible Chrome on that profile so
   the user signs in manually once, then closes it. The daemon never sees credentials.
   A running daemon holds its profile directory (a second Chrome cannot open it), so
@@ -145,7 +191,8 @@ depend on promotion, not on the code.
   | `response_too_large` | 502 | The matched body (or total, for `all`) exceeds the cap |
   | `action_failed` | 502 | The page or an action failed; `meta.step` names it |
   | `browser_crashed` | 502 | Chrome died mid-run; it is restarted automatically |
-  | `browser_unavailable` | 503 | Chrome will not start; retried with a capped backoff |
+  | `browser_unavailable` | 503 | The browser will not start; retried with a capped backoff |
+  | `browser_not_installed` | 503 | The configured browser is not installed; the message names the install command; not retried with a backoff |
   | `deadline_exceeded` | 504 | The deadline ran out while executing; `meta.seen` lists response paths |
   | `login_required` | 401 | The run landed on a logged-out page (the recipe sets `logged_out_url_regex`); the message names the exact `login` command |
   | `unauthorized` | 401 | Missing or wrong API token (server) |
@@ -157,8 +204,8 @@ depend on promotion, not on the code.
 - Recipe sources: the package bundles the reference recipes (`reddit.search`,
   `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
   setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
-  name overrides the bundled one. Further community recipes come through git until v0.4
-  delivery.
+  name overrides the bundled one. Shared recipes come through `api-everything recipes`
+  (below).
 - Recipe naming and layout: recipes are named `<site>.<endpoint>`, stored one folder per
   site (`recipes/reddit/search.yaml` is `reddit.search`, called as
   `/v1/run/reddit.search`). Validation enforces that the name matches the path. Revisions
@@ -203,7 +250,8 @@ depend on promotion, not on the code.
   the author's machine), and `serve` checks the port is free before it claims to listen.
 - Logged-out detection: a recipe may set `logged_out_url_regex`. If the page navigates to a
   matching URL and nothing matched, the run fails with `login_required` (401) naming the
-  exact `api-everything login <profile>` command, instead of a vague timeout.
+  exact `api-everything login <profile>` command, instead of a vague timeout. For an attached
+  profile it names `api-everything chrome <profile>` instead.
 - Parameters are checked before a run waits for anything: bad or unknown parameters and a
   forbidden `eval` return 400 or 403 at once, using no queue place, rate-limit token or
   Chrome lease.
@@ -266,9 +314,11 @@ depend on promotion, not on the code.
 
 ## Non-goals (v0.1)
 
-- Stealth Chromium and CDP-attach drivers (v0.2)
-- Record-to-YAML and MCP server (v0.3)
-- Autonomous recipe delivery (v0.4) and AI repair (v0.5). Both are required eventually
+- A browser that hides automation (never planned: the managed Chromium and attached Chrome are
+  plain automated browsers)
+- Recording clicks, typing and scrolls into `actions` (record mode captures network responses
+  only)
+- Scheduled or automatic apply of pulled recipes or of repairs. Both are required eventually
   (human-approved at each step); see ROADMAP.md for where the loop runs and the budget.
 - CAPTCHA solving of any kind
 - Automated login or any credential handling
@@ -288,7 +338,7 @@ depend on promotion, not on the code.
 | Pool unit | Two session modes per recipe: `none` = one browser with N isolated contexts; `profile:<name>` = one persistent Chrome with N tabs | A persistent profile gives exactly one context and a profile dir cannot be shared by two Chrome instances, so logged-in recipes cannot also get isolated contexts |
 | Capture method | Read-only `page.on("response")` / `expect_response` | Never alters traffic, so no new fingerprints |
 | Benchmark target | Local mock site | Reproducible by anyone; live sites are ToS-sensitive and vary |
-| Browser source | Pluggable driver interface; real Chrome first | Real Chrome is blocked least; all three drivers eventually offered |
+| Browser source | Pluggable driver interface; real Chrome first, managed Chromium as an operator choice | Real Chrome is blocked least; Chromium works where Chrome is not installed. Neither hides automation |
 | Recipes | YAML + Python hooks; record mode as fallback (v0.3) | Shareable and reviewable; recording emits the same YAML, so it stays deterministic |
 | Login | Manual one-time login in persistent profile | Daemon never sees credentials, so it is safe to publish |
 | Legal posture | Conservative defaults and disclaimer | Rate limits on, no CAPTCHA solving, own account and public data only |

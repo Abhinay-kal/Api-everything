@@ -4,6 +4,12 @@
 #   API_EVERYTHING__POOL__NONE_SIZE=20
 # The API token is NEVER set here. Use API_EVERYTHING_TOKEN or API_EVERYTHING_TOKEN_FILE.
 
+# Which browser the shared (`session: none`) lane launches:
+#   chrome    your installed Google Chrome (the default)
+#   chromium  Playwright's managed Chromium; run `uv run playwright install --only-shell chromium`
+#             once first. Logged-in `profile:<name>` recipes always use real Chrome.
+browser: chrome
+
 server:
   host: 127.0.0.1        # a non-loopback host requires an API token
   port: 8750
@@ -35,6 +41,24 @@ rate_limit:              # default token bucket, applied per domain
 #     rate_per_second: 1000
 #     burst: 1000
 #     max_wait_seconds: 0
+
+# Logged-in profiles. A plain path means the daemon launches Chrome on that folder; an `attach`
+# address means a Chrome you start with `api-everything chrome <name>` (this machine only).
+# profiles:
+#   quora: ~/.api-everything/profiles/quora
+#   reddit:
+#     attach: http://127.0.0.1:9222
+
+# Shared recipes: `api-everything recipes pull | diff | apply | remove` fetches them from these git
+# repositories (a branch or tag as `ref`), shows what would change, and applies only what you
+# approve. `recipe_sources: []` turns this off. Applied recipes live in `community_dir`, below
+# your own: a recipe of yours with the same name always wins.
+recipe_sources:
+  - git: https://github.com/Abhinay-kal/api-everything-recipes.git
+    ref: main
+community_dir: ~/.api-everything/community
+sources_dir: ~/.api-everything/sources   # clones of the sources, kept between pulls
+repairs_dir: ~/.api-everything/repairs     # drafted fixes waiting for `repair apply`
 
 # recipes_dir: ~/my-recipes          # your own recipes; they override bundled ones
 # hooks_dir: ~/my-hooks              # <name>.py files defining transform(data, params)

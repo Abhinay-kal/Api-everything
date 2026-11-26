@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from api_everything.config import Config, DeadlineConfig, PoolConfig, RateLimitConfig
-from api_everything.driver import BrowserDriver, Lease
+from api_everything.driver import (
+    BrowserDriver,
+    BrowserNotInstalled,
+    ChromeDriver,
+    ChromiumDriver,
+    Lease,
+)
 from api_everything.engine import RunResult
 from api_everything.errors import RunError
 from api_everything.pool import Pool
@@ -21,10 +27,13 @@ FAST = RateLimitConfig(rate_per_second=100_000, burst=100_000, max_wait_seconds=
 
 
 class FakeDriver(BrowserDriver):
-    def __init__(self, name: str, events: list[str], *, fail_start: bool = False) -> None:
+    def __init__(
+        self, name: str, events: list[str], *, fail_start: bool = False, missing: bool = False
+    ) -> None:
         self.name = name
         self.events = events
         self.fail_start = fail_start
+        self.missing = missing  # start() fails because the browser is not installed
         self.alive = False
         self.stopped = False
         self.opened = 0  # leases opened on this browser
@@ -43,6 +52,8 @@ class FakeDriver(BrowserDriver):
 
     async def start(self) -> None:
         self.events.append(f"start {self.name}")
+        if self.missing:
+            raise BrowserNotInstalled("Fake browser", "Run `install-it` once.")
         if self.fail_start:
             raise OSError("no chrome here")
         self.alive = True
@@ -70,24 +81,31 @@ class FakeClock:
 class Harness:
     """A pool wired to fake drivers, plus the handles tests need to steer and observe it."""
 
-    def __init__(self, *, pool=None, deadline=None, rate=FAST, clock=None, fail_start=False):
+    def __init__(
+        self, *, pool=None, deadline=None, rate=FAST, clock=None, fail_start=False, missing=False,
+        profiles=None,
+    ):
         self.events: list[str] = []
         self.drivers: list[FakeDriver] = []
         self.profile_dirs: list[Path] = []
+        self.attach_calls: list[tuple[str, str]] = []
         self.calls: list[dict] = []
         self.gate = asyncio.Event()  # runs given {"hold": "1"} wait here until it is set
         self.fail_start = fail_start
+        self.missing = missing
         self.fail_opens = 0  # applied to the next driver created
         self.clock = clock or FakeClock()
         self.config = Config(
             pool=pool or PoolConfig(),
             deadline=deadline or DeadlineConfig(),
             rate_limit=rate,
+            profiles=profiles or {},
         )
         self.pool = Pool(
             self.config,
             driver_factory=lambda: self._make("c"),
             profile_driver_factory=self._make_profile,
+            attach_driver_factory=self._make_attach,
             runner=self._runner,
             limiter=RateLimiter(self.config.rate_limit_for, clock=self.clock),
             clock=self.clock,
@@ -95,10 +113,14 @@ class Harness:
 
     def _make(self, prefix: str) -> FakeDriver:
         name = f"{prefix}{len(self.drivers) + 1}"
-        driver = FakeDriver(name, self.events, fail_start=self.fail_start)
+        driver = FakeDriver(name, self.events, fail_start=self.fail_start, missing=self.missing)
         driver.fail_opens, self.fail_opens = self.fail_opens, 0
         self.drivers.append(driver)
         return driver
+
+    def _make_attach(self, url: str, name: str) -> FakeDriver:
+        self.attach_calls.append((url, name))
+        return self._make("a")
 
     def _make_profile(self, directory: Path) -> FakeDriver:
         self.profile_dirs.append(directory)
@@ -124,12 +146,15 @@ class Harness:
         if "crash" in params:
             driver.alive = False
             raise RunError("action_failed", "the page went away")
+        if "login" in params:
+            raise RunError("login_required", "logged out; run `api-everything login x`",
+                           http_status=401, meta={"recipe": recipe.name})
         if "boom" in params:
             raise KeyError("secret-detail")
         return RunResult(data={"ok": True}, meta={"recipe": recipe.name})
 
 
-CONTROLS = ("hold", "advance", "crash", "boom")  # optional params the fake runner obeys
+CONTROLS = ("hold", "advance", "crash", "boom", "login")  # optional params the fake runner obeys
 
 
 def make_recipe(session="none", host="example.com", name="mock.items", eval_=False) -> Recipe:
@@ -500,6 +525,74 @@ async def test_a_chrome_that_will_not_start_is_a_503_with_a_growing_backoff():
     h.fail_start = False  # the next Chrome the factory makes starts fine
     assert (await h.pool.run(make_recipe())).data == {"ok": True}  # recovered
     assert attempts() == 3
+
+
+async def test_a_missing_browser_is_a_503_that_names_the_fix_and_is_never_backed_off():
+    h = Harness(missing=True)
+
+    def attempts() -> int:
+        return len([event for event in h.events if event.startswith("start ")])
+
+    for expected in (1, 2, 3):  # every run tries again at once: waiting cannot install a browser
+        with pytest.raises(RunError) as err:
+            await h.pool.run(make_recipe())
+        assert (err.value.code, err.value.http_status) == ("browser_not_installed", 503)
+        assert "Run `install-it` once." in err.value.message
+        assert "retry_after" not in err.value.meta
+        assert attempts() == expected
+
+    h.missing = False  # the user installed it
+    assert (await h.pool.run(make_recipe())).data == {"ok": True}
+
+
+ATTACH = {"reddit": {"attach": "http://127.0.0.1:9333"}}
+
+
+async def test_an_attached_profile_connects_instead_of_launching_a_chrome():
+    h = Harness(profiles=ATTACH)
+    await h.pool.run(make_recipe("profile:reddit"))
+    await h.pool.run(make_recipe("profile:other"))
+    assert h.attach_calls == [("http://127.0.0.1:9333", "reddit")]
+    assert [p.name for p in h.profile_dirs] == ["other"]  # a plain profile still launches
+
+
+async def test_a_logged_out_attached_profile_points_at_the_chrome_command_not_login():
+    h = Harness(profiles=ATTACH)
+    with pytest.raises(RunError) as err:
+        await h.pool.run(make_recipe("profile:reddit"), {"login": "1"})
+    assert err.value.code == "login_required" and err.value.http_status == 401
+    assert "api-everything chrome reddit" in err.value.message
+    assert "api-everything login" not in err.value.message
+    assert err.value.meta == {"recipe": "mock.items"}
+
+    plain = Harness()  # a daemon-launched profile keeps the original message
+    with pytest.raises(RunError) as err:
+        await plain.pool.run(make_recipe("profile:reddit"), {"login": "1"})
+    assert "api-everything login" in err.value.message
+
+
+async def test_a_chrome_that_is_not_running_says_how_to_start_it_and_is_retried_later():
+    from api_everything.driver import BrowserNotRunning
+
+    h = Harness(profiles=ATTACH)
+
+    class NotRunning(FakeDriver):
+        async def start(self):
+            self.events.append(f"start {self.name}")
+            raise BrowserNotRunning("no Chrome is attached; start `api-everything chrome reddit`")
+
+    h._make_attach = lambda url, name: NotRunning("a", h.events)  # noqa: ARG005
+    h.pool._attach_factory = h._make_attach
+    with pytest.raises(RunError) as err:
+        await h.pool.run(make_recipe("profile:reddit"))
+    assert (err.value.code, err.value.http_status) == ("browser_unavailable", 503)
+    assert "api-everything chrome reddit" in err.value.message
+    assert err.value.meta["retry_after"] >= 1  # the user may start it a moment later
+
+
+def test_the_shared_lane_uses_the_browser_named_in_the_config():
+    assert Pool(Config())._driver_factory is ChromeDriver
+    assert Pool(Config(browser="chromium"))._driver_factory is ChromiumDriver
 
 
 # --- profile lanes ---------------------------------------------------------------------

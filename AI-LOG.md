@@ -38,6 +38,102 @@
 - Risks/unknown: 38 catalog sites remain `candidate` and 8 `blocked`; upstream third-party endpoints can rate-limit or change schemas over time
 - Git: branch feature/reference-recipes-and-pipeline
 
+## 2026-11-26 21:31 | Antigravity | Add Prometheus /metrics endpoint for SLO telemetry
+- Changed: `metrics.py` (new, Prometheus 0.0.4 text formatter), `pool.py` (cumulative `browser_lease_latency_seconds` histogram + `prometheus_metrics()`), `server.py` (`GET /metrics`), `tests/test_metrics.py` (new), `README.md`
+- Why: expose `browser_pool_queue_depth`, `browser_lease_latency_seconds_bucket`, `recipe_success_rate`, and `browser_crash_restarts_total` for Prometheus/OpenTelemetry scraping
+- Verify: `.venv/bin/ruff check` passed (`All checks passed!`); `.venv/bin/pytest tests/test_metrics.py tests/test_server.py tests/test_pool.py` passed (`68 passed`)
+- Undo: delete `metrics.py` and `tests/test_metrics.py`, revert `pool.py`, `server.py`, and `README.md`
+- Risks/unknown: none; `/metrics` passes through the existing `guard` middleware (loopback-only without token, Bearer auth with token)
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-26 16:20 | Antigravity | Add opt-in `--docs` flag to `api-everything serve`
+- Changed: `server.py` (`create_app(..., docs: bool = False)`), `cli.py` (`serve --docs` flag and startup URL notice), `tests/test_server.py` (`test_api_docs_are_exposed_when_opted_in`), `tests/test_cli.py` (`test_serve_docs_flag_enables_api_docs`), `README.md`
+- Why: keep Swagger UI, ReDoc, and `/openapi.json` off by default for safety while letting developers opt in locally with `api-everything serve --docs`
+- Verify: `.venv/bin/ruff check` passed (`All checks passed!`); `.venv/bin/pytest tests/test_server.py tests/test_cli.py` passed (`52 passed`)
+- Undo: revert the `docs` parameter in `server.py`, `--docs` flag in `cli.py`, and the two new tests
+- Risks/unknown: none; default behavior (`docs=False`) is unchanged and still tested by `test_no_api_docs_are_exposed`
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:32 | Antigravity | Add official Dockerfile, Dockerignore, and GHCR publish workflow
+- Changed: `Dockerfile` (new, `uv` + Python 3.12 + Playwright managed Chromium + non-root `api` user + healthcheck), `.dockerignore` (new), `.github/workflows/docker.yml` (new, multi-arch `linux/amd64,linux/arm64` GHCR publish on `v*` tags), `README.md` (added `### Docker` section)
+- Why: let users run the daemon with headless Chromium in one `docker run` command without Linux browser dependency headaches
+- Verify: `docker build -t api-everything:test .` succeeded; `docker run --rm -e API_EVERYTHING_TOKEN=smoke-token api-everything:test validate` (`OK: 3 recipe(s) valid`); container `/healthz` (`{"status":"ok"}`) and authenticated `GET /v1/recipes` passed and container was stopped
+- Undo: delete `Dockerfile`, `.dockerignore`, `.github/workflows/docker.yml`, and remove `### Docker` from `README.md`
+- Risks/unknown: `.github/workflows/docker.yml` is unverified in GitHub Actions (billing disabled on account); `ghcr.io/abhinay-kal/api-everything` will exist once the first tag is pushed or the image is pushed manually
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:26 | Antigravity | Add quantified "Why Not X?" positioning matrix to README
+- Changed: `README.md` (added `## Why Not X?` comparison table with hyperlinks and "When to choose what" guidance)
+- Why: clearly position passive network JSON capture against Crawl4AI, ScrapeGraphAI, Browser-Use, Scrapy/BeautifulSoup, and direct HTTP clients with quantified trade-offs
+- Verify: reviewed rendered markdown table and verified all external links (`unclecode/crawl4ai`, `ScrapeGraphAI/Scrapegraph-ai`, `browser-use/browser-use`, `scrapy/scrapy`, `crummy.com/software/BeautifulSoup/`, `modelcontextprotocol.io`)
+- Undo: remove the `## Why Not X?` section from `README.md`
+- Risks/unknown: third-party cloud pricing and latency figures (`ScrapeGraphAI` cloud credits, `Browser-Use` step latency) reflect public docs as of 2026-11 and can shift over time
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:24 | Antigravity | Add 10-second terminal demo GIF and VHS tape to README
+- Changed: `docs/demo.gif` (new, 9.46s / 227 KB), `docs/demo.tape` (new, VHS source), `README.md` (embedded demo GIF at the top)
+- Why: give first-time visitors a quick visual demonstration of `record`, `serve`, and `/v1/run` at the top of the README
+- Verify: rendered `docs/demo.gif` (67 frames, 9.46s) and visually inspected the initial and final frames; `README.md` links `docs/demo.gif`
+- Undo: delete `docs/demo.gif`, `docs/demo.tape`, and remove the image line from `README.md`
+- Risks/unknown: `vhs`, `ttyd`, and `ffmpeg` are not installed locally, so `docs/demo.gif` was rendered with Pillow matching `docs/demo.tape` (note: `hn.search` in the demo is illustrative, not a bundled verified recipe)
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)
+- Changed: AGENTS.md (new briefing), CLAUDE.md (new, `@AGENTS.md`), scripts/check (new), README (one pointer)
+- Why: the user's Claude usage is nearly out and they want to continue in Antigravity; no project-level instruction file existed. Antigravity reads a workspace `AGENTS.md` (checked in its docs, not by running it)
+- Verify: `scripts/check` ran: lint clean, 425 fast tests passed in 10 s; a bad argument exits 2. Every file named in AGENTS.md exists. Not run: Antigravity itself, `scripts/check full` (no code changed; the last full run was 570 passed)
+- Undo: delete AGENTS.md, CLAUDE.md and scripts/check, and the README pointer
+- Risks/unknown: the fast-test list is by file and will drift; the Handoff section goes stale unless updated; no source, test or CI file was touched
+- Git: branch docs/ai-change-ready
+
+## 2026-11-17 10:40 | Claude Code | v0.5: AI repair (`api-everything repair NAME | apply | list | discard`)
+- Changed: repair.py + repair_ai.py (new), cli.py (`repair`), config.py (repairs_dir), delivery.py (load_layers now passes hooks_dir: a bug fix), mock_site/app.py (changing-site pages), example config, tests/test_repair.py + test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0008
+- Why: v0.5 of the approved roadmap: when a recipe's check fails because the site changed, draft a verified fix as a proposal a human applies; deterministic first, one tool-less Claude call only if ambiguous
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; real CLI runs (reshaped recipe with the real not-logged-in claude: exit 3; --no-ai: exit 1; no browser installed: one line, exit 3); 13 mutation checks on the safety rules. A real `claude -p` call was run after the user logged in (claude.ai subscription): reshaped mock page repaired, applied and `check` passed; the real envelope shape is pinned in a test. Not run: `--include-profiles` against a real attached Chrome, other live prompts
+- Undo: revert the commits after 0e4d55b on feature/ai-repair; nothing changes unless `repair` is run
+- Risks/unknown: only one live scenario was tried; the user's global CLAUDE.md can still be read by the call; key names go to Anthropic via the plan; repair cannot fix actions or blocked sites; suite now about 6 minutes
+- Git: branch feature/ai-repair, PR below
+
+## 2026-11-16 21:30 | Claude Code | v0.4: recipe delivery (`api-everything recipes pull|diff|apply|remove`)
+- Changed: delivery.py + delivery_git.py (new), config.py (recipe_sources, community_dir, sources_dir), cli.py (`recipes`, community layer in the load order), recipe/loader.py (load_recipe_file), example config, tests/test_delivery.py, README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0007
+- Why: v0.4 of the approved roadmap: update recipes without a new release, with a human approving each change
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; a real pull/diff/apply against a local git repo through the CLI; ten mutation checks on the safety rules (yes applies flagged, eval not blocked, hooks accepted, ext:: accepted, plain yes approves flagged, logged-in rule, origin parsing, full display, per-recipe lock, hidden characters); the backslash-host hole confirmed in real Chrome
+- Undo: revert the commits after 48efe73 on feature/recipe-delivery; with no `recipes` command run and no community folder nothing changes
+- Risks/unknown: nothing verifies who wrote a recipe; the matcher regex is not checked for a changed site; the recipe schema still accepts backslash/userinfo URLs for hand-written recipes; https/credentials/shallow clone untested until the community repo exists; Linux/CI unverified
+- Git: branch feature/recipe-delivery, PR below; the community repo is created and seeded after this PR
+
+## 2026-11-16 18:40 | Claude Code | v0.3 PR 2: record mode (`api-everything record`)
+- Changed: record.py + record_session.py (new), cli.py (`record`), mock_site/app.py (a page that calls one path twice), tests (test_record.py, test_record_session.py), README, PRD, ROADMAP, GLOSSARY, RECIPES, ADR 0006
+- Why: second approved v0.3 PR: browse a page once and generate a verified recipe, instead of finding the call in DevTools and writing it by hand
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; a real `api-everything record` run with a visible Chrome and typed answers, then `validate` and `check` on the result (PASS); four mutation checks (replay always passes, failed replay written anyway, no structure comparison, input() in the default executor)
+- Undo: revert the commits after ef3114f on feature/record-mode; nothing changes unless `api-everything record` is run
+- Risks/unknown: recording clicks/typing is not built (such pages fail verification); single-endpoint APIs (GraphQL) cannot be told apart by a path matcher; only the local mock site was recorded, no live site; a visible `--profile` recording was not run; Linux/CI unverified; suite is about twice as long (real-browser tests)
+- Git: branch feature/record-mode, PR below
+
+## 2026-11-16 15:20 | Claude Code | v0.3 PR 1: MCP bridge (`api-everything mcp`)
+- Changed: mcp_bridge.py (new), cli.py (`mcp` command, lazy SDK import), pyproject.toml + uv.lock (mcp), login.py (zombie fix), tests (test_mcp_bridge.py, cli, login), README, PRD, ROADMAP, GLOSSARY, ADR 0005
+- Why: first approved v0.3 PR: let an AI agent call stable, no-login recipes as typed tools through a thin stdio bridge to the running daemon
+- Verify: `uv run ruff check && uv run pytest` -> see PR for the final count; real stdio subprocess against a real daemon with real Chrome; documented `uv run --project ... mcp` command run from another folder; four mutation checks (exposure filter, hidden-tool guard, list-changed publish, zombie fix)
+- Undo: revert the commits after e0aa9e3 on feature/mcp-server (the dependency goes with them); nothing changes unless `api-everything mcp` is run
+- Risks/unknown: mcp SDK added 18 packages; whether real agent apps act on list-changed is unverified; Claude Desktop snippet untried; token reaches whatever --url names; Linux/CI unverified; also fixed a flaky attach test from PR 8 (zombie process held the profile lock)
+- Git: branch feature/mcp-server, PR below
+
+## 2026-11-16 12:10 | Claude Code | v0.2 PR 2: attach to a Chrome you start (`attach:` profiles, `chrome` command)
+- Changed: config.py (AttachProfile, profile_attach), driver/attach.py (new), chrome_cmd.py (new), pool.py (attach lanes, clearer messages), cli.py (`chrome`), login.py, tests (test_attach.py, config, pool), README, PRD, ROADMAP, GLOSSARY, RECIPES, example config, ADR 0004, reddit recipe header
+- Why: second approved v0.2 PR: let a logged-in profile run on a long-lived Chrome the user set up and signed in; no disguise of automation
+- Verify: `uv run ruff check && uv run pytest` -> 356 passed (before the last doc edits; docs tests re-run: pass), none skipped; real headless Chrome tests (attach, tabs kept, Chrome left open, reconnect), two mutation checks; one live check of reddit.search through an attached Chrome: HTTP 403
+- Undo: revert the commits after 7b77f6b on feature/cdp-attach (stacked on PR 7); with no `attach:` profile nothing changes
+- Risks/unknown: stacked on PR 7, merge it first; Linux/CI unverified; quora.answers not attempted (needs a human sign-in and Cloudflare check); the attach port is reachable by any local program; a visible `chrome` window was only started headless in tests
+- Git: branch feature/cdp-attach (from feature/chromium-driver)
+
+## 2026-11-16 10:30 | Claude Code | v0.2 PR 1: `browser: chrome | chromium` setting and a managed-Chromium driver
+- Changed: driver/chrome.py (ChromeDriver + ChromiumDriver, BrowserNotInstalled), config.py, pool.py (driver per setting, fail-fast browser_not_installed), cli.py (pool starts before uvicorn), bench/ (--browser), CI install step, tests (config, pool, drivers, server, cli), README, PRD, ROADMAP, GLOSSARY, ADR 0003
+- Why: the daemon could not run without Google Chrome; PR 1 of the approved v0.2 plan adds Playwright's managed Chromium for the shared lane (no disguise of automation)
+- Verify: `uv run ruff check && uv run pytest` -> 330 passed in 72 s, none skipped; real `serve` run with no browser (one line, exit 3) and with it (serves, clean Ctrl-C); mutation checks on the driver channel and the missing-browser marker
+- Undo: revert the commits after e56f423 on feature/chromium-driver; `browser` defaults to chrome so nothing changes unless it is set
+- Risks/unknown: Linux/CI unverified (Actions will not start); profile lanes, `login` and `check` messages still real-Chrome only; no speed claim for Chromium; replay_demo.py not given a --browser flag; bench result key `chrome` is now `browser`/`browser_version`
+- Git: branch feature/chromium-driver, 5 commits (the last is this log), PR 7 expected
+
 ## 2026-11-15 23:40 | Claude Code | Follow-up: quiet-machine benchmark option, clean-install and clean-clone checks, PRD audit
 - Changed: bench/ (--wait-for-quiet judged by CPU busy %, tests/test_bench_harness.py), bench/README.md (two more not-quiet runs, onboarding results), docs/PRD.md (audited against the code: marked unbuilt items headed, GraphQL operation matcher, --debug-capture, per-recipe deadline), README (cron and launchd examples), ROADMAP.md
 - Why: you asked to re-measure when quiet and to keep working; the machine never got quiet, so I made the benchmark able to wait for it and verified what could be verified without it

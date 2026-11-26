@@ -110,3 +110,21 @@ async def test_checks_without_a_daemon_start_a_private_pool(mock_site):
             raise
         pytest.skip(f"real Chrome is not available: {exc.message}")
     assert result.ok, result.detail
+
+
+async def test_the_full_stack_runs_on_managed_chromium_when_the_config_says_so(mock_site):
+    config = Config(token=SecretStr(TOKEN), rate_limit=FAST, browser="chromium")
+    loaded = recipes_for(mock_site)
+    app = create_app(config, loaded, pool=Pool(config))
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
+    try:
+        async with app.router.lifespan_context(app):
+            resp = await client.get("/v1/run/mock.items", params={"q": "item 3"}, headers=AUTH)
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["data"] == {"items": [ITEMS[2]]}
+    except RunError as exc:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"managed Chromium is not available: {exc.message}")
+    finally:
+        await client.aclose()

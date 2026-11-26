@@ -39,7 +39,14 @@ def profile_lock_pid(directory: Path) -> int | None:
     if not pid_text.isdigit():
         return None
     pid = int(pid_text)
-    return pid if psutil.pid_exists(pid) else None
+    try:
+        # A killed Chrome stays a zombie until its parent collects it. It holds no lock, so it
+        # must not count as a live holder (it would refuse a restart for no reason).
+        if psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+            return None
+    except psutil.NoSuchProcess:
+        return None
+    return pid
 
 
 async def run_login(
@@ -56,6 +63,11 @@ async def run_login(
         directory = config.profile_dir(name)
     except ConfigError as exc:
         raise LoginError(str(exc)) from exc
+    if config.profile_attach(name) is not None:
+        raise LoginError(
+            f"profile {name!r} attaches to a Chrome you start yourself. Run "
+            f"`api-everything chrome {name}`, sign in in that window and leave it open."
+        )
     holder = profile_lock_pid(directory)
     if holder is not None:
         raise LoginError(

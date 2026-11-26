@@ -87,23 +87,89 @@ def test_validate_follows_allow_eval_from_the_config(tmp_path, capsys):
 # --- serve, check, login ----------------------------------------------------------------
 
 
-def test_serve_starts_uvicorn_from_the_config_with_the_access_log_off(monkeypatch, capsys):
+class FakePool:
+    """Stands in for the real pool so `serve` can be tested without any browser."""
+
+    fail_with = None
+    stopped = False
+
+    def __init__(self, config):
+        FakePool.stopped = False
+
+    async def start(self):
+        if FakePool.fail_with:
+            raise FakePool.fail_with
+
+    async def stop(self):
+        FakePool.stopped = True
+
+
+def fake_serving(monkeypatch, seen=None):
+    """Replace the pool and the uvicorn server; `seen` collects what serving was asked to do."""
     import api_everything.cli as cli
 
-    captured = {}
-    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: captured.update(kw))
+    FakePool.fail_with = None
+
+    async def serve(app, config):
+        if seen is not None:
+            seen["host"], seen["port"] = config.server.host, config.server.port
+
+    monkeypatch.setattr(cli, "Pool", FakePool)
+    monkeypatch.setattr(cli, "serve_until_stopped", serve)
+
+
+def test_serve_starts_the_pool_then_serves_on_the_configured_address(monkeypatch, capsys):
+    seen = {}
+    fake_serving(monkeypatch, seen)
     assert main(["serve"]) == 0
+    assert seen == {"host": "127.0.0.1", "port": 8750}
+    assert "listening on http://127.0.0.1:8750" in capsys.readouterr().out
+    assert FakePool.stopped  # the browser is shut down when the server exits
+
+
+def test_serve_docs_flag_enables_api_docs(monkeypatch, capsys):
+    import api_everything.cli as cli
+
+    seen = {}
+
+    async def serve(app, config):
+        seen["docs_url"] = app.docs_url
+        seen["openapi_url"] = app.openapi_url
+
+    monkeypatch.setattr(cli, "Pool", FakePool)
+    monkeypatch.setattr(cli, "serve_until_stopped", serve)
+    assert main(["serve", "--docs"]) == 0
+    assert seen == {"docs_url": "/docs", "openapi_url": "/openapi.json"}
+    assert "http://127.0.0.1:8750/docs" in capsys.readouterr().out
+
+
+def test_the_uvicorn_server_is_built_with_the_access_log_off(monkeypatch):
+    import asyncio
+
+    import api_everything.cli as cli
+    from api_everything.config import Config
+
+    built = {}
+
+    class FakeServer:
+        def __init__(self, conf):
+            built.update(host=conf.host, port=conf.port, access_log=conf.access_log,
+                         log_level=conf.log_level)
+
+        async def serve(self):
+            pass
+
+    monkeypatch.setattr(cli.uvicorn, "Server", FakeServer)
+    asyncio.run(cli.serve_until_stopped(object(), Config()))
     # Uvicorn's access log prints query strings, which can hold personal search terms.
-    assert captured == {
+    assert built == {
         "host": "127.0.0.1", "port": 8750, "access_log": False, "log_level": "warning",
     }
-    assert "listening on http://127.0.0.1:8750" in capsys.readouterr().out
 
 
 def test_serve_warns_when_logged_in_recipes_will_be_refused(monkeypatch, tmp_path, capsys):
-    import api_everything.cli as cli
 
-    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: None)
+    fake_serving(monkeypatch)
     profile_recipe = RECIPE.replace("name: {name}\n", "name: {name}\nsession: profile:quora\n")
     write_recipe(tmp_path, "shop", "private", text=profile_recipe)
     assert main(["serve", "--recipes-dir", str(tmp_path)]) == 0
@@ -112,19 +178,34 @@ def test_serve_warns_when_logged_in_recipes_will_be_refused(monkeypatch, tmp_pat
 
 
 def test_serve_reports_bad_recipes_and_a_chrome_that_will_not_start(monkeypatch, tmp_path, capsys):
-    import api_everything.cli as cli
     from api_everything.errors import RunError
 
     write_recipe(tmp_path, "shop", "search", name="shop.wrong")
     assert main(["serve", "--recipes-dir", str(tmp_path)]) == 1
     capsys.readouterr()
 
-    def boom(app, **kw):
-        raise RunError("browser_unavailable", "Chrome could not be started", http_status=503)
-
-    monkeypatch.setattr(cli.uvicorn, "run", boom)
+    served = []
+    fake_serving(monkeypatch, served)
+    FakePool.fail_with = RunError(
+        "browser_unavailable", "Chrome could not be started", http_status=503
+    )
     assert main(["serve"]) == 3
-    assert "cannot start: Chrome could not be started" in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert "cannot start: Chrome could not be started" in captured.err
+    assert "listening" not in captured.out  # a daemon that cannot serve must not say it does
+    assert served == []
+
+
+def test_serve_names_the_install_command_when_the_browser_is_missing(monkeypatch, capsys):
+    from api_everything.driver import CHROMIUM_INSTALL_COMMAND
+    from api_everything.errors import RunError
+
+    fake_serving(monkeypatch)
+    FakePool.fail_with = RunError(
+        "browser_not_installed", f"missing. Run `{CHROMIUM_INSTALL_COMMAND}`", http_status=503
+    )
+    assert main(["serve"]) == 3
+    assert CHROMIUM_INSTALL_COMMAND in capsys.readouterr().err
 
 
 def test_check_needs_names_or_all_and_rejects_unknown_recipes(capsys):
@@ -250,10 +331,9 @@ def test_serve_refuses_a_port_something_else_is_using_before_claiming_to_listen(
 ):
     import socket
 
-    import api_everything.cli as cli
 
     called = []
-    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: called.append(kw))
+    fake_serving(monkeypatch, called)
     with socket.socket() as holder:
         holder.bind(("127.0.0.1", 0))
         holder.listen()
@@ -279,3 +359,34 @@ def test_port_in_use_tells_busy_from_free():
         probe.bind(("127.0.0.1", 0))
         free = probe.getsockname()[1]
     assert _port_in_use("127.0.0.1", free) is False
+
+
+def test_mcp_passes_the_flags_the_daemon_address_and_the_token_to_the_bridge(monkeypatch, capsys):
+
+    seen = {}
+
+    async def fake_serve(bridge):
+        seen["base"], seen["exposure"] = bridge._base, bridge._exposure
+        seen["auth"] = bridge._headers
+
+    monkeypatch.setattr("api_everything.mcp_bridge.serve_stdio", fake_serve)
+    monkeypatch.setenv("API_EVERYTHING_TOKEN", "t0ken")
+    monkeypatch.setenv("API_EVERYTHING__SERVER__PORT", "9911")
+    assert main(["mcp", "--include-experimental"]) == 0
+    assert seen["base"] == "http://127.0.0.1:9911"
+    exposure = seen["exposure"]
+    assert (exposure.include_experimental, exposure.include_profiles) == (True, False)
+    assert seen["auth"] == {"Authorization": "Bearer t0ken"}
+    captured = capsys.readouterr()
+    assert captured.out == ""  # stdout belongs to the MCP protocol
+    assert "bridging to the daemon at http://127.0.0.1:9911" in captured.err
+
+    assert main(["mcp", "--url", "http://127.0.0.1:1234", "--include-profiles"]) == 0
+    assert seen["base"] == "http://127.0.0.1:1234" and seen["exposure"].include_profiles
+
+
+def test_mcp_reports_a_bad_config_instead_of_starting(tmp_path, capsys):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("pool:\n  queue_dept: 3\n")
+    assert main(["mcp", "--config", str(bad)]) == 2
+    assert "configuration error" in capsys.readouterr().err

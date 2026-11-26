@@ -73,13 +73,13 @@ class StubPool:
         return {"lanes": {}, "runs": {"total": 0, "by_outcome": {}}, "latency_ms": {}}
 
 
-def build(recipes=None, *, token=None, hooks_dir=None):
+def build(recipes=None, *, token=None, hooks_dir=None, docs=False):
     loaded = LoadedRecipes()
     for r in recipes or [recipe()]:
         loaded.recipes[r.name] = r
     config = Config(token=SecretStr(token) if token else None, hooks_dir=hooks_dir)
     pool = StubPool()
-    app = create_app(config, loaded, pool=pool)
+    app = create_app(config, loaded, pool=pool, docs=docs)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
     return client, pool, app
 
@@ -99,6 +99,18 @@ async def test_a_run_answers_with_data_and_meta():
         "meta": {"recipe": "shop.search", "status": 200, "count": 1, "duration_ms": 12},
     }
     assert pool.calls[0]["params"] == {} and pool.calls[0]["deadline"] is None
+
+
+async def test_a_missing_browser_is_a_503_with_the_fix_and_no_retry_after_header():
+    client, pool, _ = build()
+    pool.to_raise = RunError(
+        "browser_not_installed", "not installed. Run `install-it` once.", http_status=503
+    )
+    resp = await client.get("/v1/run/shop.search")
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "browser_not_installed"
+    assert "install-it" in resp.json()["error"]["message"]
+    assert "retry-after" not in resp.headers  # waiting cannot install a browser
 
 
 async def test_errors_use_the_same_envelope_with_status_and_retry_after():
@@ -255,6 +267,13 @@ async def test_no_api_docs_are_exposed():
     client, _, _ = build()
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert (await client.get(path)).status_code == 404
+
+
+async def test_api_docs_are_exposed_when_opted_in():
+    client, _, _ = build(docs=True)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert (await client.get(path)).status_code == 200
+    assert (await client.get("/openapi.json")).json()["info"]["title"] == "Api-everything"
 
 
 # --- recipes and stats ------------------------------------------------------------------
