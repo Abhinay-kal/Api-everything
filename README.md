@@ -6,6 +6,8 @@ the daemon returns the JSON the site's own page already received. It only reads
 responses; it never forges or alters requests, so the browser itself produces any
 tokens the site needs.
 
+![Api-everything terminal demo](docs/demo.gif)
+
 **Status: pre-alpha.** The core works end to end against the bundled local demo site: the
 daemon, the browser pool with backpressure, recipes, checks and logins. The two real-site
 reference recipes (Reddit and Quora) are **blocked by those sites for automated Chrome** and
@@ -36,13 +38,34 @@ curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
 {"data":{"items":[{"id":3,"title":"Item 3"}]},"meta":{"recipe":"mock.items","status":200,"count":1}}
 ```
 
+### Docker (Headless Chromium pre-installed)
+
+Run the daemon with headless Chromium and all Linux dependencies encapsulated in a single container (an API token is required when binding `0.0.0.0`):
+
+```bash
+docker run --rm --init -p 8750:8750 \
+  -e API_EVERYTHING_TOKEN=change-me \
+  ghcr.io/abhinay-kal/api-everything
+```
+
+Or build locally and mount your own recipes:
+
+```bash
+docker build -t api-everything .
+docker run --rm --init -p 8750:8750 \
+  -e API_EVERYTHING_TOKEN=change-me \
+  -v "$(pwd)/my-recipes:/recipes:ro" \
+  -e API_EVERYTHING__RECIPES_DIR=/recipes \
+  api-everything
+```
+
 The demo page mints a single-use token on every load, so replaying a captured request gets a
 403 (the tests prove this). Loading the page in a real browser and reading its own response
 works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
-| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` |
+| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (pass `--docs` for interactive Swagger UI at `/docs`) |
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
@@ -53,8 +76,28 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
-`GET /v1/stats` (token only) and `GET /healthz`. Settings live in an optional
+`GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Settings live in an optional
 `api-everything.yaml` (see `api-everything.example.yaml`).
+
+## Why Not X?
+
+Modern web apps hydrate via internal JSON APIs, but traditional tools either parse fragile HTML, burn LLM tokens per page, or break when single-use anti-CSRF tokens cannot be replayed.
+
+| Dimension | **Api-everything** | [Crawl4AI](https://github.com/unclecode/crawl4ai) / [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai) | [Browser-Use](https://github.com/browser-use/browser-use) | [Scrapy](https://github.com/scrapy/scrapy) / [BeautifulSoup](https://www.crummy.com/software/BeautifulSoup/) | Direct `curl` / `httpx` |
+|---|---|---|---|---|---|
+| **Output Type** | **Native wire JSON** (exact server schema) | LLM-parsed Markdown / extracted JSON | Agent text, actions, or screenshots | Scraped HTML / CSS-selected text | Raw HTTP response |
+| **DOM Fragility** | **0%** (ignores HTML/CSS; breaks only on API schema drift) | **Medium** (depends on HTML-to-Markdown / DOM chunks) | **Medium–High** (relies on accessibility/DOM state) | **Very High** (breaks on any CSS class or layout change) | **0%** (no browser) |
+| **LLM Cost / Run** | **$0** (0 runtime tokens; optional `repair` only on breakage) | **~$0.005–$0.02+ / page** (cloud LLM extraction; $0 with local Ollama) | **~$0.01–$0.05+ / task** (multi-step DOM/vision loops) | **$0** | **$0** |
+| **Step Latency** | **Single browser lease** (warm pool, no LLM round-trips) | Browser render + LLM inference latency | **~3,000–8,000 ms / step** (LLM round-trip per action) | **< 100 ms** (HTTP only; fails on JS-rendered SPAs) | **< 50 ms** (fails on JS hydration) |
+| **Request Forging** | **Never (100% passive)** — browser mints real tokens natively | N/A (renders page or replays) | Simulates user clicks via CDP | Manual header/cookie replay (403 on single-use tokens) | Manual replay (403 on single-use tokens) |
+| **Determinism** | **100% deterministic** (same input -> same bytes; pinned by `check`) | Probabilistic when LLM extraction is used | Non-deterministic multi-step trajectories | Deterministic until HTML changes | Deterministic until tokens expire |
+| **AI / MCP Tooling** | **Built-in stdio [MCP](https://modelcontextprotocol.io/) server** + `/v1` REST API | Python SDK + community MCP wrappers | Python agent framework | Custom Python pipelines | Custom scripts |
+
+**When to choose what:**
+- **Use Api-everything** when the target site already fetches clean JSON in the browser and you want a deterministic, zero-token REST API or [MCP](https://modelcontextprotocol.io/) tool.
+- **Use [Crawl4AI](https://github.com/unclecode/crawl4ai) / [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai)** when data lives only in server-rendered HTML/articles and you want LLM-ready Markdown.
+- **Use [Browser-Use](https://github.com/browser-use/browser-use)** for open-ended, multi-step tasks (filling out arbitrary forms or navigating unfamiliar sites).
+- **Use [Scrapy](https://github.com/scrapy/scrapy)** for high-volume static HTML crawling where JS hydration and single-use request tokens are not required.
 
 ## Reference recipes and their status
 

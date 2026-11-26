@@ -127,6 +127,22 @@ def test_serve_starts_the_pool_then_serves_on_the_configured_address(monkeypatch
     assert FakePool.stopped  # the browser is shut down when the server exits
 
 
+def test_serve_docs_flag_enables_api_docs(monkeypatch, capsys):
+    import api_everything.cli as cli
+
+    seen = {}
+
+    async def serve(app, config):
+        seen["docs_url"] = app.docs_url
+        seen["openapi_url"] = app.openapi_url
+
+    monkeypatch.setattr(cli, "Pool", FakePool)
+    monkeypatch.setattr(cli, "serve_until_stopped", serve)
+    assert main(["serve", "--docs"]) == 0
+    assert seen == {"docs_url": "/docs", "openapi_url": "/openapi.json"}
+    assert "http://127.0.0.1:8750/docs" in capsys.readouterr().out
+
+
 def test_the_uvicorn_server_is_built_with_the_access_log_off(monkeypatch):
     import asyncio
 

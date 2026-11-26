@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.py[cod]
+dist
+build
+*.egg-info
+profiles
+debug-capture
+bench/results
+.env
+.env.*
+api-everything.yaml
+.DS_Store

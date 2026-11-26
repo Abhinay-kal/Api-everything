@@ -83,6 +83,11 @@ def build_parser() -> argparse.ArgumentParser:
         description="Start the HTTP daemon: a warm pool of browsers serving "
         "recipes on /v1. The address and every limit come from the config file.",
     )
+    serve.add_argument(
+        "--docs",
+        action="store_true",
+        help="expose interactive Swagger UI (/docs), ReDoc (/redoc), and /openapi.json",
+    )
     _add_common(serve)
 
     check = commands.add_parser(
@@ -316,10 +321,10 @@ def _serve(args: argparse.Namespace) -> int:
     runs.addHandler(handler)
     runs.setLevel(logging.INFO)
 
-    return asyncio.run(_serve_async(config, loaded))
+    return asyncio.run(_serve_async(config, loaded, docs=args.docs))
 
 
-async def _serve_async(config: Config, loaded: LoadedRecipes) -> int:
+async def _serve_async(config: Config, loaded: LoadedRecipes, *, docs: bool = False) -> int:
     """Start the browser first, then the HTTP server, so a missing browser is one clear line.
 
     Starting the pool before uvicorn means a browser that cannot launch (for example Chromium
@@ -338,13 +343,19 @@ async def _serve_async(config: Config, loaded: LoadedRecipes) -> int:
             f"http://{config.server.host}:{config.server.port}",
             flush=True,
         )
+        if docs:
+            print(
+                f"note: interactive API docs enabled at "
+                f"http://{config.server.host}:{config.server.port}/docs",
+                flush=True,
+            )
         if profile_recipes and config.token is None:
             print(
                 f"note: no API token is set, so these logged-in recipes will be refused: "
                 f"{', '.join(sorted(profile_recipes))}. Set API_EVERYTHING_TOKEN to enable them.",
                 flush=True,
             )
-        await serve_until_stopped(create_app(config, loaded, pool=pool), config)
+        await serve_until_stopped(create_app(config, loaded, pool=pool, docs=docs), config)
     finally:
         await pool.stop()
     return 0

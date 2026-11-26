@@ -1,3 +1,43 @@
+## 2026-11-26 21:31 | Antigravity | Add Prometheus /metrics endpoint for SLO telemetry
+- Changed: `metrics.py` (new, Prometheus 0.0.4 text formatter), `pool.py` (cumulative `browser_lease_latency_seconds` histogram + `prometheus_metrics()`), `server.py` (`GET /metrics`), `tests/test_metrics.py` (new), `README.md`
+- Why: expose `browser_pool_queue_depth`, `browser_lease_latency_seconds_bucket`, `recipe_success_rate`, and `browser_crash_restarts_total` for Prometheus/OpenTelemetry scraping
+- Verify: `.venv/bin/ruff check` passed (`All checks passed!`); `.venv/bin/pytest tests/test_metrics.py tests/test_server.py tests/test_pool.py` passed (`68 passed`)
+- Undo: delete `metrics.py` and `tests/test_metrics.py`, revert `pool.py`, `server.py`, and `README.md`
+- Risks/unknown: none; `/metrics` passes through the existing `guard` middleware (loopback-only without token, Bearer auth with token)
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-26 16:20 | Antigravity | Add opt-in `--docs` flag to `api-everything serve`
+- Changed: `server.py` (`create_app(..., docs: bool = False)`), `cli.py` (`serve --docs` flag and startup URL notice), `tests/test_server.py` (`test_api_docs_are_exposed_when_opted_in`), `tests/test_cli.py` (`test_serve_docs_flag_enables_api_docs`), `README.md`
+- Why: keep Swagger UI, ReDoc, and `/openapi.json` off by default for safety while letting developers opt in locally with `api-everything serve --docs`
+- Verify: `.venv/bin/ruff check` passed (`All checks passed!`); `.venv/bin/pytest tests/test_server.py tests/test_cli.py` passed (`52 passed`)
+- Undo: revert the `docs` parameter in `server.py`, `--docs` flag in `cli.py`, and the two new tests
+- Risks/unknown: none; default behavior (`docs=False`) is unchanged and still tested by `test_no_api_docs_are_exposed`
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:32 | Antigravity | Add official Dockerfile, Dockerignore, and GHCR publish workflow
+- Changed: `Dockerfile` (new, `uv` + Python 3.12 + Playwright managed Chromium + non-root `api` user + healthcheck), `.dockerignore` (new), `.github/workflows/docker.yml` (new, multi-arch `linux/amd64,linux/arm64` GHCR publish on `v*` tags), `README.md` (added `### Docker` section)
+- Why: let users run the daemon with headless Chromium in one `docker run` command without Linux browser dependency headaches
+- Verify: `docker build -t api-everything:test .` succeeded; `docker run --rm -e API_EVERYTHING_TOKEN=smoke-token api-everything:test validate` (`OK: 3 recipe(s) valid`); container `/healthz` (`{"status":"ok"}`) and authenticated `GET /v1/recipes` passed and container was stopped
+- Undo: delete `Dockerfile`, `.dockerignore`, `.github/workflows/docker.yml`, and remove `### Docker` from `README.md`
+- Risks/unknown: `.github/workflows/docker.yml` is unverified in GitHub Actions (billing disabled on account); `ghcr.io/abhinay-kal/api-everything` will exist once the first tag is pushed or the image is pushed manually
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:26 | Antigravity | Add quantified "Why Not X?" positioning matrix to README
+- Changed: `README.md` (added `## Why Not X?` comparison table with hyperlinks and "When to choose what" guidance)
+- Why: clearly position passive network JSON capture against Crawl4AI, ScrapeGraphAI, Browser-Use, Scrapy/BeautifulSoup, and direct HTTP clients with quantified trade-offs
+- Verify: reviewed rendered markdown table and verified all external links (`unclecode/crawl4ai`, `ScrapeGraphAI/Scrapegraph-ai`, `browser-use/browser-use`, `scrapy/scrapy`, `crummy.com/software/BeautifulSoup/`, `modelcontextprotocol.io`)
+- Undo: remove the `## Why Not X?` section from `README.md`
+- Risks/unknown: third-party cloud pricing and latency figures (`ScrapeGraphAI` cloud credits, `Browser-Use` step latency) reflect public docs as of 2026-11 and can shift over time
+- Git: working tree on `main` (uncommitted)
+
+## 2026-11-25 21:24 | Antigravity | Add 10-second terminal demo GIF and VHS tape to README
+- Changed: `docs/demo.gif` (new, 9.46s / 227 KB), `docs/demo.tape` (new, VHS source), `README.md` (embedded demo GIF at the top)
+- Why: give first-time visitors a quick visual demonstration of `record`, `serve`, and `/v1/run` at the top of the README
+- Verify: rendered `docs/demo.gif` (67 frames, 9.46s) and visually inspected the initial and final frames; `README.md` links `docs/demo.gif`
+- Undo: delete `docs/demo.gif`, `docs/demo.tape`, and remove the image line from `README.md`
+- Risks/unknown: `vhs`, `ttyd`, and `ffmpeg` are not installed locally, so `docs/demo.gif` was rendered with Pillow matching `docs/demo.tape` (note: `hn.search` in the demo is illustrative, not a bundled verified recipe)
+- Git: working tree on `main` (uncommitted)
+
 ## 2026-11-17 22:30 | Claude Code | Make the repo AI-change-ready for a handoff (Antigravity)
 - Changed: AGENTS.md (new briefing), CLAUDE.md (new, `@AGENTS.md`), scripts/check (new), README (one pointer)
 - Why: the user's Claude usage is nearly out and they want to continue in Antigravity; no project-level instruction file existed. Antigravity reads a workspace `AGENTS.md` (checked in its docs, not by running it)

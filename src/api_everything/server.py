@@ -16,7 +16,7 @@ Safety rules, because this daemon can drive a browser that is logged in as you:
   loopback, because any page or local process could otherwise trigger it as you.
 * A POST must be `application/json`, which forces cross-origin callers through a CORS
   preflight that this server never approves. No CORS headers are ever sent.
-* No auto-generated API docs are exposed.
+* No auto-generated API docs are exposed by default (opt in with `--docs`).
 
 Every answer, success or failure, uses one envelope:
 
@@ -36,12 +36,13 @@ from typing import Any
 
 import psutil
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from api_everything import __version__
 from api_everything.config import Config
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
+from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.runlog import log_run
@@ -190,7 +191,7 @@ def _summary(recipe) -> dict[str, Any]:
 
 
 def create_app(
-    config: Config, recipes: LoadedRecipes, *, pool: Pool | None = None
+    config: Config, recipes: LoadedRecipes, *, pool: Pool | None = None, docs: bool = False
 ) -> FastAPI:
     pool = pool or Pool(config)
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
@@ -204,14 +205,14 @@ def create_app(
         finally:
             await pool.stop()
 
-    # No docs or schema routes: less surface, and nothing to browse from a web page.
+    # Docs and schema routes are off by default; opt in with `api-everything serve --docs`.
     app = FastAPI(
         title="Api-everything",
         version=__version__,
         lifespan=lifespan,
-        docs_url=None,
-        redoc_url=None,
-        openapi_url=None,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
     app.state.pool = pool
 
@@ -241,6 +242,13 @@ def create_app(
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/metrics")
+    async def metrics() -> PlainTextResponse:
+        snapshot = (
+            pool.prometheus_metrics() if hasattr(pool, "prometheus_metrics") else pool.stats()
+        )
+        return PlainTextResponse(render_prometheus(snapshot), media_type=PROMETHEUS_CONTENT_TYPE)
 
     @app.get("/v1/recipes")
     async def list_recipes() -> dict[str, Any]:

@@ -43,6 +43,7 @@ from api_everything.driver import (
 from api_everything.engine import RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
+from api_everything.metrics import LATENCY_BUCKETS_SECONDS
 from api_everything.ratelimit import RateLimiter
 from api_everything.recipe import Recipe
 
@@ -317,6 +318,9 @@ class Pool:
         self._outcomes: Counter[str] = Counter()
         self._background: set[asyncio.Task[None]] = set()
         self._latencies: deque[float] = deque(maxlen=LATENCY_WINDOW)
+        self._latency_buckets: list[int] = [0] * (len(LATENCY_BUCKETS_SECONDS) + 1)
+        self._latency_sum_seconds: float = 0.0
+        self._latency_count: int = 0
 
     def _new_lane(
         self, label: str, factory: Callable[[], BrowserDriver], *, profile: bool = False
@@ -496,7 +500,14 @@ class Pool:
     def _record(self, outcome: str, started: float, info: _RunInfo) -> None:
         self._outcomes[outcome] += 1
         if info.executed:  # latency of runs that reached a browser, not instant rejections
-            self._latencies.append((self._clock() - started) * 1000)
+            elapsed_seconds = max(0.0, self._clock() - started)
+            self._latencies.append(elapsed_seconds * 1000)
+            self._latency_count += 1
+            self._latency_sum_seconds += elapsed_seconds
+            for idx, bound in enumerate(LATENCY_BUCKETS_SECONDS):
+                if elapsed_seconds <= bound:
+                    self._latency_buckets[idx] += 1
+            self._latency_buckets[-1] += 1
 
     def stats(self) -> dict[str, Any]:
         window = sorted(self._latencies)
@@ -520,4 +531,23 @@ class Pool:
             },
             "runs": {"total": sum(self._outcomes.values()), "by_outcome": dict(self._outcomes)},
             "latency_ms": {"p50": percentile(50), "p99": percentile(99), "window": len(window)},
+        }
+
+    def prometheus_metrics(self) -> dict[str, Any]:
+        """Snapshot of gauges, counters, and cumulative latency histogram for /metrics."""
+        return {
+            "lanes": {
+                label: {
+                    "queued": lane.waiting,
+                    "chrome_restarts": lane.holder.restarts,
+                }
+                for label, lane in self._lanes.items()
+            },
+            "runs": {"total": sum(self._outcomes.values()), "by_outcome": dict(self._outcomes)},
+            "latency_histogram": {
+                "bounds": LATENCY_BUCKETS_SECONDS,
+                "buckets": list(self._latency_buckets),
+                "sum_seconds": self._latency_sum_seconds,
+                "count": self._latency_count,
+            },
         }

@@ -73,13 +73,13 @@ class StubPool:
         return {"lanes": {}, "runs": {"total": 0, "by_outcome": {}}, "latency_ms": {}}
 
 
-def build(recipes=None, *, token=None, hooks_dir=None):
+def build(recipes=None, *, token=None, hooks_dir=None, docs=False):
     loaded = LoadedRecipes()
     for r in recipes or [recipe()]:
         loaded.recipes[r.name] = r
     config = Config(token=SecretStr(token) if token else None, hooks_dir=hooks_dir)
     pool = StubPool()
-    app = create_app(config, loaded, pool=pool)
+    app = create_app(config, loaded, pool=pool, docs=docs)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
     return client, pool, app
 
@@ -267,6 +267,13 @@ async def test_no_api_docs_are_exposed():
     client, _, _ = build()
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert (await client.get(path)).status_code == 404
+
+
+async def test_api_docs_are_exposed_when_opted_in():
+    client, _, _ = build(docs=True)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert (await client.get(path)).status_code == 200
+    assert (await client.get("/openapi.json")).json()["info"]["title"] == "Api-everything"
 
 
 # --- recipes and stats ------------------------------------------------------------------
