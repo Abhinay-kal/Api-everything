@@ -1,0 +1,32 @@
+schema_version: 1
+name: hono_docs.search
+recipe_version: '1'
+status: stable
+description: Search Hono Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Hono Docs.
+url: https://hono.dev/docs/
+actions:
+- action: wait
+  ms: 500
+- action: click
+  selector: button.DocSearch-Button
+- action: wait
+  ms: 500
+- action: type
+  selector: input.DocSearch-Input
+  text: '{{q}}'
+matcher:
+  url_regex: 1gifsu1rev\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: middleware
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

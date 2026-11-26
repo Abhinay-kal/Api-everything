@@ -1,0 +1,15 @@
+schema_version: 1
+name: vercel_status.ui
+recipe_version: '1'
+status: stable
+description: Vercel Status page XHR.
+session: none
+url: https://www.vercel-status.com/
+matcher:
+  url_regex: www\.vercel\-status\.com/uptime_showcase(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.values
+    non_empty: true
+    type: list

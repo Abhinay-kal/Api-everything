@@ -1,0 +1,22 @@
+schema_version: 1
+name: crates.user
+recipe_version: '1'
+status: stable
+description: Fetch Rust crate author profile/crates via crates.io XHR.
+session: none
+url: https://crates.io/users/{{user}}
+matcher:
+  url_regex: crates\.io/api/v1/users/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.linked_accounts
+    non_empty: true
+    type: list
+  params:
+    user: dtolnay
+params:
+  user:
+    type: string
+    max_length: 200
+    description: Parameter user for crates.user.

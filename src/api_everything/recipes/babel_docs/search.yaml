@@ -1,0 +1,32 @@
+schema_version: 1
+name: babel_docs.search
+recipe_version: '1'
+status: stable
+description: Search Babel Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Babel Docs.
+url: https://babeljs.io/docs/
+actions:
+- action: wait
+  ms: 2500
+- action: click
+  selector: button.DocSearch-Button:visible
+- action: wait
+  ms: 1000
+- action: type
+  selector: input.DocSearch-Input:visible
+  text: '{{q}}'
+matcher:
+  url_regex: m7kgjdk6wf\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: preset
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

@@ -1,0 +1,32 @@
+schema_version: 1
+name: playwright_docs.search
+recipe_version: '1'
+status: stable
+description: Search Playwright Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Playwright Docs.
+url: https://playwright.dev/docs/intro
+actions:
+- action: wait
+  ms: 1500
+- action: click
+  selector: button.DocSearch-Button
+- action: wait
+  ms: 700
+- action: type
+  selector: input.DocSearch-Input
+  text: '{{q}}'
+matcher:
+  url_regex: k09icmcv6x\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: locator
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

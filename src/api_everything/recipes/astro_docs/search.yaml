@@ -1,0 +1,32 @@
+schema_version: 1
+name: astro_docs.search
+recipe_version: '1'
+status: stable
+description: Search Astro Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Astro Docs.
+url: https://docs.astro.build/en/getting-started/
+actions:
+- action: wait
+  ms: 500
+- action: click
+  selector: button.DocSearch-Button
+- action: wait
+  ms: 500
+- action: type
+  selector: input.DocSearch-Input
+  text: '{{q}}'
+matcher:
+  url_regex: 7afbu8epju\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: islands
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

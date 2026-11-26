@@ -1,0 +1,18 @@
+schema_version: 1
+name: devdocs.index
+recipe_version: '1'
+status: stable
+description: Load DevDocs.io documentation catalog via browser XHR.
+session: none
+url: https://devdocs.io/
+matcher:
+  url_regex: documents\.devdocs\.io/css/index\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.entries
+    non_empty: true
+    type: list
+  - path: $.entries[*].name
+    non_empty: true
+    type: string

@@ -1,0 +1,32 @@
+schema_version: 1
+name: tanstack_docs.search
+recipe_version: '1'
+status: stable
+description: Search TanStack Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for TanStack Docs.
+url: https://tanstack.com/query/latest/docs/framework/react/overview
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button[aria-label*='Search' i]:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[placeholder*='Search' i]:visible
+  text: '{{q}}'
+matcher:
+  url_regex: fq0dq6ma3c\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: query
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

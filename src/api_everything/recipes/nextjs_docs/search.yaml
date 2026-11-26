@@ -1,0 +1,32 @@
+schema_version: 1
+name: nextjs_docs.search
+recipe_version: '1'
+status: stable
+description: Search Next.js Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Next.js Docs.
+url: https://nextjs.org/docs
+actions:
+- action: wait
+  ms: 1500
+- action: click
+  selector: button:has-text('Search')
+- action: wait
+  ms: 700
+- action: type
+  selector: input[placeholder*='Search']
+  text: '{{q}}'
+matcher:
+  url_regex: nextjs\.org/api/search(\?|$)
+collect: first
+check:
+  params:
+    q: routing
+  expect:
+  - path: $
+    non_empty: true
+    type: list

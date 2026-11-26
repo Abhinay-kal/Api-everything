@@ -1,0 +1,15 @@
+schema_version: 1
+name: pkg_go_dev.browse
+recipe_version: '1'
+status: stable
+description: Inspect Go module dependencies via deps.dev SPA XHR.
+session: none
+url: https://deps.dev/go/github.com%2Fgin-gonic%2Fgin
+matcher:
+  url_regex: deps\.dev/_/s/go/p/github\.com%2Fgin\-gonic%2Fgin/versions(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list

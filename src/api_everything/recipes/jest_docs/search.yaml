@@ -1,0 +1,32 @@
+schema_version: 1
+name: jest_docs.search
+recipe_version: '1'
+status: stable
+description: Search Jest Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Jest Docs.
+url: https://jestjs.io/docs/getting-started
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button.DocSearch-Button:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input.DocSearch-Input:visible
+  text: '{{q}}'
+matcher:
+  url_regex: hp439uusol\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: expect
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

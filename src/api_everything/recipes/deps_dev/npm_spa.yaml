@@ -1,0 +1,22 @@
+schema_version: 1
+name: deps_dev.npm_spa
+recipe_version: '1'
+status: stable
+description: Inspect npm package security & deps via deps.dev SPA XHR.
+session: none
+url: https://deps.dev/npm/{{pkg}}
+matcher:
+  url_regex: deps\.dev/_/s/npm/p/[^/?#]+/versions(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list
+  params:
+    pkg: express
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for deps_dev.npm_spa.

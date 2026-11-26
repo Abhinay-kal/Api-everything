@@ -1,0 +1,22 @@
+schema_version: 1
+name: luma.category
+recipe_version: '1'
+status: stable
+description: Discover Lu.ma events by category via browser fetch XHR.
+session: none
+url: https://lu.ma/{{category}}
+matcher:
+  url_regex: api\.luma\.com/discover/category/get\-page(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.timeline_calendars
+    non_empty: true
+    type: list
+  params:
+    category: ai
+params:
+  category:
+    type: string
+    max_length: 200
+    description: Parameter category for luma.category.

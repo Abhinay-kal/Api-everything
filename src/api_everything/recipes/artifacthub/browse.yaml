@@ -1,0 +1,22 @@
+schema_version: 1
+name: artifacthub.browse
+recipe_version: '1'
+status: stable
+description: Search Helm/K8s packages via Artifact Hub SPA XHR.
+session: none
+url: https://artifacthub.io/packages/search?ts_query_web={{q}}
+matcher:
+  url_regex: artifacthub\.io/api/v1/packages/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.packages
+    non_empty: true
+    type: list
+  params:
+    q: nginx
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for artifacthub.browse.

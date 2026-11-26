@@ -1,0 +1,22 @@
+schema_version: 1
+name: substack.explore
+recipe_version: '1'
+status: stable
+description: Explore Substack category feed via browser fetch XHR.
+session: none
+url: https://substack.com/explore/category/{{category}}
+matcher:
+  url_regex: substack\.com/api/v1/search/explore/web(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  params:
+    category: technology
+params:
+  category:
+    type: string
+    max_length: 200
+    description: Parameter category for substack.explore.

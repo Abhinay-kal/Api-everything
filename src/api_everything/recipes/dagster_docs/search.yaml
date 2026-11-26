@@ -1,0 +1,32 @@
+schema_version: 1
+name: dagster_docs.search
+recipe_version: '1'
+status: stable
+description: Search Dagster Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Dagster Docs.
+url: https://docs.dagster.io/getting-started
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button.DocSearch-Button:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input.DocSearch-Input:visible
+  text: '{{q}}'
+matcher:
+  url_regex: zapzshieay\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: asset
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

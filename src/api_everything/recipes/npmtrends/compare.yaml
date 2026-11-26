@@ -1,0 +1,22 @@
+schema_version: 1
+name: npmtrends.compare
+recipe_version: '1'
+status: stable
+description: Compare npm package download trends via npmtrends.com XHR.
+session: none
+url: https://npmtrends.com/{{pkg}}
+matcher:
+  url_regex: npm\-trends\-proxy\.uidotdev\.workers\.dev/npm/downloads/range/2025\-11\-23:2026\-11\-21/react(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.downloads
+    non_empty: true
+    type: list
+  params:
+    pkg: react-vs-vue
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for npmtrends.compare.
