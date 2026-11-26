@@ -969,14 +969,14 @@ sites:
 - id: techempower
   name: TechEmpower Benchmarks
   category: docs-reference
-  url: https://www.techempower.com/benchmarks/
+  url: https://www.techempower.com/benchmarks/results/round23/ph.json
   endpoint: results
   session: none
-  capture_mode: xhr
-  status: experimental
+  capture_mode: json_endpoint
+  status: stable
+  recipe: techempower.results
   sample_params: {}
-  notes: techempower.com/benchmarks did not emit benchmark JSON within probe wait
-    window.
+  notes: TechEmpower web framework benchmark Round 23 JSON results.
 - id: db_engines
   name: DB-Engines Ranking
   category: docs-reference
@@ -1360,3 +1360,479 @@ sites:
   sample_params:
     pkg: ripgrep
   notes: Cross-distro package version tracking JSON on Repology.
+- id: jsdelivr
+  name: jsDelivr
+  category: package-registries
+  url: https://data.jsdelivr.com/v1/packages/npm/{{pkg}}
+  endpoint: npm
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: jsdelivr.npm
+  sample_params:
+    pkg: react
+  notes: jsDelivr npm package versions and tags JSON.
+- id: cdnjs
+  name: cdnjs
+  category: package-registries
+  url: https://api.cdnjs.com/libraries?search={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cdnjs.search
+  sample_params:
+    q: react
+  notes: cdnjs frontend library search JSON.
+- id: bundlephobia
+  name: Bundlephobia
+  category: package-registries
+  url: https://bundlephobia.com/api/size?package={{pkg}}
+  endpoint: size
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: bundlephobia.size
+  sample_params:
+    pkg: react
+  notes: npm package bundle size and gzip cost JSON.
+- id: wordpress_plugins
+  name: WordPress Plugins
+  category: package-registries
+  url: https://api.wordpress.org/plugins/info/1.2/?action=query_plugins&request[search]={{q}}&request[per_page]=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wordpress_plugins.search
+  sample_params:
+    q: seo
+  notes: WordPress.org plugin directory search JSON.
+- id: wordpress_themes
+  name: WordPress Themes
+  category: package-registries
+  url: https://api.wordpress.org/themes/info/1.2/?action=query_themes&request[search]={{q}}&request[per_page]=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wordpress_themes.search
+  sample_params:
+    q: minimal
+  notes: WordPress.org theme directory search JSON.
+- id: firefox_addons
+  name: Firefox Add-ons (AMO)
+  category: package-registries
+  url: https://addons.mozilla.org/api/v5/addons/search/?q={{q}}&page_size=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: firefox_addons.search
+  sample_params:
+    q: ublock
+  notes: Mozilla Add-ons directory search JSON.
+- id: debian_sources
+  name: Debian Sources
+  category: code-hosting
+  url: https://sources.debian.org/api/search/{{q}}/
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: debian_sources.search
+  sample_params:
+    q: curl
+  notes: Debian source package search JSON.
+- id: gitea
+  name: Gitea.com
+  category: code-hosting
+  url: https://gitea.com/api/v1/repos/search?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: gitea
+  notes: Probe returned doc=429, blocked=True, cands=0.
+- id: go_proxy
+  name: Go Module Proxy
+  category: package-registries
+  url: https://proxy.golang.org/{{module}}/@latest
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: go_proxy.latest
+  sample_params:
+    module: golang.org/x/sync
+  notes: Latest version and timestamp for a Go module via proxy.golang.org.
+- id: hackage
+  name: Hackage
+  category: package-registries
+  url: https://hackage.haskell.org/package/{{pkg}}/preferred.json
+  endpoint: versions
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hackage.versions
+  sample_params:
+    pkg: aeson
+  notes: Haskell Hackage preferred package versions JSON.
+- id: gcp_status
+  name: Google Cloud Status
+  category: cloud-devops
+  url: https://status.cloud.google.com/incidents.json
+  endpoint: incidents
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: gcp_status.incidents
+  sample_params: {}
+  notes: Google Cloud Platform incident history JSON.
+- id: supabase_status
+  name: Supabase Status
+  category: cloud-devops
+  url: https://status.supabase.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: supabase_status.summary
+  sample_params: {}
+  notes: Supabase platform operational status JSON.
+- id: render_status
+  name: Render Status
+  category: cloud-devops
+  url: https://status.render.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: render_status.summary
+  sample_params: {}
+  notes: Render cloud platform operational status JSON.
+- id: netlify_status
+  name: Netlify Status
+  category: cloud-devops
+  url: https://www.netlifystatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: netlify_status.summary
+  sample_params: {}
+  notes: Netlify platform operational status JSON.
+- id: sentry_status
+  name: Sentry Status
+  category: cloud-devops
+  url: https://status.sentry.io/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=200, blocked=False, cands=0.
+- id: slack_status
+  name: Slack Status
+  category: cloud-devops
+  url: https://status.slack.com/api/v2.0.0/current
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: slack_status.current
+  sample_params: {}
+  notes: Slack workspace and API current operational status JSON.
+- id: shopify_status
+  name: Shopify Status
+  category: cloud-devops
+  url: https://www.shopifystatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: shopify_status.summary
+  sample_params: {}
+  notes: Shopify platform operational status JSON.
+- id: twilio_status
+  name: Twilio Status
+  category: cloud-devops
+  url: https://status.twilio.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: twilio_status.summary
+  sample_params: {}
+  notes: Twilio communications API operational status JSON.
+- id: sendgrid_status
+  name: SendGrid Status
+  category: cloud-devops
+  url: https://status.sendgrid.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sendgrid_status.summary
+  sample_params: {}
+  notes: Twilio SendGrid email API operational status JSON.
+- id: mongodb_status
+  name: MongoDB Atlas Status
+  category: cloud-devops
+  url: https://status.mongodb.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: mongodb_status.summary
+  sample_params: {}
+  notes: MongoDB Atlas operational status JSON.
+- id: pagerduty_status
+  name: PagerDuty Status
+  category: cloud-devops
+  url: https://status.pagerduty.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=404, blocked=False, cands=0.
+- id: zoom_status
+  name: Zoom Status
+  category: cloud-devops
+  url: https://status.zoom.us/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zoom_status.summary
+  sample_params: {}
+  notes: Zoom platform operational status JSON.
+- id: heroku_status
+  name: Heroku Status
+  category: cloud-devops
+  url: https://status.heroku.com/api/v4/current-status
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: heroku_status.current
+  sample_params: {}
+  notes: Heroku platform operational status JSON.
+- id: digitalocean_status
+  name: DigitalOcean Status
+  category: cloud-devops
+  url: https://status.digitalocean.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: digitalocean_status.summary
+  sample_params: {}
+  notes: DigitalOcean cloud operational status JSON.
+- id: hashicorp_status
+  name: HashiCorp Status
+  category: cloud-devops
+  url: https://status.hashicorp.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hashicorp_status.summary
+  sample_params: {}
+  notes: HashiCorp Cloud and Terraform operational status JSON.
+- id: circleci_status
+  name: CircleCI Status
+  category: cloud-devops
+  url: https://status.circleci.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: circleci_status.summary
+  sample_params: {}
+  notes: CircleCI build platform operational status JSON.
+- id: postman_status
+  name: Postman Status
+  category: cloud-devops
+  url: https://status.postman.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: postman_status.summary
+  sample_params: {}
+  notes: Postman API platform operational status JSON.
+- id: grafana_status
+  name: Grafana Cloud Status
+  category: cloud-devops
+  url: https://status.grafana.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: grafana_status.summary
+  sample_params: {}
+  notes: Grafana Cloud operational status JSON.
+- id: fly_status
+  name: Fly.io Status
+  category: cloud-devops
+  url: https://status.flyio.net/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: fly_status.summary
+  sample_params: {}
+  notes: Fly.io edge compute operational status JSON.
+- id: launchdarkly_status
+  name: LaunchDarkly Status
+  category: cloud-devops
+  url: https://status.launchdarkly.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: launchdarkly_status.summary
+  sample_params: {}
+  notes: LaunchDarkly feature management operational status JSON.
+- id: frankfurter
+  name: Frankfurter FX Rates
+  category: data-science
+  url: https://api.frankfurter.app/latest?from={{base}}
+  endpoint: rates
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: frankfurter.rates
+  sample_params:
+    base: USD
+  notes: ECB foreign exchange rates JSON via Frankfurter.
+- id: restcountries
+  name: REST Countries
+  category: data-science
+  url: https://restcountries.com/v3.1/name/{{name}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    name: india
+  notes: restcountries.com/v3.1/name/india redirected to an error JSON payload (legacy.json);
+    kept out of stable.
+- id: openml
+  name: OpenML
+  category: ai-ml
+  url: https://www.openml.org/api/v1/json/data/list/limit/10
+  endpoint: datasets
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=500, blocked=False, cands=0.
+- id: inspirehep
+  name: INSPIRE-HEP
+  category: data-science
+  url: https://inspirehep.net/api/literature?q={{q}}&size=10
+  endpoint: papers
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: inspirehep.papers
+  sample_params:
+    q: transformer
+  notes: Physics and CS preprint literature search JSON.
+- id: tvmaze
+  name: TVmaze
+  category: data-science
+  url: https://api.tvmaze.com/search/shows?q={{q}}
+  endpoint: shows
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: tvmaze.shows
+  sample_params:
+    q: silicon valley
+  notes: TV show search JSON for demo apps.
+- id: pokeapi
+  name: PokéAPI
+  category: data-science
+  url: https://pokeapi.co/api/v2/pokemon/{{name}}
+  endpoint: pokemon
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pokeapi.pokemon
+  sample_params:
+    name: pikachu
+  notes: Pokémon REST JSON for developer demos and tests.
+- id: spacex
+  name: SpaceX API
+  category: data-science
+  url: https://api.spacexdata.com/v5/launches/latest
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: 'Probe failed: probe failed for https://api.spacexdata.com/v5/launches/latest:
+    Page.goto: Timeout 15000ms exceeded.'
+- id: openfda
+  name: openFDA
+  category: data-science
+  url: https://api.fda.gov/drug/event.json?limit=5
+  endpoint: events
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openfda.events
+  sample_params: {}
+  notes: FDA adverse drug event reports JSON.
+- id: endoflife
+  name: endoflife.date
+  category: cloud-devops
+  url: https://endoflife.date/api/{{product}}.json
+  endpoint: product
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: endoflife.product
+  sample_params:
+    product: python
+  notes: Release and end-of-life dates JSON via endoflife.date.
+- id: hashicorp_releases
+  name: HashiCorp Releases
+  category: cloud-devops
+  url: https://api.releases.hashicorp.com/v1/releases/{{product}}?limit=5
+  endpoint: list
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hashicorp_releases.list
+  sample_params:
+    product: terraform
+  notes: Official HashiCorp product release builds JSON.
+- id: arin_rdap
+  name: ARIN RDAP IP
+  category: security-cve
+  url: https://rdap.arin.net/registry/ip/{{ip}}
+  endpoint: ip
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: arin_rdap.ip
+  sample_params:
+    ip: 8.8.8.8
+  notes: IP network registration RDAP JSON via ARIN.
+- id: nodejs_dist
+  name: Node.js Releases
+  category: package-registries
+  url: https://nodejs.org/dist/index.json
+  endpoint: releases
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nodejs_dist.releases
+  sample_params: {}
+  notes: Official Node.js release versions and LTS metadata JSON.

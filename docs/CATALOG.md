@@ -1,6 +1,6 @@
-# Developer Target Catalog (120 Sites)
+# Developer Target Catalog (162 Sites)
 
-Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **120** (`stable`: 77, `experimental`: 25, `candidate`: 1, `blocked`: 17).
+Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **162** (`stable`: 114, `experimental`: 29, `candidate`: 1, `blocked`: 18).
 
 Use the built-in pipeline to turn any site into a verified recipe:
 
@@ -97,7 +97,7 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 83 | `w3c` | W3C Specifications | docs-reference | `stable` | `json_endpoint` | `w3c.specs` | W3C web standards catalog and specification status. |
 | 84 | `peps` | Python PEPs | docs-reference | `stable` | `json_endpoint` | `peps.list` | Complete machine-readable index of Python Enhancement Proposals. |
 | 85 | `tc39` | TC39 Proposals | docs-reference | `stable` | `json_endpoint` | `tc39.proposals` | ECMAScript standardization proposals and stage tracking. |
-| 86 | `techempower` | TechEmpower Benchmarks | docs-reference | `experimental` | `xhr` | `techempower.results` (planned) | techempower.com/benchmarks did not emit benchmark JSON within probe wait window. |
+| 86 | `techempower` | TechEmpower Benchmarks | docs-reference | `stable` | `json_endpoint` | `techempower.results` | TechEmpower web framework benchmark Round 23 JSON results. |
 | 87 | `db_engines` | DB-Engines Ranking | docs-reference | `experimental` | `unknown` | `db_engines.ranking` (planned) | db-engines.com/en/ranking is server-rendered HTML with no JSON XHR. |
 | 88 | `apis_guru` | APIs.guru Directory | apis-standards | `stable` | `json_endpoint` | `apis_guru.providers` | OpenAPI/Swagger directory providers list (list.json exceeds 5 MB cap). |
 | 89 | `remoteok` | RemoteOK | productivity-jobs | `stable` | `json_endpoint` | `remoteok.jobs` | Remote software engineering job listings with tags and salary ranges. |
@@ -132,3 +132,45 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 118 | `discord_status` | Discord Status | cloud-devops | `stable` | `json_endpoint` | `discord_status.summary` | Discord API and gateway operational status JSON. |
 | 119 | `stripe_status` | Stripe Status | cloud-devops | `stable` | `json_endpoint` | `stripe_status.current` | Stripe API and dashboard operational status JSON. |
 | 120 | `repology` | Repology | package-registries | `stable` | `json_endpoint` | `repology.project` | Cross-distro package version tracking JSON on Repology. |
+| 121 | `jsdelivr` | jsDelivr | package-registries | `stable` | `json_endpoint` | `jsdelivr.npm` | jsDelivr npm package versions and tags JSON. |
+| 122 | `cdnjs` | cdnjs | package-registries | `stable` | `json_endpoint` | `cdnjs.search` | cdnjs frontend library search JSON. |
+| 123 | `bundlephobia` | Bundlephobia | package-registries | `stable` | `json_endpoint` | `bundlephobia.size` | npm package bundle size and gzip cost JSON. |
+| 124 | `wordpress_plugins` | WordPress Plugins | package-registries | `stable` | `json_endpoint` | `wordpress_plugins.search` | WordPress.org plugin directory search JSON. |
+| 125 | `wordpress_themes` | WordPress Themes | package-registries | `stable` | `json_endpoint` | `wordpress_themes.search` | WordPress.org theme directory search JSON. |
+| 126 | `firefox_addons` | Firefox Add-ons (AMO) | package-registries | `stable` | `json_endpoint` | `firefox_addons.search` | Mozilla Add-ons directory search JSON. |
+| 127 | `debian_sources` | Debian Sources | code-hosting | `stable` | `json_endpoint` | `debian_sources.search` | Debian source package search JSON. |
+| 128 | `gitea` | Gitea.com | code-hosting | `blocked` | `json_endpoint` | `gitea.search` (planned) | Probe returned doc=429, blocked=True, cands=0. |
+| 129 | `go_proxy` | Go Module Proxy | package-registries | `stable` | `json_endpoint` | `go_proxy.latest` | Latest version and timestamp for a Go module via proxy.golang.org. |
+| 130 | `hackage` | Hackage | package-registries | `stable` | `json_endpoint` | `hackage.versions` | Haskell Hackage preferred package versions JSON. |
+| 131 | `gcp_status` | Google Cloud Status | cloud-devops | `stable` | `json_endpoint` | `gcp_status.incidents` | Google Cloud Platform incident history JSON. |
+| 132 | `supabase_status` | Supabase Status | cloud-devops | `stable` | `json_endpoint` | `supabase_status.summary` | Supabase platform operational status JSON. |
+| 133 | `render_status` | Render Status | cloud-devops | `stable` | `json_endpoint` | `render_status.summary` | Render cloud platform operational status JSON. |
+| 134 | `netlify_status` | Netlify Status | cloud-devops | `stable` | `json_endpoint` | `netlify_status.summary` | Netlify platform operational status JSON. |
+| 135 | `sentry_status` | Sentry Status | cloud-devops | `experimental` | `json_endpoint` | `sentry_status.summary` (planned) | Probe returned doc=200, blocked=False, cands=0. |
+| 136 | `slack_status` | Slack Status | cloud-devops | `stable` | `json_endpoint` | `slack_status.current` | Slack workspace and API current operational status JSON. |
+| 137 | `shopify_status` | Shopify Status | cloud-devops | `stable` | `json_endpoint` | `shopify_status.summary` | Shopify platform operational status JSON. |
+| 138 | `twilio_status` | Twilio Status | cloud-devops | `stable` | `json_endpoint` | `twilio_status.summary` | Twilio communications API operational status JSON. |
+| 139 | `sendgrid_status` | SendGrid Status | cloud-devops | `stable` | `json_endpoint` | `sendgrid_status.summary` | Twilio SendGrid email API operational status JSON. |
+| 140 | `mongodb_status` | MongoDB Atlas Status | cloud-devops | `stable` | `json_endpoint` | `mongodb_status.summary` | MongoDB Atlas operational status JSON. |
+| 141 | `pagerduty_status` | PagerDuty Status | cloud-devops | `experimental` | `json_endpoint` | `pagerduty_status.summary` (planned) | Probe returned doc=404, blocked=False, cands=0. |
+| 142 | `zoom_status` | Zoom Status | cloud-devops | `stable` | `json_endpoint` | `zoom_status.summary` | Zoom platform operational status JSON. |
+| 143 | `heroku_status` | Heroku Status | cloud-devops | `stable` | `json_endpoint` | `heroku_status.current` | Heroku platform operational status JSON. |
+| 144 | `digitalocean_status` | DigitalOcean Status | cloud-devops | `stable` | `json_endpoint` | `digitalocean_status.summary` | DigitalOcean cloud operational status JSON. |
+| 145 | `hashicorp_status` | HashiCorp Status | cloud-devops | `stable` | `json_endpoint` | `hashicorp_status.summary` | HashiCorp Cloud and Terraform operational status JSON. |
+| 146 | `circleci_status` | CircleCI Status | cloud-devops | `stable` | `json_endpoint` | `circleci_status.summary` | CircleCI build platform operational status JSON. |
+| 147 | `postman_status` | Postman Status | cloud-devops | `stable` | `json_endpoint` | `postman_status.summary` | Postman API platform operational status JSON. |
+| 148 | `grafana_status` | Grafana Cloud Status | cloud-devops | `stable` | `json_endpoint` | `grafana_status.summary` | Grafana Cloud operational status JSON. |
+| 149 | `fly_status` | Fly.io Status | cloud-devops | `stable` | `json_endpoint` | `fly_status.summary` | Fly.io edge compute operational status JSON. |
+| 150 | `launchdarkly_status` | LaunchDarkly Status | cloud-devops | `stable` | `json_endpoint` | `launchdarkly_status.summary` | LaunchDarkly feature management operational status JSON. |
+| 151 | `frankfurter` | Frankfurter FX Rates | data-science | `stable` | `json_endpoint` | `frankfurter.rates` | ECB foreign exchange rates JSON via Frankfurter. |
+| 152 | `restcountries` | REST Countries | data-science | `experimental` | `json_endpoint` | `restcountries.search` (planned) | restcountries.com/v3.1/name/india redirected to an error JSON payload (legacy.json); kept out of stable. |
+| 153 | `openml` | OpenML | ai-ml | `experimental` | `json_endpoint` | `openml.datasets` (planned) | Probe returned doc=500, blocked=False, cands=0. |
+| 154 | `inspirehep` | INSPIRE-HEP | data-science | `stable` | `json_endpoint` | `inspirehep.papers` | Physics and CS preprint literature search JSON. |
+| 155 | `tvmaze` | TVmaze | data-science | `stable` | `json_endpoint` | `tvmaze.shows` | TV show search JSON for demo apps. |
+| 156 | `pokeapi` | PokéAPI | data-science | `stable` | `json_endpoint` | `pokeapi.pokemon` | Pokémon REST JSON for developer demos and tests. |
+| 157 | `spacex` | SpaceX API | data-science | `experimental` | `json_endpoint` | `spacex.latest` (planned) | Probe failed: probe failed for https://api.spacexdata.com/v5/launches/latest: Page.goto: Timeout 15000ms exceeded. |
+| 158 | `openfda` | openFDA | data-science | `stable` | `json_endpoint` | `openfda.events` | FDA adverse drug event reports JSON. |
+| 159 | `endoflife` | endoflife.date | cloud-devops | `stable` | `json_endpoint` | `endoflife.product` | Release and end-of-life dates JSON via endoflife.date. |
+| 160 | `hashicorp_releases` | HashiCorp Releases | cloud-devops | `stable` | `json_endpoint` | `hashicorp_releases.list` | Official HashiCorp product release builds JSON. |
+| 161 | `arin_rdap` | ARIN RDAP IP | security-cve | `stable` | `json_endpoint` | `arin_rdap.ip` | IP network registration RDAP JSON via ARIN. |
+| 162 | `nodejs_dist` | Node.js Releases | package-registries | `stable` | `json_endpoint` | `nodejs_dist.releases` | Official Node.js release versions and LTS metadata JSON. |
