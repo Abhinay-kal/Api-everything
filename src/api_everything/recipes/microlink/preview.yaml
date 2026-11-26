@@ -1,0 +1,24 @@
+# Draft recipe for microlink.preview (status: experimental until promoted).
+# Verify and promote: api-everything promote microlink.preview
+schema_version: 1
+name: microlink.preview
+recipe_version: '1'
+status: stable
+description: OpenGraph and link-preview metadata JSON for any URL.
+session: none
+url: https://api.microlink.io/?url={{target_url}}
+matcher:
+  url_regex: api\.microlink\.io/(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.status
+    non_empty: true
+    type: string
+  params:
+    target_url: https://github.com
+params:
+  target_url:
+    type: string
+    max_length: 200
+    description: Parameter target_url for microlink.preview.

@@ -1,0 +1,17 @@
+# Draft recipe for ipify.ipv4 (status: experimental until promoted).
+# Verify and promote: api-everything promote ipify.ipv4
+schema_version: 1
+name: ipify.ipv4
+recipe_version: '1'
+status: stable
+description: Public IPv4 address JSON for runtime network checks.
+session: none
+url: https://api.ipify.org?format=json
+matcher:
+  url_regex: api\.ipify\.org/(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.ip
+    non_empty: true
+    type: string

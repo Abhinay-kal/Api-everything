@@ -1,0 +1,17 @@
+# Draft recipe for spdx.licenses (status: experimental until promoted).
+# Verify and promote: api-everything promote spdx.licenses
+schema_version: 1
+name: spdx.licenses
+recipe_version: '1'
+status: stable
+description: Official SPDX open-source license identifiers and OSI status JSON.
+session: none
+url: https://spdx.org/licenses/licenses.json
+matcher:
+  url_regex: spdx\.org/licenses/licenses\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.licenses
+    non_empty: true
+    type: list

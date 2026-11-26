@@ -1,0 +1,24 @@
+# Draft recipe for wayback.available (status: experimental until promoted).
+# Verify and promote: api-everything promote wayback.available
+schema_version: 1
+name: wayback.available
+recipe_version: '1'
+status: stable
+description: Check closest archived snapshot JSON in the Wayback Machine.
+session: none
+url: https://archive.org/wayback/available?url={{target_url}}
+matcher:
+  url_regex: archive\.org/wayback/available(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.url
+    non_empty: true
+    type: string
+  params:
+    target_url: https://example.com
+params:
+  target_url:
+    type: string
+    max_length: 200
+    description: Parameter target_url for wayback.available.

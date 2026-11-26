@@ -1,0 +1,29 @@
+# Draft recipe for open_elevation.lookup (status: experimental until promoted).
+# Verify and promote: api-everything promote open_elevation.lookup
+schema_version: 1
+name: open_elevation.lookup
+recipe_version: '1'
+status: stable
+description: Terrain elevation JSON for latitude/longitude coordinates.
+session: none
+url: https://api.open-elevation.com/api/v1/lookup?locations={{lat}},{{lon}}
+matcher:
+  url_regex: api\.open\-elevation\.com/api/v1/lookup(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list
+  params:
+    lat: '37.7749'
+    lon: '-122.4194'
+params:
+  lat:
+    type: string
+    max_length: 200
+    description: Parameter lat for open_elevation.lookup.
+  lon:
+    type: string
+    max_length: 200
+    description: Parameter lon for open_elevation.lookup.

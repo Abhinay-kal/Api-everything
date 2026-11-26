@@ -1,0 +1,29 @@
+# Draft recipe for sunrise_sunset.times (status: experimental until promoted).
+# Verify and promote: api-everything promote sunrise_sunset.times
+schema_version: 1
+name: sunrise_sunset.times
+recipe_version: '1'
+status: stable
+description: Sunrise, sunset, and solar noon UTC timestamps JSON.
+session: none
+url: https://api.sunrise-sunset.org/json?lat={{lat}}&lng={{lon}}&formatted=0
+matcher:
+  url_regex: api\.sunrise\-sunset\.org/json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.status
+    non_empty: true
+    type: string
+  params:
+    lat: '37.7749'
+    lon: '-122.4194'
+params:
+  lat:
+    type: string
+    max_length: 200
+    description: Parameter lat for sunrise_sunset.times.
+  lon:
+    type: string
+    max_length: 200
+    description: Parameter lon for sunrise_sunset.times.

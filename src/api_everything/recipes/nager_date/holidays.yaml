@@ -1,0 +1,32 @@
+# Draft recipe for nager_date.holidays (status: experimental until promoted).
+# Verify and promote: api-everything promote nager_date.holidays
+schema_version: 1
+name: nager_date.holidays
+recipe_version: '1'
+status: stable
+description: Public holidays JSON by year and ISO country code.
+session: none
+url: https://date.nager.at/api/v3/PublicHolidays/{{year}}/{{country}}
+matcher:
+  url_regex: date\.nager\.at/api/v3/PublicHolidays/[^/?#]+/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string
+  params:
+    country: US
+    year: '2026'
+params:
+  country:
+    type: string
+    max_length: 200
+    description: Parameter country for nager_date.holidays.
+  year:
+    type: string
+    max_length: 200
+    description: Parameter year for nager_date.holidays.

@@ -1,0 +1,24 @@
+# Draft recipe for postman_echo.get (status: experimental until promoted).
+# Verify and promote: api-everything promote postman_echo.get
+schema_version: 1
+name: postman_echo.get
+recipe_version: '1'
+status: stable
+description: HTTP GET echo JSON (args, headers, url) for integration tests.
+session: none
+url: https://postman-echo.com/get?foo={{q}}
+matcher:
+  url_regex: postman\-echo\.com/get(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.url
+    non_empty: true
+    type: string
+  params:
+    q: hello
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for postman_echo.get.

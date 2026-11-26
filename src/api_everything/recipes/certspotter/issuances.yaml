@@ -1,0 +1,27 @@
+# Draft recipe for certspotter.issuances (status: experimental until promoted).
+# Verify and promote: api-everything promote certspotter.issuances
+schema_version: 1
+name: certspotter.issuances
+recipe_version: '1'
+status: stable
+description: Certificate Transparency issuances JSON for a domain.
+session: none
+url: https://api.certspotter.com/v1/issuances?domain={{domain}}
+matcher:
+  url_regex: api\.certspotter\.com/v1/issuances(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    non_empty: true
+    type: string
+  params:
+    domain: github.com
+params:
+  domain:
+    type: string
+    max_length: 200
+    description: Parameter domain for certspotter.issuances.

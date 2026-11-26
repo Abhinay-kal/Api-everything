@@ -1,0 +1,17 @@
+# Draft recipe for sigstore_rekor.log (status: experimental until promoted).
+# Verify and promote: api-everything promote sigstore_rekor.log
+schema_version: 1
+name: sigstore_rekor.log
+recipe_version: '1'
+status: stable
+description: Sigstore Rekor transparency log tree size and root hash JSON.
+session: none
+url: https://rekor.sigstore.dev/api/v1/log
+matcher:
+  url_regex: rekor\.sigstore\.dev/api/v1/log(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.inactiveShards
+    non_empty: true
+    type: list
