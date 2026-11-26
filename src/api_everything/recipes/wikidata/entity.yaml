@@ -1,0 +1,22 @@
+schema_version: 1
+name: wikidata.entity
+recipe_version: '1'
+status: stable
+description: Fetch structured Wikidata entity JSON by Q-ID.
+session: none
+url: https://www.wikidata.org/wiki/Special:EntityData/{{id}}.json
+matcher:
+  url_regex: www\.wikidata\.org/wiki/Special:EntityData/[^/?#]+\.json(\?|$)
+collect: first
+check:
+  params:
+    id: Q28865
+  expect:
+  - path: $.entities
+    non_empty: true
+    type: object
+params:
+  id:
+    type: string
+    pattern: Q\d+
+    description: Wikidata entity ID.

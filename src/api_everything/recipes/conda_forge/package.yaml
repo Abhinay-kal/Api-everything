@@ -1,0 +1,25 @@
+# Draft recipe for conda_forge.package (status: experimental until promoted).
+# Verify and promote: api-everything promote conda_forge.package
+schema_version: 1
+name: conda_forge.package
+recipe_version: '1'
+status: stable
+description: Conda-forge package metadata via Anaconda API (smaller packages stay
+  under 5 MB).
+session: none
+url: https://api.anaconda.org/package/conda-forge/{{pkg}}
+matcher:
+  url_regex: api\.anaconda\.org/package/conda\-forge/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.package_types
+    non_empty: true
+    type: list
+  params:
+    pkg: click
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for conda_forge.package.

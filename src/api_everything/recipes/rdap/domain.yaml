@@ -1,0 +1,24 @@
+# Draft recipe for rdap.domain (status: experimental until promoted).
+# Verify and promote: api-everything promote rdap.domain
+schema_version: 1
+name: rdap.domain
+recipe_version: '1'
+status: stable
+description: Domain registration RDAP JSON lookup.
+session: none
+url: https://rdap.org/domain/{{domain}}
+matcher:
+  url_regex: /domain/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.links
+    non_empty: true
+    type: list
+  params:
+    domain: github.com
+params:
+  domain:
+    type: string
+    max_length: 200
+    description: Parameter domain for rdap.domain.

@@ -1,0 +1,30 @@
+schema_version: 1
+name: github.releases
+recipe_version: '1'
+status: stable
+description: Fetch recent GitHub releases for a repository.
+session: none
+url: https://api.github.com/repos/{{owner}}/{{repo}}/releases?per_page=5
+matcher:
+  url_regex: api\.github\.com/repos/[^/?#]+/[^/?#]+/releases(\?|$)
+collect: first
+check:
+  params:
+    owner: microsoft
+    repo: playwright
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].tag_name
+    non_empty: true
+    type: string
+params:
+  owner:
+    type: string
+    max_length: 100
+    description: Repository owner.
+  repo:
+    type: string
+    max_length: 100
+    description: Repository name.

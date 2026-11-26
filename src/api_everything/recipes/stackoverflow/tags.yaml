@@ -1,0 +1,18 @@
+schema_version: 1
+name: stackoverflow.tags
+recipe_version: '1'
+status: stable
+description: List popular Stack Overflow tags with question counts.
+session: none
+url: https://api.stackexchange.com/2.3/tags?order=desc&sort=popular&site=stackoverflow&pagesize=20
+matcher:
+  url_regex: api\.stackexchange\.com/2\.3/tags(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].name
+    non_empty: true
+    type: string

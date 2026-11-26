@@ -1,0 +1,24 @@
+# Draft recipe for repology.project (status: experimental until promoted).
+# Verify and promote: api-everything promote repology.project
+schema_version: 1
+name: repology.project
+recipe_version: '1'
+status: stable
+description: Cross-distro package version tracking JSON on Repology.
+session: none
+url: https://repology.org/api/v1/project/{{pkg}}
+matcher:
+  url_regex: repology\.org/api/v1/project/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  params:
+    pkg: ripgrep
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for repology.project.

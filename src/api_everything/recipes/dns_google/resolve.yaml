@@ -1,0 +1,24 @@
+# Draft recipe for dns_google.resolve (status: experimental until promoted).
+# Verify and promote: api-everything promote dns_google.resolve
+schema_version: 1
+name: dns_google.resolve
+recipe_version: '1'
+status: stable
+description: DNS A-record resolution JSON via dns.google.
+session: none
+url: https://dns.google/resolve?name={{domain}}&type=A
+matcher:
+  url_regex: dns\.google/resolve(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.Question
+    non_empty: true
+    type: list
+  params:
+    domain: github.com
+params:
+  domain:
+    type: string
+    max_length: 200
+    description: Parameter domain for dns_google.resolve.

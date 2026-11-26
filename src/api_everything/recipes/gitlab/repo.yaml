@@ -1,0 +1,21 @@
+schema_version: 1
+name: gitlab.repo
+recipe_version: '1'
+status: stable
+description: Fetch public GitLab project metadata by project ID.
+session: none
+url: https://gitlab.com/api/v4/projects/{{id}}
+matcher:
+  url_regex: gitlab\.com/api/v4/projects/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    id: 278964
+  expect:
+  - path: $.path_with_namespace
+    non_empty: true
+    type: string
+params:
+  id:
+    type: integer
+    description: GitLab numeric project ID.

@@ -1,0 +1,24 @@
+# Draft recipe for pubmed.search (status: experimental until promoted).
+# Verify and promote: api-everything promote pubmed.search
+schema_version: 1
+name: pubmed.search
+recipe_version: '1'
+status: stable
+description: PubMed biomedical literature search JSON.
+session: none
+url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={{q}}&retmode=json&retmax=10
+matcher:
+  url_regex: eutils\.ncbi\.nlm\.nih\.gov/entrez/eutils/esearch\.fcgi(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object
+  params:
+    q: transformer
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for pubmed.search.

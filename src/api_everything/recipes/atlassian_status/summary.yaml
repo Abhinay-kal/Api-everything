@@ -1,0 +1,17 @@
+# Draft recipe for atlassian_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote atlassian_status.summary
+schema_version: 1
+name: atlassian_status.summary
+recipe_version: '1'
+status: stable
+description: Atlassian Jira/Confluence/Bitbucket status JSON.
+session: none
+url: https://status.atlassian.com/api/v2/summary.json
+matcher:
+  url_regex: status\.atlassian\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object

@@ -1,0 +1,25 @@
+schema_version: 1
+name: hackernews.latest
+recipe_version: '1'
+status: stable
+description: Fetch latest Hacker News stories matching a query, sorted by date.
+session: none
+url: https://hn.algolia.com/api/v1/search_by_date?query={{q}}&tags=story
+matcher:
+  url_regex: hn\.algolia\.com/api/v1/search_by_date(\?|$)
+collect: first
+check:
+  params:
+    q: ai
+  expect:
+  - path: $.hits
+    non_empty: true
+    type: list
+  - path: $.hits[*].title
+    non_empty: true
+    type: string
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Search query.

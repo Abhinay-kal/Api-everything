@@ -1,0 +1,20 @@
+# Draft recipe for cncf_landscape.projects (status: experimental until promoted).
+# Verify and promote: api-everything promote cncf_landscape.projects
+schema_version: 1
+name: cncf_landscape.projects
+recipe_version: '1'
+status: stable
+description: CNCF Landscape categories, groups, and projects JSON.
+session: none
+url: https://landscape.cncf.io/data/base.json
+matcher:
+  url_regex: landscape\.cncf\.io/data/base\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].id
+    non_empty: true
+    type: string

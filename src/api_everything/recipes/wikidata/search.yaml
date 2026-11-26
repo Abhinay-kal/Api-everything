@@ -1,0 +1,24 @@
+# Draft recipe for wikidata.search (status: experimental until promoted).
+# Verify and promote: api-everything promote wikidata.search
+schema_version: 1
+name: wikidata.search
+recipe_version: '1'
+status: stable
+description: Knowledge graph entity IDs and structured descriptions.
+session: none
+url: https://www.wikidata.org/w/api.php?action=wbsearchentities&search={{q}}&language=en&format=json
+matcher:
+  url_regex: www\.wikidata\.org/w/api\.php(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.search
+    non_empty: true
+    type: list
+  params:
+    q: Python
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for wikidata.search.

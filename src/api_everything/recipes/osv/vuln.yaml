@@ -1,0 +1,24 @@
+# Draft recipe for osv.vuln (status: experimental until promoted).
+# Verify and promote: api-everything promote osv.vuln
+schema_version: 1
+name: osv.vuln
+recipe_version: '1'
+status: stable
+description: Open-source vulnerability record JSON from OSV.dev.
+session: none
+url: https://api.osv.dev/v1/vulns/{{id}}
+matcher:
+  url_regex: api\.osv\.dev/v1/vulns/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.aliases
+    non_empty: true
+    type: list
+  params:
+    id: GHSA-73m2-3pwg-5fgc
+params:
+  id:
+    type: string
+    max_length: 200
+    description: Parameter id for osv.vuln.

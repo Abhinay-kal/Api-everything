@@ -1,0 +1,22 @@
+schema_version: 1
+name: nvd.cve
+recipe_version: '1'
+status: stable
+description: Fetch a specific CVE record from NIST NVD 2.0 JSON API.
+session: none
+url: https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={{cve}}
+matcher:
+  url_regex: services\.nvd\.nist\.gov/rest/json/cves/2\.0(\?|$)
+collect: first
+check:
+  params:
+    cve: CVE-2024-3094
+  expect:
+  - path: $.vulnerabilities
+    non_empty: true
+    type: list
+params:
+  cve:
+    type: string
+    pattern: CVE-\d{4}-\d{4,7}
+    description: CVE identifier.

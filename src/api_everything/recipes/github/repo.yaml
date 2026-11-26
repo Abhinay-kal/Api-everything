@@ -1,0 +1,28 @@
+schema_version: 1
+name: github.repo
+recipe_version: '1'
+status: stable
+description: Fetch GitHub repository metadata (stars, forks, license, topics) via
+  public JSON API.
+session: none
+url: https://api.github.com/repos/{{owner}}/{{repo}}
+matcher:
+  url_regex: api\.github\.com/repos/[^/?#]+/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    owner: fastapi
+    repo: fastapi
+  expect:
+  - path: $.full_name
+    non_empty: true
+    type: string
+params:
+  owner:
+    type: string
+    max_length: 100
+    description: Repository owner.
+  repo:
+    type: string
+    max_length: 100
+    description: Repository name.

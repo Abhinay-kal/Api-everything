@@ -1,0 +1,17 @@
+# Draft recipe for cisa_kev.catalog (status: experimental until promoted).
+# Verify and promote: api-everything promote cisa_kev.catalog
+schema_version: 1
+name: cisa_kev.catalog
+recipe_version: '1'
+status: stable
+description: CISA Known Exploited Vulnerabilities feed for security triage.
+session: none
+url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+matcher:
+  url_regex: www\.cisa\.gov/sites/default/files/feeds/known_exploited_vulnerabilities\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.vulnerabilities
+    non_empty: true
+    type: list
