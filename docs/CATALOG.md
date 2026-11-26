@@ -1,6 +1,6 @@
-# Developer Target Catalog (162 Sites)
+# Developer Target Catalog (183 Sites)
 
-Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **162** (`stable`: 114, `experimental`: 29, `candidate`: 1, `blocked`: 18).
+Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **183** (`stable`: 131, `experimental`: 33, `candidate`: 1, `blocked`: 18).
 
 Use the built-in pipeline to turn any site into a verified recipe:
 
@@ -174,3 +174,24 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 160 | `hashicorp_releases` | HashiCorp Releases | cloud-devops | `stable` | `json_endpoint` | `hashicorp_releases.list` | Official HashiCorp product release builds JSON. |
 | 161 | `arin_rdap` | ARIN RDAP IP | security-cve | `stable` | `json_endpoint` | `arin_rdap.ip` | IP network registration RDAP JSON via ARIN. |
 | 162 | `nodejs_dist` | Node.js Releases | package-registries | `stable` | `json_endpoint` | `nodejs_dist.releases` | Official Node.js release versions and LTS metadata JSON. |
+| 163 | `microlink` | Microlink | apis-standards | `stable` | `json_endpoint` | `microlink.preview` | OpenGraph and link-preview metadata JSON for any URL. |
+| 164 | `wayback` | Internet Archive Wayback | docs-reference | `stable` | `json_endpoint` | `wayback.available` | Check closest archived snapshot JSON in the Wayback Machine. |
+| 165 | `nager_date` | Nager.Date Holidays | data-science | `stable` | `json_endpoint` | `nager_date.holidays` | Public holidays JSON by year and ISO country code. |
+| 166 | `timeapi` | TimeAPI.io | data-science | `experimental` | `json_endpoint` | `timeapi.zone` (planned) | Probe returned doc=502, blocked=False, cands=0. |
+| 167 | `exchangerate` | ExchangeRate API | data-science | `stable` | `json_endpoint` | `exchangerate.latest` | Live currency exchange rates JSON by base currency. |
+| 168 | `coinbase` | Coinbase Exchange Rates | data-science | `stable` | `json_endpoint` | `coinbase.rates` | Fiat and crypto exchange rates JSON from Coinbase. |
+| 169 | `binance` | Binance Ticker | data-science | `stable` | `json_endpoint` | `binance.price` | Spot crypto ticker price JSON from Binance. |
+| 170 | `zippopotam` | Zippopotam.us | data-science | `stable` | `json_endpoint` | `zippopotam.lookup` | Postal/ZIP code to city, state, and lat/lon JSON. |
+| 171 | `open_elevation` | Open-Elevation | data-science | `stable` | `json_endpoint` | `open_elevation.lookup` | Terrain elevation JSON for latitude/longitude coordinates. |
+| 172 | `sunrise_sunset` | Sunrise-Sunset | data-science | `stable` | `json_endpoint` | `sunrise_sunset.times` | Sunrise, sunset, and solar noon UTC timestamps JSON. |
+| 173 | `spdx` | SPDX License List | security-cve | `stable` | `json_endpoint` | `spdx.licenses` | Official SPDX open-source license identifiers and OSI status JSON. |
+| 174 | `litellm` | LiteLLM Model Pricing | ai-ml | `experimental` | `json_endpoint` | `litellm.pricing` (planned) | Probe returned doc=200, blocked=False, cands=0. |
+| 175 | `sigstore_rekor` | Sigstore Rekor | security-cve | `stable` | `json_endpoint` | `sigstore_rekor.log` | Sigstore Rekor transparency log tree size and root hash JSON. |
+| 176 | `certspotter` | Cert Spotter | security-cve | `stable` | `json_endpoint` | `certspotter.issuances` | Certificate Transparency issuances JSON for a domain. |
+| 177 | `ipify` | ipify | cloud-devops | `stable` | `json_endpoint` | `ipify.ipv4` | Public IPv4 address JSON for runtime network checks. |
+| 178 | `ipwho` | ipwho.is | cloud-devops | `stable` | `json_endpoint` | `ipwho.lookup` | IP geolocation, ISP, and timezone metadata JSON. |
+| 179 | `bgpview` | BGPView | cloud-devops | `experimental` | `json_endpoint` | `bgpview.ip` (planned) | Probe failed: probe failed for https://api.bgpview.io/ip/8.8.8.8: Page.goto: net::ERR_NAME_NOT_RESOLVED at https:/ |
+| 180 | `ripe_stat` | RIPEstat | cloud-devops | `stable` | `json_endpoint` | `ripe_stat.prefix` | RIPE NCC BGP prefix and announcing ASN overview JSON. |
+| 181 | `dns_quad9` | Quad9 DNS-over-HTTPS | cloud-devops | `experimental` | `json_endpoint` | `dns_quad9.resolve` (planned) | Probe failed: probe failed for https://dns.quad9.net:5053/dns-query?name=github.com&type=A: Page.goto: Timeout 150 |
+| 182 | `httpbin` | httpbin | apis-standards | `stable` | `json_endpoint` | `httpbin.json` | Deterministic sample JSON fixture for HTTP client tests. |
+| 183 | `postman_echo` | Postman Echo | apis-standards | `stable` | `json_endpoint` | `postman_echo.get` | HTTP GET echo JSON (args, headers, url) for integration tests. |

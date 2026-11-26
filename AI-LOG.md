@@ -1,3 +1,11 @@
+## 2026-11-26 18:02 | Antigravity | Wave 6: add 22 developer-in-code utility recipes (174 stable total)
+- Changed: src/api_everything/recipes/ (22 new 5x-verified stable recipes), catalog/sites.yaml (183 sites), docs/CATALOG.md, README.md
+- Why: add app utilities (link previews, holidays, FX, postal, elevation), dev/CI automation (SPDX, Rekor, Cert Spotter, HF models, GitHub licenses), IP/ASN lookup, and httpbin/postman-echo fixtures
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 178 valid, 174/174 live checks passed, 360 passed
+- Undo: `git reset --hard dfe6f90` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 33 catalog entries marked experimental and 18 blocked; upstream public endpoints can rate-limit or change schemas
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
 ## 2026-11-26 17:42 | Antigravity | Waves 4-5B: expand to 152 stable real-site recipes across 162 cataloged sites
 - Changed: src/api_everything/recipes/ (61 new 5x-verified stable recipes), catalog/sites.yaml (162 sites), docs/CATALOG.md, README.md
 - Why: deepen most-used developer platforms (GitHub, HN, npm, PyPI, SO, HF, crates, DEV.to) and add top CDNs, ecosystems, and cloud status feeds

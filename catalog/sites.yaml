@@ -1836,3 +1836,252 @@ sites:
   recipe: nodejs_dist.releases
   sample_params: {}
   notes: Official Node.js release versions and LTS metadata JSON.
+- id: microlink
+  name: Microlink
+  category: apis-standards
+  url: https://api.microlink.io/?url={{target_url}}
+  endpoint: preview
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: microlink.preview
+  sample_params:
+    target_url: https://github.com
+  notes: OpenGraph and link-preview metadata JSON for any URL.
+- id: wayback
+  name: Internet Archive Wayback
+  category: docs-reference
+  url: https://archive.org/wayback/available?url={{target_url}}
+  endpoint: available
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wayback.available
+  sample_params:
+    target_url: https://example.com
+  notes: Check closest archived snapshot JSON in the Wayback Machine.
+- id: nager_date
+  name: Nager.Date Holidays
+  category: data-science
+  url: https://date.nager.at/api/v3/PublicHolidays/{{year}}/{{country}}
+  endpoint: holidays
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nager_date.holidays
+  sample_params:
+    year: '2026'
+    country: US
+  notes: Public holidays JSON by year and ISO country code.
+- id: timeapi
+  name: TimeAPI.io
+  category: data-science
+  url: https://timeapi.io/api/time/current/zone?timeZone={{tz}}
+  endpoint: zone
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    tz: UTC
+  notes: Probe returned doc=502, blocked=False, cands=0.
+- id: exchangerate
+  name: ExchangeRate API
+  category: data-science
+  url: https://open.er-api.com/v6/latest/{{base}}
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: exchangerate.latest
+  sample_params:
+    base: USD
+  notes: Live currency exchange rates JSON by base currency.
+- id: coinbase
+  name: Coinbase Exchange Rates
+  category: data-science
+  url: https://api.coinbase.com/v2/exchange-rates?currency={{currency}}
+  endpoint: rates
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: coinbase.rates
+  sample_params:
+    currency: USD
+  notes: Fiat and crypto exchange rates JSON from Coinbase.
+- id: binance
+  name: Binance Ticker
+  category: data-science
+  url: https://api.binance.com/api/v3/ticker/price?symbol={{symbol}}
+  endpoint: price
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: binance.price
+  sample_params:
+    symbol: BTCUSDT
+  notes: Spot crypto ticker price JSON from Binance.
+- id: zippopotam
+  name: Zippopotam.us
+  category: data-science
+  url: https://api.zippopotam.us/{{country}}/{{code}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zippopotam.lookup
+  sample_params:
+    country: us
+    code: '94107'
+  notes: Postal/ZIP code to city, state, and lat/lon JSON.
+- id: open_elevation
+  name: Open-Elevation
+  category: data-science
+  url: https://api.open-elevation.com/api/v1/lookup?locations={{lat}},{{lon}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: open_elevation.lookup
+  sample_params:
+    lat: '37.7749'
+    lon: '-122.4194'
+  notes: Terrain elevation JSON for latitude/longitude coordinates.
+- id: sunrise_sunset
+  name: Sunrise-Sunset
+  category: data-science
+  url: https://api.sunrise-sunset.org/json?lat={{lat}}&lng={{lon}}&formatted=0
+  endpoint: times
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sunrise_sunset.times
+  sample_params:
+    lat: '37.7749'
+    lon: '-122.4194'
+  notes: Sunrise, sunset, and solar noon UTC timestamps JSON.
+- id: spdx
+  name: SPDX License List
+  category: security-cve
+  url: https://spdx.org/licenses/licenses.json
+  endpoint: licenses
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: spdx.licenses
+  sample_params: {}
+  notes: Official SPDX open-source license identifiers and OSI status JSON.
+- id: litellm
+  name: LiteLLM Model Pricing
+  category: ai-ml
+  url: https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
+  endpoint: pricing
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=200, blocked=False, cands=0.
+- id: sigstore_rekor
+  name: Sigstore Rekor
+  category: security-cve
+  url: https://rekor.sigstore.dev/api/v1/log
+  endpoint: log
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sigstore_rekor.log
+  sample_params: {}
+  notes: Sigstore Rekor transparency log tree size and root hash JSON.
+- id: certspotter
+  name: Cert Spotter
+  category: security-cve
+  url: https://api.certspotter.com/v1/issuances?domain={{domain}}
+  endpoint: issuances
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: certspotter.issuances
+  sample_params:
+    domain: github.com
+  notes: Certificate Transparency issuances JSON for a domain.
+- id: ipify
+  name: ipify
+  category: cloud-devops
+  url: https://api.ipify.org?format=json
+  endpoint: ipv4
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ipify.ipv4
+  sample_params: {}
+  notes: Public IPv4 address JSON for runtime network checks.
+- id: ipwho
+  name: ipwho.is
+  category: cloud-devops
+  url: https://ipwho.is/{{ip}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ipwho.lookup
+  sample_params:
+    ip: 8.8.8.8
+  notes: IP geolocation, ISP, and timezone metadata JSON.
+- id: bgpview
+  name: BGPView
+  category: cloud-devops
+  url: https://api.bgpview.io/ip/{{ip}}
+  endpoint: ip
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    ip: 8.8.8.8
+  notes: 'Probe failed: probe failed for https://api.bgpview.io/ip/8.8.8.8: Page.goto:
+    net::ERR_NAME_NOT_RESOLVED at https:/'
+- id: ripe_stat
+  name: RIPEstat
+  category: cloud-devops
+  url: https://stat.ripe.net/data/prefix-overview/data.json?resource={{ip}}
+  endpoint: prefix
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ripe_stat.prefix
+  sample_params:
+    ip: 8.8.8.8
+  notes: RIPE NCC BGP prefix and announcing ASN overview JSON.
+- id: dns_quad9
+  name: Quad9 DNS-over-HTTPS
+  category: cloud-devops
+  url: https://dns.quad9.net:5053/dns-query?name={{domain}}&type=A
+  endpoint: resolve
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    domain: github.com
+  notes: 'Probe failed: probe failed for https://dns.quad9.net:5053/dns-query?name=github.com&type=A:
+    Page.goto: Timeout 150'
+- id: httpbin
+  name: httpbin
+  category: apis-standards
+  url: https://httpbin.org/json
+  endpoint: json
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: httpbin.json
+  sample_params: {}
+  notes: Deterministic sample JSON fixture for HTTP client tests.
+- id: postman_echo
+  name: Postman Echo
+  category: apis-standards
+  url: https://postman-echo.com/get?foo={{q}}
+  endpoint: get
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: postman_echo.get
+  sample_params:
+    q: hello
+  notes: HTTP GET echo JSON (args, headers, url) for integration tests.
