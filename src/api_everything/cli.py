@@ -139,6 +139,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="with --all, also check experimental recipes (they may hit sites that block bots)",
     )
+    check.add_argument(
+        "--debug-capture",
+        action="store_true",
+        help="print captured response paths and statuses (never bodies) for each check",
+    )
     _add_common(check)
 
     login = commands.add_parser(
@@ -337,6 +342,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="do not record clicks or typing into recipe actions",
     )
     _add_common(record)
+
+    codegen = commands.add_parser(
+        "codegen",
+        help="generate a typed TypeScript or Python client from loaded recipes",
+        description="Emit standalone typed client code from all loaded recipes.",
+    )
+    codegen.add_argument("--lang", choices=["ts", "python"], default="ts", help="target language")
+    codegen.add_argument("--out", type=Path, help="write output to file instead of stdout")
+    _add_common(codegen)
+
+    watch = commands.add_parser(
+        "watch",
+        help="poll a recipe and emit JSON diffs or webhook alerts when data changes",
+        description="Poll /v1/run/NAME on an interval and print or POST JSON diffs on change.",
+    )
+    watch.add_argument("name", help="recipe name (<site>.<endpoint>)")
+    watch.add_argument("--param", action="append", default=[], help="KEY=VALUE param")
+    watch.add_argument("--interval", type=float, default=60.0, help="poll interval in seconds")
+    watch.add_argument("--webhook", help="POST JSON diff payloads to this URL")
+    watch.add_argument("--key", help="optional JSONPath to diff items by (e.g. $.hits[*].objectID)")
+    watch.add_argument("--max-runs", type=int, help="stop after N polls")
+    watch.add_argument("--url", help="daemon base URL (default from config)")
+    _add_common(watch, recipes=False)
     return parser
 
 
@@ -496,15 +524,18 @@ async def serve_until_stopped(app, config: Config) -> None:
     await server.serve()
 
 
-async def _check(config: Config, loaded: LoadedRecipes, recipes) -> list:
+async def _check(
+    config: Config, loaded: LoadedRecipes, recipes, *, debug_capture: bool = False
+) -> list:
     base_url = daemon_base_url(config)
-    async with httpx.AsyncClient() as client:
-        if await daemon_is_running(client, base_url):
-            print(f"running through the daemon at {base_url}", flush=True)
-            token = config.token.get_secret_value() if config.token else None
-            return await check_recipes(recipes, daemon_runner(client, base_url, token))
+    if not debug_capture:
+        async with httpx.AsyncClient() as client:
+            if await daemon_is_running(client, base_url):
+                print(f"running through the daemon at {base_url}", flush=True)
+                token = config.token.get_secret_value() if config.token else None
+                return await check_recipes(recipes, daemon_runner(client, base_url, token))
     print("no daemon is running; starting a browser just for these checks", flush=True)
-    return await run_locally(config, loaded, recipes)
+    return await run_locally(config, loaded, recipes, debug_capture=debug_capture)
 
 
 def _check_command(args: argparse.Namespace) -> int:
@@ -530,7 +561,10 @@ def _check_command(args: argparse.Namespace) -> int:
         )
         return 0
     try:
-        results = asyncio.run(_check(config, loaded, recipes))
+        if getattr(args, "debug_capture", False):
+            results = asyncio.run(_check(config, loaded, recipes, debug_capture=True))
+        else:
+            results = asyncio.run(_check(config, loaded, recipes))
     except RunError as exc:
         print(f"cannot run checks: {exc.message}", file=sys.stderr)
         return 3
@@ -538,6 +572,12 @@ def _check_command(args: argparse.Namespace) -> int:
     for result in results:
         mark = "PASS" if result.ok else "FAIL"
         print(f"{mark}  {result.recipe}  ({result.duration_ms}ms)  {result.detail}")
+        if getattr(args, "debug_capture", False) and result.debug_events:
+            for ev in result.debug_events:
+                print(
+                    f"      debug: {ev['method']} {ev['status']} "
+                    f"{ev['path']} ({ev['content_type']})"
+                )
     failed = [r.recipe for r in results if not r.ok]
     print(f"{len(results) - len(failed)} passed, {len(failed)} failed")
     if failed and config.notify_command:
@@ -834,6 +874,56 @@ def _mcp_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _codegen_command(args: argparse.Namespace) -> int:
+    from api_everything.codegen import generate_python, generate_typescript
+
+    loaded_or_code = _load(args)
+    if isinstance(loaded_or_code, int):
+        return loaded_or_code
+    _, loaded = loaded_or_code
+    code = (
+        generate_typescript(loaded.recipes.values())
+        if args.lang == "ts"
+        else generate_python(loaded.recipes.values())
+    )
+    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(code)
+        print(f"Wrote {args.lang} client -> {args.out}")
+    else:
+        print(code)
+    return 0
+
+
+def _watch_command(args: argparse.Namespace) -> int:
+    from api_everything.pipeline import PipelineError, parse_kv_params
+    from api_everything.watch import watch_recipe
+
+    try:
+        config = load_config(args.config)
+        params = parse_kv_params(args.param)
+    except (ConfigError, PipelineError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    base_url = args.url or daemon_base_url(config)
+    token = config.token.get_secret_value() if config.token else None
+    try:
+        return asyncio.run(
+            watch_recipe(
+                args.name,
+                base_url=base_url,
+                params=params,
+                token=token,
+                interval_seconds=args.interval,
+                webhook_url=args.webhook,
+                key_path=args.key,
+                max_runs=args.max_runs,
+            )
+        )
+    except KeyboardInterrupt:
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -851,6 +941,8 @@ def main(argv: list[str] | None = None) -> int:
         "record": _record_command,
         "recipes": _recipes_command,
         "repair": _repair_command,
+        "codegen": _codegen_command,
+        "watch": _watch_command,
     }
     if args.command in handlers:
         return handlers[args.command](args)

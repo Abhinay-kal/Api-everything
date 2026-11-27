@@ -15,7 +15,8 @@ import os
 import subprocess
 import time
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -42,6 +43,7 @@ class CheckResult:
     ok: bool
     detail: str
     duration_ms: int
+    debug_events: list[dict[str, Any]] = field(default_factory=list)
 
 
 def is_local(recipe: Recipe) -> bool:
@@ -79,10 +81,13 @@ async def check_recipes(recipes: Iterable[Recipe], run: Runner) -> list[CheckRes
     results: list[CheckResult] = []
     for recipe in recipes:
         started = time.perf_counter()
+        debug_events: list[dict[str, Any]] = []
         try:
             result = await run(recipe)
+            debug_events = list(result.meta.get("debug_capture", []))
         except RunError as err:
             ok, detail = False, f"{err.code}: {err.message}"
+            debug_events = list(err.meta.get("debug_capture", []))
         else:
             failures = [
                 problem
@@ -91,7 +96,13 @@ async def check_recipes(recipes: Iterable[Recipe], run: Runner) -> list[CheckRes
             ]
             ok, detail = not failures, "; ".join(failures) or "ok"
         results.append(
-            CheckResult(recipe.name, ok, detail, int((time.perf_counter() - started) * 1000))
+            CheckResult(
+                recipe.name,
+                ok,
+                detail,
+                int((time.perf_counter() - started) * 1000),
+                debug_events=debug_events,
+            )
         )
     return results
 
@@ -144,7 +155,9 @@ def daemon_runner(client: httpx.AsyncClient, base_url: str, token: str | None) -
     return run
 
 
-async def run_locally(config: Config, loaded: LoadedRecipes, recipes: list[Recipe]):
+async def run_locally(
+    config: Config, loaded: LoadedRecipes, recipes: list[Recipe], *, debug_capture: bool = False
+):
     """Check with a private pool (no daemon running): start Chrome, run, shut it down."""
     pool = Pool(config)
     hooks = load_hooks(config.hooks_dir, loaded.recipes.values())
@@ -152,7 +165,12 @@ async def run_locally(config: Config, loaded: LoadedRecipes, recipes: list[Recip
     try:
 
         async def run(recipe: Recipe) -> RunResult:
-            return await pool.run(recipe, recipe.check.params, hook=hooks.get(recipe.name))
+            return await pool.run(
+                recipe,
+                recipe.check.params,
+                hook=hooks.get(recipe.name),
+                debug_capture=debug_capture,
+            )
 
         return await check_recipes(recipes, run)
     finally:

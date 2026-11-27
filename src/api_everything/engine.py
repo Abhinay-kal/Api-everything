@@ -46,7 +46,7 @@ _SEEN_LIMIT = 20
 # How often the waiting loop re-checks its end conditions when nothing has happened.
 _TICK = 0.05
 
-__all__ = ["Hook", "RunError", "RunResult", "precheck", "run_recipe"]
+__all__ = ["Hook", "RunError", "RunResult", "precheck", "run_recipe", "stream_recipe"]
 
 
 def _reject_constant(name: str) -> None:
@@ -95,13 +95,23 @@ class _Match:
 class _RunState:
     """Everything a run learns while the page is working, shared by its background tasks."""
 
-    def __init__(self, recipe: Recipe, limits: LimitsConfig) -> None:
+    def __init__(
+        self,
+        recipe: Recipe,
+        limits: LimitsConfig,
+        *,
+        stream_queue: asyncio.Queue[_Match | None] | None = None,
+        cap: int = 1,
+    ) -> None:
         self.recipe = recipe
         self.limits = limits
+        self.cap = cap
+        self.stream_queue = stream_queue
         self.pattern = re.compile(recipe.matcher.url_regex)
         self.matches: dict[int, _Match] = {}  # keyed by arrival order
         self.rejected: list[tuple[str, int, str | None]] = []  # matched URL, status, retry-after
         self.seen_paths: list[str] = []
+        self.seen_events: list[dict[str, Any]] = []
         self.logged_out = (
             re.compile(recipe.logged_out_url_regex) if recipe.logged_out_url_regex else None
         )
@@ -114,6 +124,11 @@ class _RunState:
         self.changed = asyncio.Event()
         self._order = itertools.count()
         self._tasks: set[asyncio.Task[None]] = set()
+
+    def _record_match(self, order: int, match: _Match) -> None:
+        self.matches[order] = match
+        if self.stream_queue is not None:
+            self.stream_queue.put_nowait(match)
 
     def meta(self, **extra: Any) -> dict[str, Any]:
         return {"recipe": self.recipe.name, **extra}
@@ -156,6 +171,15 @@ class _RunState:
         path = urlsplit(response.url).path
         if path not in self.seen_paths and len(self.seen_paths) < _SEEN_LIMIT:
             self.seen_paths.append(path)
+        if len(self.seen_events) < _SEEN_LIMIT:
+            self.seen_events.append(
+                {
+                    "method": response.request.method,
+                    "status": response.status,
+                    "path": path,
+                    "content_type": response.headers.get("content-type", "").split(";")[0],
+                }
+            )
         if self.recipe.matcher.transport == "ws":
             return
         if self.pattern.search(response.url) is None:
@@ -188,7 +212,7 @@ class _RunState:
             except (UnicodeDecodeError, ValueError):
                 return
             self.total_bytes += len(raw)
-            self.matches[next(self._order)] = _Match(ws.url, 200, data)
+            self._record_match(next(self._order), _Match(ws.url, 200, data))
             self.touch()
 
         ws.on("framereceived", on_frame)
@@ -222,7 +246,7 @@ class _RunState:
                     return
                 for idx, ev in enumerate(events):
                     key = order if idx == 0 else next(self._order)
-                    self.matches[key] = _Match(url, status, ev)
+                    self._record_match(key, _Match(url, status, ev))
             else:
                 try:
                     data = json.loads(body, parse_constant=_reject_constant)
@@ -235,7 +259,7 @@ class _RunState:
                         )
                     )
                     return
-                self.matches[order] = _Match(url, status, data)
+                self._record_match(order, _Match(url, status, data))
         except PlaywrightError:
             return  # the body is gone, usually because the page navigated away
         finally:
@@ -294,6 +318,20 @@ async def _use_lease(driver: BrowserDriver, lease: Lease | None) -> AsyncIterato
             yield own
 
 
+def _dedupe_matches(ordered: list[_Match], dedupe_by: str | None) -> list[_Match]:
+    if not dedupe_by:
+        return ordered
+    seen: set[str] = set()
+    out: list[_Match] = []
+    for match in ordered:
+        keys = find_all(dedupe_by, match.data)
+        marker = json.dumps(keys, sort_keys=True, default=str) if keys else str(id(match))
+        if marker not in seen:
+            seen.add(marker)
+            out.append(match)
+    return out
+
+
 async def run_recipe(
     driver: BrowserDriver,
     recipe: Recipe,
@@ -305,13 +343,14 @@ async def run_recipe(
     hook: Hook | None = None,
     action_timeout_seconds: float = 10.0,
     lease: Lease | None = None,
+    debug_capture: bool = False,
 ) -> RunResult:
     started = time.perf_counter()
     values = precheck(recipe, params, allow_eval)
 
     start_url = render(recipe.url, values, url_encode=True)
     cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1
-    state = _RunState(recipe, limits)
+    state = _RunState(recipe, limits, cap=cap)
 
     def elapsed_ms() -> int:
         return int((time.perf_counter() - started) * 1000)
@@ -332,7 +371,9 @@ async def run_recipe(
                     driving.cancel()
                     await asyncio.gather(driving, *state.cancel_tasks(), return_exceptions=True)
 
-            ordered = [state.matches[key] for key in sorted(state.matches)][:cap]
+            ordered = [state.matches[key] for key in sorted(state.matches)]
+            dedupe_by = recipe.paginate.dedupe_by if recipe.paginate else None
+            ordered = _dedupe_matches(ordered, dedupe_by)[:cap]
             shaped = [_shape(recipe, match.data) for match in ordered]
             data = shaped[0] if recipe.collect == "first" else shaped
             if hook is not None:
@@ -342,23 +383,88 @@ async def run_recipe(
             raise state.login_required() from None
         if state.rejected and not state.matches:
             raise state.upstream_error() from None
+        extra_meta = state.meta(duration_ms=elapsed_ms(), seen=list(state.seen_paths))
+        if debug_capture:
+            extra_meta["debug_capture"] = list(state.seen_events)
         raise RunError(
             "deadline_exceeded",
             f"no matching response within {deadline_seconds:g}s",
             http_status=504,
-            meta=state.meta(duration_ms=elapsed_ms(), seen=list(state.seen_paths)),
+            meta=extra_meta,
         ) from None
 
-    return RunResult(
-        data=data,
-        meta={
-            "recipe": recipe.name,
-            "matched_url": ordered[0].url,
-            "status": ordered[0].status,
-            "duration_ms": elapsed_ms(),
-            "count": len(ordered),
-        },
-    )
+    meta: dict[str, Any] = {
+        "recipe": recipe.name,
+        "matched_url": ordered[0].url,
+        "status": ordered[0].status,
+        "duration_ms": elapsed_ms(),
+        "count": len(ordered),
+    }
+    if debug_capture:
+        meta["debug_capture"] = list(state.seen_events)
+    return RunResult(data=data, meta=meta)
+
+
+async def stream_recipe(
+    driver: BrowserDriver,
+    recipe: Recipe,
+    params: Mapping[str, Any] | None = None,
+    *,
+    limits: LimitsConfig,
+    deadline_seconds: float,
+    allow_eval: bool = False,
+    action_timeout_seconds: float = 10.0,
+) -> AsyncIterator[dict[str, Any]]:
+    """Stream captured JSON frames live as they arrive (for `ws`, `sse`, or `http`)."""
+    values = precheck(recipe, params, allow_eval)
+    start_url = render(recipe.url, values, url_encode=True)
+    cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1
+    queue: asyncio.Queue[_Match | None] = asyncio.Queue()
+    state = _RunState(recipe, limits, stream_queue=queue, cap=cap)
+
+    async def _run_browser() -> None:
+        try:
+            async with asyncio.timeout(deadline_seconds):
+                async with driver.lease() as active:
+                    page = active.page
+                    page.set_default_timeout(action_timeout_seconds * 1000)
+                    page.on("response", state.on_response)
+                    if recipe.matcher.transport == "ws":
+                        page.on("websocket", state.on_websocket)
+                    page.on("framenavigated", state.on_navigated)
+                    driving = asyncio.create_task(_drive(page, state, start_url, values))
+                    try:
+                        await _wait_for_outcome(state, cap)
+                    finally:
+                        driving.cancel()
+                        await asyncio.gather(
+                            driving, *state.cancel_tasks(), return_exceptions=True
+                        )
+        except Exception:
+            pass
+        finally:
+            await queue.put(None)
+
+    runner = asyncio.create_task(_run_browser())
+    seq = 0
+    try:
+        while seq < cap:
+            item = await queue.get()
+            if item is None:
+                break
+            seq += 1
+            yield {
+                "data": _shape(recipe, item.data),
+                "meta": {
+                    "recipe": recipe.name,
+                    "matched_url": item.url,
+                    "status": item.status,
+                    "seq": seq,
+                },
+            }
+    finally:
+        runner.cancel()
+        await asyncio.gather(runner, return_exceptions=True)
 
 
 async def _wait_for_outcome(state: _RunState, cap: int) -> None:
@@ -400,6 +506,29 @@ async def _drive(page: Page, state: _RunState, start_url: str, values: Mapping[s
         for index, action in enumerate(state.recipe.actions):
             step = f"actions[{index}] ({action.action})"
             await _perform(page, action, values)
+        if state.recipe.paginate is not None:
+            pag = state.recipe.paginate
+            for page_idx in range(1, pag.max_pages):
+                if len(state.matches) >= state.cap:
+                    break
+                if pag.next_selector:
+                    step = f"paginate[{page_idx}] (click {pag.next_selector})"
+                    loc = page.locator(render(pag.next_selector, values))
+                    if await loc.count() == 0 or not await loc.first.is_visible():
+                        break
+                    await loc.first.click()
+                    if pag.pause_ms:
+                        await page.wait_for_timeout(pag.pause_ms)
+                elif pag.param:
+                    step = f"paginate[{page_idx}] ({pag.param}={pag.start + page_idx})"
+                    page_values = dict(values)
+                    page_values[pag.param] = str(pag.start + page_idx)
+                    await page.goto(
+                        render(state.recipe.url, page_values, url_encode=True),
+                        wait_until="commit",
+                    )
+                    if pag.pause_ms:
+                        await page.wait_for_timeout(pag.pause_ms)
     except PlaywrightError as exc:
         reason = str(exc).strip().splitlines()[0][:200] if str(exc).strip() else "failed"
         state.drive_error = RunError(

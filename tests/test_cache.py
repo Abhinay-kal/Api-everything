@@ -82,3 +82,28 @@ def test_response_cache_lru_eviction():
     assert cache.get(k1) is not None
     assert cache.get(k2) is None
     assert cache.get(k3) is not None
+
+
+async def test_singleflight_coalesces_concurrent_calls():
+    import asyncio
+
+    from api_everything.cache import Singleflight
+
+    sf = Singleflight()
+    key = make_cache_key("demo.items", "1", "none", {"q": "x"})
+    calls = 0
+
+    async def work():
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.02)
+        return {"ok": True}
+
+    results = await asyncio.gather(
+        sf.run_coalesced(key, work),
+        sf.run_coalesced(key, work),
+        sf.run_coalesced(key, work),
+    )
+    assert calls == 1
+    assert [r[0] for r in results] == [{"ok": True}] * 3
+    assert sorted(r[1] for r in results) == [False, True, True]

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import math
 import time
 from collections.abc import Mapping
@@ -37,11 +38,13 @@ from typing import Any
 import psutil
 from fastapi import FastAPI, Request
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 
 from api_everything import __version__
-from api_everything.cache import ResponseCache, make_cache_key
+from api_everything.cache import ResponseCache, Singleflight, make_cache_key
 from api_everything.config import Config
+from api_everything.driver import shared_driver_class
+from api_everything.engine import stream_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
@@ -212,6 +215,7 @@ def create_app(
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
     reloader = RecipeReloader(config, recipes, hooks)
     cache = ResponseCache()
+    singleflight = Singleflight()
     started_at = time.monotonic()
 
     def _reset_after_reload() -> None:
@@ -429,13 +433,33 @@ def create_app(
                             params=params,
                         )
                         return response
-            result = await pool.run(
-                recipe, params, deadline_seconds=_parse_deadline(request), hook=hooks.get(name)
-            )
-            if cache_key is not None:
-                cache.put(cache_key, result.data, result.meta, recipe.cache_ttl)
-            meta = result.meta
-            response = JSONResponse({"data": result.data, "meta": result.meta})
+            if cache_key is not None and not bypass:
+                async def _run_and_cache():
+                    res = await pool.run(
+                        recipe,
+                        params,
+                        deadline_seconds=_parse_deadline(request),
+                        hook=hooks.get(name),
+                    )
+                    cache.put(cache_key, res.data, res.meta, recipe.cache_ttl)
+                    return res
+
+                result, coalesced = await singleflight.run_coalesced(cache_key, _run_and_cache)
+                meta = dict(result.meta)
+                if coalesced:
+                    meta["coalesced"] = True
+                response = JSONResponse({"data": result.data, "meta": meta})
+            else:
+                result = await pool.run(
+                    recipe,
+                    params,
+                    deadline_seconds=_parse_deadline(request),
+                    hook=hooks.get(name),
+                )
+                if cache_key is not None:
+                    cache.put(cache_key, result.data, result.meta, recipe.cache_ttl)
+                meta = result.meta
+                response = JSONResponse({"data": result.data, "meta": result.meta})
         except RunError as err:
             outcome, http_status, meta = err.code, err.http_status, err.meta
             response = _from_run_error(err)
@@ -456,6 +480,52 @@ def create_app(
             params=params,
         )
         return response
+
+    @app.get("/v1/stream/{name}")
+    async def stream_endpoint(name: str, request: Request):
+        recipe = recipes.recipes.get(name)
+        if recipe is None:
+            return _error("recipe_not_found", f"no recipe named {name!r}", 404)
+        if recipe.profile_name and config.token is None:
+            return _error(
+                "token_required",
+                "this recipe runs in a logged-in profile, so an API token must be set "
+                "(API_EVERYTHING_TOKEN) even on localhost",
+                403,
+                {"recipe": name},
+            )
+        try:
+            params = await _collect_params(request)
+            deadline = _parse_deadline(request) or config.deadline.default_seconds
+            deadline = min(deadline, config.deadline.max_seconds)
+            if recipe.deadline_seconds is not None:
+                deadline = min(deadline, recipe.deadline_seconds)
+        except RunError as err:
+            return _from_run_error(err)
+
+        fmt = request.query_params.get("format", "sse").lower()
+        ndjson = fmt == "ndjson"
+        media_type = "application/x-ndjson" if ndjson else "text/event-stream"
+        driver_cls = shared_driver_class(config)
+
+        async def _events():
+            driver = driver_cls()
+            await driver.start()
+            try:
+                async for item in stream_recipe(
+                    driver,
+                    recipe,
+                    params,
+                    limits=config.limits,
+                    deadline_seconds=deadline,
+                    allow_eval=config.allow_eval,
+                ):
+                    line = json.dumps(item, ensure_ascii=False)
+                    yield f"{line}\n" if ndjson else f"data: {line}\n\n"
+            finally:
+                await driver.stop()
+
+        return StreamingResponse(_events(), media_type=media_type)
 
     if docs:
 

@@ -108,6 +108,32 @@ class Check(BaseModel):
     expect: list[Expectation] = Field(min_length=1)
 
 
+class PaginateConfig(BaseModel):
+    """Declarative multi-page capture via a next-page selector or incrementing URL param."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    next_selector: str | None = Field(default=None, min_length=1)
+    param: str | None = Field(default=None, min_length=1)
+    start: int = Field(default=1, ge=0)
+    max_pages: int = Field(default=5, ge=1, le=20)
+    pause_ms: int = Field(default=300, ge=0, le=5000)
+    dedupe_by: str | None = None
+
+    @field_validator("dedupe_by")
+    @classmethod
+    def _valid_dedupe_path(cls, value: str | None) -> str | None:
+        if value is not None:
+            compile_path(value)
+        return value
+
+    @model_validator(mode="after")
+    def _one_strategy(self) -> PaginateConfig:
+        if bool(self.next_selector) == bool(self.param):
+            raise ValueError("paginate must set exactly one of `next_selector` or `param`")
+        return self
+
+
 class Recipe(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -135,6 +161,10 @@ class Recipe(BaseModel):
     settle_ms: int = Field(default=500, ge=0, le=5000)
     # Optional in-memory response cache TTL in seconds (0 = disabled).
     cache_ttl: int = Field(default=0, ge=0, le=86400)
+    # Optional per-recipe deadline cap in seconds (cannot exceed server deadline.max_seconds).
+    deadline_seconds: float | None = Field(default=None, gt=0, le=60)
+    # Optional declarative pagination loop.
+    paginate: PaginateConfig | None = None
     # If the page navigates to a URL matching this, and nothing matched, the run fails with
     # `login_required` (a logged-out session) instead of a vague timeout.
     logged_out_url_regex: str | None = None
@@ -216,6 +246,10 @@ class Recipe(BaseModel):
         unused = sorted(set(self.params) - used)
         if unused:
             raise ValueError(f"declares parameter(s) that are never used: {', '.join(unused)}")
+        if self.paginate and self.paginate.param and self.paginate.param not in self.params:
+            raise ValueError(
+                f"paginate.param {self.paginate.param!r} must be declared in params"
+            )
         try:
             bind_params(self.params, self.check.params)
         except RunError as exc:

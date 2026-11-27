@@ -1,3 +1,11 @@
+## 2026-11-27 22:42 | Antigravity | Implement 8-feature pack: stream, codegen, paginate, watch, singleflight, MCP auto-reload, context reuse, deadline/debug-capture
+- Changed: `src/api_everything/{codegen,watch}.py` (new), `src/api_everything/{cache,check,cli,config,engine,mcp_bridge,pool,server}.py`, `src/api_everything/recipe/schema.py`, `api-everything.example.yaml`, `docs/RECIPES.md`, `README.md`, `tests/test_{codegen,watch,stream_and_pagination,cache}.py`
+- Why: complete streaming, typed client generation, pagination, webhook monitoring, singleflight coalescing, live MCP tool updates, opt-in context reuse, and debug-capture diagnostics
+- Verify: `scripts/check`
+- Undo: `agit` commit revert on `feature/growth-pack`
+- Risks/unknown: live `/v1/stream/{name}` against external WS/SSE sites and `reuse_contexts: true` under heavy load not run
+- Git: branch feature/growth-pack, PR #16
+
 ## 2026-11-27 22:26 | Antigravity | Add benchmarks, MCP registry manifests, doctor CLI, MV3 extension, and TS client
 - Changed: `README.md`, `bench/{README.md,benchmark.py}`, `server.json`, `smithery.yaml`, `src/api_everything/{doctor,cli}.py`, `tests/test_doctor.py`, `extension/` (5 files), `examples/ts_quickstart.ts`
 - Why: publish real latency numbers, enable MCP Registry/Smithery discovery, add `doctor` diagnostics, 1-click Chrome MV3 recorder, and TS quickstart

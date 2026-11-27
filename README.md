@@ -84,6 +84,8 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 |---|---|
 | `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (`--ui` for Playground at `/ui`, `--docs` for Swagger UI at `/docs`, `--watch` for hot-reload) |
 | `api-everything doctor` | Diagnose Python, Playwright, Chrome/Chromium, port, token, and recipe health |
+| `api-everything codegen` | Generate typed TypeScript (`--lang ts`) or Python (`--lang python`) clients |
+| `api-everything watch NAME` | Poll a recipe and emit JSON diffs or POST alerts to `--webhook` |
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
