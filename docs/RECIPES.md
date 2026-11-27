@@ -135,6 +135,7 @@ url: "https://shop.example.com/search?q={{q}}&page={{page}}"
 matcher:
   url_regex: 'api\.shop\.example\.com/v2/search(\?|$)'
   accept_status: [200]        # optional; the default is any 2xx
+  graphql_operation: SearchItems  # optional; match GraphQL operationName in POST JSON or query
 ```
 
 `url_regex` is searched against the **full** response URL, query string included. A loose

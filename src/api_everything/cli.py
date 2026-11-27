@@ -287,7 +287,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Open a visible browser on a page, collect the JSON responses it receives, "
         "pick one, and write a recipe for it. The recipe is replayed once in a fresh browser "
         "and written only if that reproduces the capture. Only structure (key names, types) "
-        "is shown or stored, never response values. It does not record clicks or typing.",
+        "is shown or stored, never response values. Clicks and typing are recorded into "
+        "actions unless --no-actions is passed.",
     )
     record.add_argument("url", help="the page to open, starting with http:// or https://")
     record.add_argument("--name", help="recipe name, site.endpoint (default: derived)")
@@ -316,6 +317,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="if the replay fails, still write the recipe, marked experimental",
     )
     record.add_argument("--force", action="store_true", help="replace an existing recipe file")
+    record.add_argument(
+        "--no-actions",
+        action="store_true",
+        help="do not record clicks or typing into recipe actions",
+    )
     _add_common(record)
     return parser
 
@@ -759,6 +765,7 @@ def _record_command(args: argparse.Namespace) -> int:
         seconds=args.seconds,
         keep_unverified=args.keep_unverified,
         force=args.force,
+        record_actions=not args.no_actions,
     )
 
     try:

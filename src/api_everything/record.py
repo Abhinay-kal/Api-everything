@@ -87,10 +87,64 @@ class Candidate:
     shape: str
     data: Any
     seen: int = 1  # how many responses had this path and structure (the largest is kept)
+    graphql_operation: str | None = None
 
     @property
     def structure(self) -> Any:
         return signature(self.data)
+
+
+def extract_graphql_operations(url: str, post_data: str | bytes | None) -> list[str]:
+    """Return GraphQL `operationName` values from a request URL query or JSON POST body."""
+    names: list[str] = []
+    for key, val in parse_qsl(urlsplit(url).query):
+        if key == "operationName" and val:
+            names.append(val)
+    if post_data:
+        try:
+            raw = post_data.decode("utf-8") if isinstance(post_data, bytes) else post_data
+            payload = json.loads(raw)
+        except (UnicodeDecodeError, ValueError):
+            payload = None
+        if isinstance(payload, list):
+            items = payload
+        elif isinstance(payload, dict):
+            items = [payload]
+        else:
+            items = []
+        for item in items:
+            if isinstance(item, dict):
+                op = item.get("operationName")
+                if isinstance(op, str) and op:
+                    names.append(op)
+    return names
+
+
+def coalesce_actions(events: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Compact raw click/type events into clean, bounded recipe actions."""
+    out: list[dict[str, str]] = []
+    for ev in events:
+        kind = ev.get("action")
+        selector = (ev.get("selector") or "").strip()
+        if not selector or kind not in ("click", "type"):
+            continue
+        if kind == "type":
+            text = ev.get("text", "")
+            # Replace an immediately preceding click or type on the same selector.
+            same_target = (
+                out
+                and out[-1].get("selector") == selector
+                and out[-1]["action"] in ("click", "type")
+            )
+            if same_target:
+                out[-1] = {"action": "type", "selector": selector, "text": text}
+            else:
+                out.append({"action": "type", "selector": selector, "text": text})
+        else:
+            if out and out[-1] == {"action": "click", "selector": selector}:
+                continue
+            out.append({"action": "click", "selector": selector})
+    return out[:50]
 
 
 # --- describing a response, without its values ---------------------------------------------
@@ -274,6 +328,7 @@ def build_recipe(
     name: str | None = None,
     param_keys: list[str] | None = None,
     profile: str | None = None,
+    actions: list[dict[str, Any]] | None = None,
     experimental_note: str | None = None,
 ) -> tuple[Recipe, dict[str, Any]]:
     """The recipe for one picked response, validated, plus the ordered dict it was made from."""
@@ -301,7 +356,12 @@ def build_recipe(
     if params:
         doc["params"] = params
     doc["url"] = url
-    doc["matcher"] = {"url_regex": matcher}
+    if actions:
+        doc["actions"] = actions
+    matcher_doc: dict[str, Any] = {"url_regex": matcher}
+    if candidate.graphql_operation:
+        matcher_doc["graphql_operation"] = candidate.graphql_operation
+    doc["matcher"] = matcher_doc
     doc["check"] = {**({"params": check_params} if check_params else {}), "expect": expect}
     try:
         return Recipe.model_validate(doc), doc

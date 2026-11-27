@@ -1,3 +1,11 @@
+## 2026-11-27 20:34 | Antigravity | Add GraphQL `operationName` matcher and click/type action recording
+- Changed: `src/api_everything/recipe/schema.py`, `src/api_everything/{engine,record,record_session,cli}.py`, `docs/RECIPES.md`, `tests/test_record.py`
+- Why: match `/graphql` endpoints by `operationName` and capture clicks/typing into `actions` during `record`
+- Verify: `ruff check` clean; `pytest tests/test_record.py tests/test_record_session.py tests/test_engine.py tests/test_cli.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: live SPA recording against external sites not run; `--no-actions` disables action capture
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-27 20:30 | Antigravity | Generate typed per-recipe OpenAPI schemas under `--docs`
 - Changed: `src/api_everything/openapi.py` (new), `src/api_everything/server.py`, `tests/test_openapi.py` (new), `tests/test_server.py`, `README.md`
 - Why: expose each recipe's parameter schemas and inferred response shape at `/openapi.json` for client generation

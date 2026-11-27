@@ -48,6 +48,8 @@ class Matcher(BaseModel):
     url_regex: str
     # Statuses that count as a match. None means "any 2xx".
     accept_status: list[int] | None = None
+    # Optional GraphQL operationName to match (checked in JSON POST body or query string).
+    graphql_operation: str | None = Field(default=None, min_length=1)
 
     @field_validator("url_regex")
     @classmethod

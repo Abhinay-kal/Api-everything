@@ -39,14 +39,68 @@ from api_everything.record import (
     Candidate,
     RecordError,
     build_recipe,
+    coalesce_actions,
     dedupe,
     describe_shape,
+    extract_graphql_operations,
     pick_by_text,
     recipe_path,
     render_yaml,
     signature,
     signatures_match,
 )
+
+_ACTION_RECORDER_JS = """
+(() => {
+  if (window.__aeRecorderInstalled) return;
+  window.__aeRecorderInstalled = true;
+  function cssEscape(v) {
+    return (window.CSS && CSS.escape) ? CSS.escape(v) : v.replace(/[^a-zA-Z0-9_-]/g, "\\\\$&");
+  }
+  function selectorFor(el) {
+    if (!el || el.nodeType !== 1) return "";
+    const testId = el.getAttribute("data-testid");
+    if (testId) return `[data-testid="${testId.replace(/"/g, '\\\\"')}"]`;
+    if (el.id) return "#" + cssEscape(el.id);
+    const name = el.getAttribute("name");
+    if (name) return `${el.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\\\"')}"]`;
+    const aria = el.getAttribute("aria-label");
+    if (aria) return `${el.tagName.toLowerCase()}[aria-label="${aria.replace(/"/g, '\\\\"')}"]`;
+    const parts = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1 && parts.length < 4) {
+      let seg = cur.tagName.toLowerCase();
+      if (cur.parentElement) {
+        const sibs = Array.from(cur.parentElement.children).filter(
+          (c) => c.tagName === cur.tagName
+        );
+        if (sibs.length > 1) seg += `:nth-of-type(${sibs.indexOf(cur) + 1})`;
+      }
+      parts.unshift(seg);
+      cur = cur.parentElement;
+    }
+    return parts.join(" > ");
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    const interactive = "a,button,input,select,textarea,[role=button]";
+    const target = (t && t.closest) ? (t.closest(interactive) || t) : t;
+    const sel = selectorFor(target);
+    if (sel && window.__ae_record_action) {
+      window.__ae_record_action({ action: "click", selector: sel });
+    }
+  }, true);
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || el.nodeType !== 1) return;
+    if ((el.type || "").toLowerCase() === "password") return;
+    const sel = selectorFor(el);
+    if (sel && typeof el.value === "string" && window.__ae_record_action) {
+      window.__ae_record_action({ action: "type", selector: sel, text: el.value });
+    }
+  }, true);
+})();
+"""
 
 # A replay that has not produced its response by now is not going to (a person is waiting).
 REPLAY_DEADLINE_SECONDS = 15.0
@@ -120,8 +174,21 @@ class Collector:
             data = json.loads(body, parse_constant=_reject_constant)
         except Exception:  # a redirect, a closed page, a body that is not JSON: not a candidate
             return
+        try:
+            post_data = response.request.post_data
+        except Exception:
+            post_data = None
+        ops = extract_graphql_operations(response.url, post_data)
+        graphql_op = ops[0] if len(ops) == 1 else None
         self.found.append(
-            Candidate(response.url, response.status, len(body), describe_shape(data), data)
+            Candidate(
+                response.url,
+                response.status,
+                len(body),
+                describe_shape(data),
+                data,
+                graphql_operation=graphql_op,
+            )
         )
 
     async def settle(self) -> None:
@@ -141,6 +208,7 @@ class RecordOptions:
     seconds: float | None = None
     keep_unverified: bool = False
     force: bool = False
+    record_actions: bool = True
 
 
 @dataclass
@@ -154,8 +222,9 @@ def _candidate_lines(candidates: list[Candidate]) -> list[str]:
     for number, c in enumerate(candidates, start=1):
         parts = urlsplit(c.url)
         again = f" (x{c.seen})" if c.seen > 1 else ""
+        gql = f" [graphql: {c.graphql_operation}]" if c.graphql_operation else ""
         lines.append(
-            f"  {number}. {c.status} {c.size:>7} B  {parts.hostname}{parts.path}{again}\n"
+            f"  {number}. {c.status} {c.size:>7} B  {parts.hostname}{parts.path}{again}{gql}\n"
             f"       {c.shape}"
         )
     return lines
@@ -272,10 +341,17 @@ async def _run(
     browse = browse or _default_browse(options, ask, say)
 
     collector = Collector(config.limits.max_body_bytes)
+    raw_actions: list[dict[str, str]] = []
     async with watching() as driver:
         lease = await driver.open_lease()
         try:
             lease.page.on("response", collector.on_response)
+            if options.record_actions:
+                await lease.page.expose_binding(
+                    "__ae_record_action",
+                    lambda _source, ev: raw_actions.append(ev) if isinstance(ev, dict) else None,
+                )
+                await lease.page.add_init_script(_ACTION_RECORDER_JS)
             with contextlib.suppress(Exception):  # a slow or odd page may still have data
                 await lease.page.goto(options.url, wait_until="commit")
             await browse(lease.page)
@@ -283,11 +359,12 @@ async def _run(
         finally:
             await driver.close_lease(lease)
 
+    actions = coalesce_actions(raw_actions) if options.record_actions else []
     candidates = dedupe(collector.found)
     if not candidates:
         raise RecordError(
-            "no JSON responses were seen. The page may need a click or typing first (record "
-            "does not capture those yet), or it may not load data as JSON."
+            "no JSON responses were seen. The page may need a click or typing first, "
+            "or it may not load data as JSON."
         )
     say("\nJSON responses the page received (structure only, no values):")
     for line in _candidate_lines(candidates):
@@ -296,7 +373,12 @@ async def _run(
     params = await _choose_params(options, ask)
 
     recipe, doc = build_recipe(
-        options.url, chosen, name=options.name, param_keys=params, profile=options.profile
+        options.url,
+        chosen,
+        name=options.name,
+        param_keys=params,
+        profile=options.profile,
+        actions=actions or None,
     )
     target = recipe_path(options.recipes_dir, recipe.name)
     if target.exists() and not options.force:
@@ -317,7 +399,7 @@ async def _run(
         note = failure
         _, doc = build_recipe(
             options.url, chosen, name=options.name, param_keys=params,
-            profile=options.profile, experimental_note=failure,
+            profile=options.profile, actions=actions or None, experimental_note=failure,
         )
 
     target.parent.mkdir(parents=True, exist_ok=True)

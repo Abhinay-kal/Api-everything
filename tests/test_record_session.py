@@ -137,13 +137,38 @@ async def test_a_page_that_needs_a_click_fails_the_replay_and_nothing_is_written
     script = Script()
     result = await record(
         Config(rate_limit=FAST),
-        options(tmp_path, f"{mock_site}/page-interactive", match="/api/items", name="mock.clicky"),
+        options(
+            tmp_path,
+            f"{mock_site}/page-interactive",
+            match="/api/items",
+            name="mock.clicky",
+            record_actions=False,
+        ),
         script, browse=click_search,
     )
     assert result.code == 1
     assert "did not reproduce the capture" in script.output
     assert "Nothing was written" in script.output
     assert not (tmp_path / "recipes").exists()
+
+
+async def test_a_page_that_needs_a_click_and_type_records_actions_and_passes_replay(
+    mock_site, tmp_path
+):
+    async def click_search(page) -> None:
+        await page.fill("#q", "item")
+        await page.click("#search")
+        await asyncio.sleep(1.0)
+
+    script = Script()
+    result = await record(
+        Config(rate_limit=FAST),
+        options(tmp_path, f"{mock_site}/page-interactive", match="/api/items", name="mock.clicky"),
+        script, browse=click_search,
+    )
+    assert result.code == 0, script.output
+    (recipe,) = load_recipes(tmp_path / "recipes").recipes.values()
+    assert [a.action for a in recipe.actions] == ["type", "click"]
 
 
 async def test_keep_unverified_saves_it_as_experimental_with_the_reason(mock_site, tmp_path):
@@ -154,8 +179,14 @@ async def test_keep_unverified_saves_it_as_experimental_with_the_reason(mock_sit
     script = Script()
     result = await record(
         Config(rate_limit=FAST),
-        options(tmp_path, f"{mock_site}/page-interactive", match="/api/items",
-                name="mock.clicky", keep_unverified=True),
+        options(
+            tmp_path,
+            f"{mock_site}/page-interactive",
+            match="/api/items",
+            name="mock.clicky",
+            keep_unverified=True,
+            record_actions=False,
+        ),
         script, browse=click_search,
     )
     assert result.code == 0, script.output

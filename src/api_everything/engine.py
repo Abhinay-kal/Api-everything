@@ -38,6 +38,7 @@ from api_everything.hooks import Hook
 from api_everything.recipe import Recipe, bind_params, render
 from api_everything.recipe.actions import Action, Click, Eval, Goto, Scroll, Type, Wait
 from api_everything.recipe.jsonpath import find_all
+from api_everything.record import extract_graphql_operations
 
 # How many distinct response paths a deadline error reports, so the message stays small and
 # never carries query strings (which can hold personal search terms).
@@ -133,6 +134,14 @@ class _RunState:
             self.seen_paths.append(path)
         if self.pattern.search(response.url) is None:
             return
+        if self.recipe.matcher.graphql_operation is not None:
+            try:
+                post_data = response.request.post_data
+            except Exception:
+                post_data = None
+            ops = extract_graphql_operations(response.url, post_data)
+            if self.recipe.matcher.graphql_operation not in ops:
+                return
         task = asyncio.create_task(self._capture(next(self._order), response))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
