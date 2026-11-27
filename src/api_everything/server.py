@@ -39,12 +39,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from api_everything import __version__
+from api_everything.cache import ResponseCache, make_cache_key
 from api_everything.config import Config
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
+from api_everything.recipe.params import bind_params
 from api_everything.runlog import log_run
 from api_everything.ui import PLAYGROUND_HTML
 
@@ -179,6 +181,7 @@ def _summary(recipe) -> dict[str, Any]:
         "session": recipe.session,
         "collect": recipe.collect,
         "uses_eval": recipe.uses_eval,
+        "cache_ttl": recipe.cache_ttl,
         "params": {
             name: {
                 "type": spec.type,
@@ -201,6 +204,7 @@ def create_app(
 ) -> FastAPI:
     pool = pool or Pool(config)
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
+    cache = ResponseCache()
     started_at = time.monotonic()
 
     @asynccontextmanager
@@ -221,6 +225,7 @@ def create_app(
         openapi_url="/openapi.json" if docs else None,
     )
     app.state.pool = pool
+    app.state.cache = cache
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -306,11 +311,40 @@ def create_app(
                     meta={"recipe": name},
                 )
             params = await _collect_params(request)
+            cache_key = None
+            if recipe.cache_ttl > 0:
+                bound = bind_params(recipe.params, params)
+                cache_key = make_cache_key(
+                    recipe.name, recipe.recipe_version, recipe.session, bound
+                )
+                bypass = "no-cache" in request.headers.get("cache-control", "").lower()
+                if not bypass:
+                    hit = cache.get(cache_key)
+                    if hit is not None:
+                        cached_data, cached_meta, age = hit
+                        cached_meta["cached"] = True
+                        cached_meta["cache_age_seconds"] = round(age, 2)
+                        meta = cached_meta
+                        outcome = "cache_hit"
+                        response = JSONResponse({"data": cached_data, "meta": cached_meta})
+                        log_run(
+                            recipe=name,
+                            session=recipe.session,
+                            outcome=outcome,
+                            http_status=200,
+                            duration_ms=int((time.perf_counter() - started) * 1000),
+                            site_status=meta.get("status"),
+                            count=meta.get("count"),
+                            params=params,
+                        )
+                        return response
             result = await pool.run(
                 recipe, params, deadline_seconds=_parse_deadline(request), hook=hooks.get(name)
             )
+            if cache_key is not None:
+                cache.put(cache_key, result.data, result.meta, recipe.cache_ttl)
             meta = result.meta
-            response: JSONResponse = JSONResponse({"data": result.data, "meta": result.meta})
+            response = JSONResponse({"data": result.data, "meta": result.meta})
         except RunError as err:
             outcome, http_status, meta = err.code, err.http_status, err.meta
             response = _from_run_error(err)

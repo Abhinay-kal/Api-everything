@@ -1,3 +1,11 @@
+## 2026-11-27 20:26 | Antigravity | Add per-recipe in-memory TTL response caching (`cache_ttl`)
+- Changed: `src/api_everything/cache.py` (new), `src/api_everything/recipe/schema.py`, `src/api_everything/server.py`, `docs/RECIPES.md`, `tests/test_cache.py` (new), `tests/test_server.py`
+- Why: serve repeated `/v1/run/{recipe}` calls in <5 ms when `cache_ttl` > 0 and protect upstream rate limits
+- Verify: `ruff check` clean; `pytest tests/test_cache.py tests/test_server.py tests/test_schema.py tests/test_docs.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: in-memory only (clears on restart); full browser suite (`scripts/check full`) not run
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-26 23:22 | Antigravity | Add opt-in Web Playground UI (`serve --ui` -> `/ui`) and README screenshot
 - Changed: `src/api_everything/ui.py` (new), `src/api_everything/{server,cli}.py`, `tests/test_{server,cli}.py`, `docs/playground.png` (new), `README.md`
 - Why: let developers visually browse recipes, run them with auto-generated forms, inspect JSON output, and view `/metrics` health

@@ -23,7 +23,9 @@ TOKEN = "s3cret-token"
 BASE = "http://127.0.0.1:8787"
 
 
-def recipe(name="shop.search", session="none", hook=None, params=None, eval_=False) -> Recipe:
+def recipe(
+    name="shop.search", session="none", hook=None, params=None, eval_=False, cache_ttl=0
+) -> Recipe:
     url = "https://example.com/s" + ("?q={{q}}" if params else "")
     data = {
         "schema_version": 1,
@@ -32,6 +34,7 @@ def recipe(name="shop.search", session="none", hook=None, params=None, eval_=Fal
         "session": session,
         "url": url,
         "matcher": {"url_regex": "/api"},
+        "cache_ttl": cache_ttl,
         "check": {"params": {"q": "x"} if params else {}, "expect": [{"path": "$.x"}]},
     }
     if params:
@@ -295,6 +298,49 @@ async def test_ui_shell_accessible_with_token_while_api_stays_protected():
     assert (await client.get("/v1/recipes")).status_code == 401
     assert (await client.get("/metrics")).status_code == 401
     assert (await client.get("/v1/recipes", headers=AUTH)).status_code == 200
+
+
+async def test_recipe_cache_ttl_hits_and_bypasses():
+    r = recipe(params=True, cache_ttl=60)
+    client, pool, _ = build(recipes=[r])
+
+    first = await client.get("/v1/run/shop.search?q=hello")
+    assert first.status_code == 200
+    assert first.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 1
+
+    # Second call with same params hits cache without calling pool.run.
+    second = await client.get("/v1/run/shop.search?q=hello")
+    assert second.status_code == 200
+    assert second.json()["meta"]["cached"] is True
+    assert second.json()["data"] == first.json()["data"]
+    assert len(pool.calls) == 1
+
+    # Different params miss cache.
+    other = await client.get("/v1/run/shop.search?q=world")
+    assert other.status_code == 200
+    assert other.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 2
+
+    # Cache-Control: no-cache bypasses cache and runs pool again.
+    refreshed = await client.get(
+        "/v1/run/shop.search?q=hello", headers={"Cache-Control": "no-cache"}
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 3
+
+
+async def test_cache_does_not_bypass_profile_token_check():
+    r = recipe(session="profile:work", params=True, cache_ttl=60)
+    client, pool, _ = build(recipes=[r], token=TOKEN)
+    assert (await client.get("/v1/run/shop.search?q=hello")).status_code == 401
+    assert (await client.get("/v1/run/shop.search?q=hello", headers=AUTH)).status_code == 200
+    assert len(pool.calls) == 1
+    assert (await client.get("/v1/run/shop.search?q=hello", headers=AUTH)).json()["meta"][
+        "cached"
+    ] is True
+    assert len(pool.calls) == 1
 
 
 # --- recipes and stats ------------------------------------------------------------------
