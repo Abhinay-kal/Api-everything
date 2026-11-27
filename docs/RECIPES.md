@@ -136,6 +136,7 @@ matcher:
   url_regex: 'api\.shop\.example\.com/v2/search(\?|$)'
   accept_status: [200]        # optional; the default is any 2xx
   graphql_operation: SearchItems  # optional; match GraphQL operationName in POST JSON or query
+  transport: http             # optional; http (default), ws (WebSocket JSON), or sse (Server-Sent Events)
 ```
 
 `url_regex` is searched against the **full** response URL, query string included. A loose

@@ -1,10 +1,17 @@
 # Api-everything
 
-Serve a website's own internal JSON as an API. A warm pool of real Chrome browsers runs a
-small YAML recipe (open this page, do these steps, capture the response that matches), and
-the daemon returns the JSON the site's own page already received. It only reads
-responses; it never forges or alters requests, so the browser itself produces any
-tokens the site needs.
+[![PyPI version](https://img.shields.io/pypi/v/api-everything.svg)](https://pypi.org/project/api-everything/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/api-everything.svg)](https://pypi.org/project/api-everything/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://pypi.org/project/api-everything/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+[![CI](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml)
+
+**Turn any website's internal JSON into a typed REST API & MCP server — zero LLM tokens, zero HTML scraping.**
+
+A warm pool of real Chrome browsers runs a small YAML recipe (open this page, do these steps,
+capture the matching HTTP, GraphQL, WebSocket, or SSE response), and the daemon returns the JSON
+the site's own page already received. It only reads responses; it never forges or alters requests,
+so the browser itself produces any tokens the site needs.
 
 ![Api-everything terminal demo](docs/demo.gif)
 

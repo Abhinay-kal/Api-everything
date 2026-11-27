@@ -1,3 +1,11 @@
+## 2026-11-27 22:10 | Antigravity | Add README badges/hero, hot-reload (`--watch`), Probe UI, Python Client + examples, and WS/SSE transport
+- Changed: `README.md`, `src/api_everything/{__init__,client,reloader,server,cli,ui,engine}.py`, `src/api_everything/recipe/schema.py`, `docs/RECIPES.md`, `examples/` (6 files), `tests/test_{reloader,client,transport,server}.py`
+- Why: polish landing page conversion, enable zero-restart recipe updates, visual probing in `--ui`, 3-line Python SDK + editor examples, and WebSocket/SSE capture
+- Verify: `ruff check` + `scripts/check` + `pytest tests/test_reloader.py tests/test_client.py tests/test_transport.py`
+- Undo: `agit` commit revert on new feature branch
+- Risks/unknown: live WebSocket/SSE capture against external streaming sites not run
+- Git: feature/growth-pack
+
 ## 2026-11-27 22:05 | Antigravity | Bump version to 0.6.0 and merge PR #15
 - Changed: `src/api_everything/__init__.py` (`0.6.0`)
 - Why: release `--ui` Web Playground, `cache_ttl`, typed OpenAPI, GraphQL `operationName` matcher, and click/type recording to PyPI & GHCR

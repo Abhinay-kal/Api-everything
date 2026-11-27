@@ -286,6 +286,19 @@ async def test_api_docs_are_exposed_when_opted_in():
 async def test_no_ui_is_exposed_by_default():
     client, _, _ = build()
     assert (await client.get("/ui")).status_code == 404
+    assert (
+        await client.post("/v1/ui/probe", json={"url": "https://example.com"})
+    ).status_code == 404
+    assert (
+        await client.post("/v1/ui/scaffold", json={"name": "a.b", "url": "https://x.io"})
+    ).status_code == 404
+
+
+async def test_reload_endpoint_refreshes_recipes():
+    client, _, _ = build()
+    res = await client.post("/v1/reload")
+    assert res.status_code == 200
+    assert res.json()["status"] == "reloaded"
 
 
 async def test_ui_is_exposed_when_opted_in():
@@ -374,6 +387,7 @@ async def test_a_recipe_definition_is_returned_and_unknown_is_404():
         "url_regex": "/api",
         "accept_status": None,
         "graphql_operation": None,
+        "transport": "http",
     }
     assert (await client.get("/v1/recipes/no.such")).status_code == 404
 

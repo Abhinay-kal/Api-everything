@@ -105,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="expose the built-in Web Playground UI at /ui",
     )
+    serve.add_argument(
+        "--watch",
+        action="store_true",
+        help="automatically reload recipes and hooks when files change on disk",
+    )
     _add_common(serve)
 
     check = commands.add_parser(
@@ -400,11 +405,16 @@ def _serve(args: argparse.Namespace) -> int:
     runs.addHandler(handler)
     runs.setLevel(logging.INFO)
 
-    return asyncio.run(_serve_async(config, loaded, docs=args.docs, ui=args.ui))
+    return asyncio.run(_serve_async(config, loaded, docs=args.docs, ui=args.ui, watch=args.watch))
 
 
 async def _serve_async(
-    config: Config, loaded: LoadedRecipes, *, docs: bool = False, ui: bool = False
+    config: Config,
+    loaded: LoadedRecipes,
+    *,
+    docs: bool = False,
+    ui: bool = False,
+    watch: bool = False,
 ) -> int:
     """Start the browser first, then the HTTP server, so a missing browser is one clear line.
 
@@ -436,13 +446,17 @@ async def _serve_async(
                 f"http://{config.server.host}:{config.server.port}/ui",
                 flush=True,
             )
+        if watch:
+            print("note: recipe hot-reload enabled (--watch)", flush=True)
         if profile_recipes and config.token is None:
             print(
                 f"note: no API token is set, so these logged-in recipes will be refused: "
                 f"{', '.join(sorted(profile_recipes))}. Set API_EVERYTHING_TOKEN to enable them.",
                 flush=True,
             )
-        await serve_until_stopped(create_app(config, loaded, pool=pool, docs=docs, ui=ui), config)
+        await serve_until_stopped(
+            create_app(config, loaded, pool=pool, docs=docs, ui=ui, watch=watch), config
+        )
     finally:
         await pool.stop()
     return 0

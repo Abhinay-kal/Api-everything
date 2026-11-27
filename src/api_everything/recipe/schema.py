@@ -50,6 +50,8 @@ class Matcher(BaseModel):
     accept_status: list[int] | None = None
     # Optional GraphQL operationName to match (checked in JSON POST body or query string).
     graphql_operation: str | None = Field(default=None, min_length=1)
+    # Network transport to capture: standard HTTP JSON, WebSocket frames, or Server-Sent Events.
+    transport: Literal["http", "ws", "sse"] = "http"
 
     @field_validator("url_regex")
     @classmethod

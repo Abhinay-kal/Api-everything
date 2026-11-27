@@ -55,6 +55,30 @@ def _reject_constant(name: str) -> None:
     raise ValueError(f"{name} is not valid JSON")
 
 
+def parse_sse_events(body: bytes) -> list[Any]:
+    """Parse JSON payloads from `text/event-stream` `data:` blocks, skipping `[DONE]`/pings."""
+    text = body.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    events: list[Any] = []
+    for block in text.split("\n\n"):
+        data_lines: list[str] = []
+        for line in block.split("\n"):
+            if line.startswith("data:"):
+                val = line[5:]
+                if val.startswith(" "):
+                    val = val[1:]
+                data_lines.append(val)
+        if not data_lines:
+            continue
+        payload = "\n".join(data_lines).strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            events.append(json.loads(payload, parse_constant=_reject_constant))
+        except ValueError:
+            continue
+    return events
+
+
 @dataclass
 class RunResult:
     data: Any
@@ -132,6 +156,8 @@ class _RunState:
         path = urlsplit(response.url).path
         if path not in self.seen_paths and len(self.seen_paths) < _SEEN_LIMIT:
             self.seen_paths.append(path)
+        if self.recipe.matcher.transport == "ws":
+            return
         if self.pattern.search(response.url) is None:
             return
         if self.recipe.matcher.graphql_operation is not None:
@@ -146,6 +172,26 @@ class _RunState:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         self.touch()
+
+    def on_websocket(self, ws: Any) -> None:
+        """Attach frame listener when `matcher.transport == 'ws'` and the WS URL matches."""
+        if self.pattern.search(ws.url) is None:
+            return
+        cap = self.limits.max_body_bytes
+
+        def on_frame(payload: str | bytes) -> None:
+            raw = payload.encode("utf-8") if isinstance(payload, str) else payload
+            if len(raw) > cap or self.total_bytes + len(raw) > cap:
+                return
+            try:
+                data = json.loads(raw, parse_constant=_reject_constant)
+            except (UnicodeDecodeError, ValueError):
+                return
+            self.total_bytes += len(raw)
+            self.matches[next(self._order)] = _Match(ws.url, 200, data)
+            self.touch()
+
+        ws.on("framereceived", on_frame)
 
     async def _capture(self, order: int, response: Response) -> None:
         url, status = response.url, response.status
@@ -163,18 +209,33 @@ class _RunState:
             if len(body) > cap or self.total_bytes > cap:
                 self._fail(self._too_large(url, status))
                 return
-            try:
-                data = json.loads(body, parse_constant=_reject_constant)
-            except ValueError:
-                self._fail(
-                    RunError(
-                        "not_json",
-                        "the matched response is not valid JSON",
-                        meta=self.meta(status=status, matched_url=url),
+            if self.recipe.matcher.transport == "sse":
+                events = parse_sse_events(body)
+                if not events:
+                    self._fail(
+                        RunError(
+                            "not_json",
+                            "the SSE response had no valid JSON data events",
+                            meta=self.meta(status=status, matched_url=url),
+                        )
                     )
-                )
-                return
-            self.matches[order] = _Match(url, status, data)
+                    return
+                for idx, ev in enumerate(events):
+                    key = order if idx == 0 else next(self._order)
+                    self.matches[key] = _Match(url, status, ev)
+            else:
+                try:
+                    data = json.loads(body, parse_constant=_reject_constant)
+                except ValueError:
+                    self._fail(
+                        RunError(
+                            "not_json",
+                            "the matched response is not valid JSON",
+                            meta=self.meta(status=status, matched_url=url),
+                        )
+                    )
+                    return
+                self.matches[order] = _Match(url, status, data)
         except PlaywrightError:
             return  # the body is gone, usually because the page navigated away
         finally:
@@ -261,6 +322,8 @@ async def run_recipe(
                 page = active.page
                 page.set_default_timeout(action_timeout_seconds * 1000)
                 page.on("response", state.on_response)
+                if recipe.matcher.transport == "ws":
+                    page.on("websocket", state.on_websocket)
                 page.on("framenavigated", state.on_navigated)
                 driving = asyncio.create_task(_drive(page, state, start_url, values))
                 try:

@@ -373,6 +373,7 @@ PLAYGROUND_HTML = """<!doctype html>
     </div>
     <div class="tabs">
       <button class="tab active" data-tab="playground">Playground</button>
+      <button class="tab" data-tab="probe">Probe URL</button>
       <button class="tab" data-tab="metrics">Health &amp; /metrics</button>
     </div>
     <div class="header-actions">
@@ -446,6 +447,26 @@ PLAYGROUND_HTML = """<!doctype html>
           </div>
           <pre class="json-out" id="jsonOut">// Response JSON will appear here</pre>
         </div>
+      </section>
+
+      <section class="panel" id="panel-probe">
+        <div class="card">
+          <h2 style="margin:0 0 8px;font-size:18px;">Probe a Live URL (Structure Only)</h2>
+          <p class="recipe-desc" style="margin-top:0;">
+            Paste any public URL to inspect its XHR/fetch JSON calls and scaffold a recipe
+            without leaving the browser.
+          </p>
+          <form id="probeForm" style="display:flex;gap:10px;flex-wrap:wrap;">
+            <input
+              id="probeUrlInput"
+              type="text"
+              placeholder="https://hn.algolia.com/?q=playwright"
+              style="flex:1;min-width:260px;"
+            />
+            <button type="submit" class="btn btn-primary" id="probeBtn">Probe URL</button>
+          </form>
+        </div>
+        <div id="probeResults"></div>
       </section>
 
       <section class="panel" id="panel-metrics">
@@ -722,6 +743,100 @@ PLAYGROUND_HTML = """<!doctype html>
       }
     }
 
+    async function runProbe(evt) {
+      evt.preventDefault();
+      const url = $("probeUrlInput").value.trim();
+      if (!url) return;
+      const btn = $("probeBtn");
+      const out = $("probeResults");
+      btn.disabled = true;
+      btn.textContent = "Probing...";
+      out.textContent = "";
+      try {
+        const res = await apiFetch("/v1/ui/probe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, wait_ms: 2500 }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.textContent = data.error ? data.error.message : "Probe failed";
+          out.appendChild(card);
+          return;
+        }
+        const candidates = data.candidates || [];
+        if (candidates.length === 0) {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.textContent = `No JSON responses captured (status=${data.document_status}).`;
+          out.appendChild(card);
+          return;
+        }
+        let hostSlug = "site";
+        try {
+          hostSlug = new URL(url).hostname.replace(/^www\\./, "").split(".")[0] || "site";
+        } catch {}
+        for (const [idx, hit] of candidates.entries()) {
+          const card = document.createElement("div");
+          card.className = "card";
+          const top = document.createElement("div");
+          top.className = "response-header";
+          const title = document.createElement("div");
+          title.style.fontFamily = "var(--mono)";
+          title.style.fontSize = "12.5px";
+          title.textContent = `[${hit.status} ${hit.resource_type}] ${hit.url}`;
+          const keys = (hit.keys || []).slice(0, 6).join(", ");
+          const meta = document.createElement("div");
+          meta.className = "field-hint";
+          meta.textContent = `shape=${hit.shape} | keys=[${keys}] | regex=${hit.suggested_regex}`;
+          const row = document.createElement("div");
+          row.style.display = "flex";
+          row.style.gap = "8px";
+          row.style.marginTop = "10px";
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.value = `${hostSlug}.endpoint${idx + 1}`;
+          nameInput.style.maxWidth = "220px";
+          const saveBtn = document.createElement("button");
+          saveBtn.className = "btn btn-primary";
+          saveBtn.type = "button";
+          saveBtn.textContent = "Save to Playground";
+          saveBtn.addEventListener("click", async () => {
+            saveBtn.disabled = true;
+            const r = await apiFetch("/v1/ui/scaffold", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: nameInput.value.trim(),
+                url,
+                matcher: hit.suggested_regex,
+                overwrite: true,
+              }),
+            });
+            const saved = await r.json();
+            saveBtn.disabled = false;
+            if (!r.ok) {
+              meta.textContent = saved.error ? saved.error.message : "Save failed";
+              return;
+            }
+            await init();
+            const created = state.recipes.find((x) => x.name === saved.recipe);
+            if (created) selectRecipe(created);
+            document.querySelector('.tab[data-tab="playground"]').click();
+          });
+          row.append(nameInput, saveBtn);
+          top.append(title);
+          card.append(top, meta, row);
+          out.appendChild(card);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Probe URL";
+      }
+    }
+
     async function init() {
       const res = await apiFetch("/v1/recipes");
       if (res.ok) {
@@ -759,6 +874,7 @@ PLAYGROUND_HTML = """<!doctype html>
       renderSidebar();
     });
     $("runForm").addEventListener("submit", runSelected);
+    $("probeForm").addEventListener("submit", runProbe);
     $("copyCurlBtn").addEventListener("click", () => {
       navigator.clipboard.writeText($("curlPreview").textContent);
     });

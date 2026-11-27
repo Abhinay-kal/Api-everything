@@ -46,9 +46,12 @@ from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.openapi import enrich_openapi_schema
+from api_everything.pipeline import PipelineError, probe_target, scaffold_recipe
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.recipe.params import bind_params
+from api_everything.recipe.schema import _LITERAL_ORIGIN
+from api_everything.reloader import RecipeReloader
 from api_everything.runlog import log_run
 from api_everything.ui import PLAYGROUND_HTML
 
@@ -203,18 +206,35 @@ def create_app(
     pool: Pool | None = None,
     docs: bool = False,
     ui: bool = False,
+    watch: bool = False,
 ) -> FastAPI:
     pool = pool or Pool(config)
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
+    reloader = RecipeReloader(config, recipes, hooks)
     cache = ResponseCache()
     started_at = time.monotonic()
+
+    def _reset_after_reload() -> None:
+        cache._entries.clear()
+        app.openapi_schema = None
+
+    async def _watch_loop() -> None:
+        while True:
+            await asyncio.sleep(1.5)
+            changed, _ = await asyncio.to_thread(reloader.reload_if_changed)
+            if changed:
+                _reset_after_reload()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await pool.start()
+        watch_task = asyncio.create_task(_watch_loop()) if watch else None
         try:
             yield
         finally:
+            if watch_task is not None:
+                watch_task.cancel()
+                await asyncio.gather(watch_task, return_exceptions=True)
             await pool.stop()
 
     # Docs and schema routes are off by default; opt in with `api-everything serve --docs`.
@@ -228,6 +248,7 @@ def create_app(
     )
     app.state.pool = pool
     app.state.cache = cache
+    app.state.reloader = reloader
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -261,6 +282,74 @@ def create_app(
         @app.get("/ui", include_in_schema=False)
         async def playground_ui() -> HTMLResponse:
             return HTMLResponse(PLAYGROUND_HTML)
+
+        @app.post("/v1/ui/probe", include_in_schema=False)
+        async def probe_url_endpoint(request: Request):
+            try:
+                body = await request.json()
+            except ValueError:
+                return _error("invalid_params", "request body must be JSON", 400)
+            url = str(body.get("url", "")).strip() if isinstance(body, dict) else ""
+            if not _LITERAL_ORIGIN.match(url):
+                return _error(
+                    "invalid_params", "url must start with http:// or https://", 400
+                )
+            wait_ms = int(body.get("wait_ms", 2500)) if isinstance(body, dict) else 2500
+            wait_ms = max(0, min(wait_ms, 10000))
+            try:
+                report = await probe_target(url, wait_ms=wait_ms)
+            except PipelineError as exc:
+                return _error("probe_failed", str(exc), 502)
+            return report.to_dict()
+
+        @app.post("/v1/ui/scaffold", include_in_schema=False)
+        async def scaffold_from_ui(request: Request):
+            if config.recipes_dir is None:
+                return _error(
+                    "config_error",
+                    "recipes_dir is not configured; set recipes_dir in api-everything.yaml",
+                    400,
+                )
+            try:
+                body = await request.json()
+            except ValueError:
+                return _error("invalid_params", "request body must be JSON", 400)
+            if not isinstance(body, dict):
+                return _error("invalid_params", "request body must be a JSON object", 400)
+            target = str(body.get("name", "")).strip()
+            url = str(body.get("url", "")).strip()
+            matcher = str(body.get("matcher", "")).strip() or None
+            if not target or not _LITERAL_ORIGIN.match(url):
+                return _error(
+                    "invalid_params", "name (<site>.<endpoint>) and http(s) url are required", 400
+                )
+            try:
+                path, saved = scaffold_recipe(
+                    target,
+                    out_dir=config.recipes_dir,
+                    url=url,
+                    url_regex=matcher,
+                    overwrite=bool(body.get("overwrite", False)),
+                )
+            except PipelineError as exc:
+                return _error("scaffold_failed", str(exc), 400)
+            ok, problems = reloader.reload_now()
+            if ok:
+                _reset_after_reload()
+            return {
+                "recipe": saved.name,
+                "path": str(path),
+                "reloaded": ok,
+                "problems": problems,
+            }
+
+    @app.post("/v1/reload")
+    async def reload_endpoint():
+        ok, problems = await asyncio.to_thread(reloader.reload_now)
+        if ok:
+            _reset_after_reload()
+            return {"status": "reloaded", "count": len(recipes.recipes)}
+        return _error("reload_failed", "; ".join(problems), 400)
 
     @app.get("/metrics")
     async def metrics() -> PlainTextResponse:
