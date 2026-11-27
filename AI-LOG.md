@@ -1,3 +1,11 @@
+## 2026-11-27 21:40 | Antigravity | Add CONTRIBUTING.md, recipe-request issue template, and publish PR
+- Changed: `CONTRIBUTING.md` (new), `.github/ISSUE_TEMPLATE/recipe-request.yml` (new), `README.md`
+- Why: make contributing new recipes (`probe` -> `scaffold` -> `promote`) effortless and prepare `feature/reference-recipes-and-pipeline` PR to `main`
+- Verify: `ruff check` and `scripts/check`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 37 pre-existing uncommitted files left untouched in working tree; PR merge reserved for user
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-27 20:34 | Antigravity | Add GraphQL `operationName` matcher and click/type action recording
 - Changed: `src/api_everything/recipe/schema.py`, `src/api_everything/{engine,record,record_session,cli}.py`, `docs/RECIPES.md`, `tests/test_record.py`
 - Why: match `/graphql` endpoints by `operationName` and capture clicks/typing into `actions` during `record`

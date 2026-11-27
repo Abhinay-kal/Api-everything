@@ -1,0 +1,35 @@
+name: Recipe Request
+description: Request a new site or endpoint recipe (great for good first issues!)
+title: "[Recipe]: "
+labels: ["good first issue", "recipe"]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Website / Target URL
+      description: Public page URL that loads JSON data in the browser.
+      placeholder: "https://example.com/search?q=test"
+    validations:
+      required: true
+  - type: input
+    id: recipe_name
+    attributes:
+      label: Suggested recipe name
+      description: Lowercase `<site>.<endpoint>` format.
+      placeholder: "example.search"
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What JSON data should it return?
+      description: Briefly describe the fields or list you want captured (no auth/CAPTCHA bypass).
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-flight
+      options:
+        - label: The site does not require bypassing a CAPTCHA or bot-detection gate.
+          required: true

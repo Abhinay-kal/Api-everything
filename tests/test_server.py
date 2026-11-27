@@ -370,7 +370,11 @@ async def test_a_recipe_definition_is_returned_and_unknown_is_404():
     client, _, _ = build()
     one = await client.get("/v1/recipes/shop.search")
     assert one.status_code == 200 and one.json()["name"] == "shop.search"
-    assert one.json()["matcher"] == {"url_regex": "/api", "accept_status": None}
+    assert one.json()["matcher"] == {
+        "url_regex": "/api",
+        "accept_status": None,
+        "graphql_operation": None,
+    }
     assert (await client.get("/v1/recipes/no.such")).status_code == 404
 
 

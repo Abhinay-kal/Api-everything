@@ -312,6 +312,7 @@ reason to pick `chromium`: it has not been measured against Chrome on a quiet ma
 
 ## Development
 
+Want to add a recipe in 2 minutes or contribute code? See [CONTRIBUTING.md](CONTRIBUTING.md).
 Working with an AI coding agent (Antigravity, Claude Code, ...)? Point it at [AGENTS.md](AGENTS.md)
 first, and use `scripts/check` to verify a change (lint + fast tests in about 15 seconds;
 `scripts/check full` for everything).
