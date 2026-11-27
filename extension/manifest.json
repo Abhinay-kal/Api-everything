@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Api-everything 1-Click Recipe Recorder",
+  "version": "0.6.0",
+  "description": "Capture XHR/fetch JSON endpoints from your active tab (URL/status metadata only) and scaffold an Api-everything recipe.",
+  "permissions": ["activeTab", "webRequest", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Api-everything Recorder"
+  }
+}

@@ -1,3 +1,11 @@
+## 2026-11-27 22:26 | Antigravity | Add benchmarks, MCP registry manifests, doctor CLI, MV3 extension, and TS client
+- Changed: `README.md`, `bench/{README.md,benchmark.py}`, `server.json`, `smithery.yaml`, `src/api_everything/{doctor,cli}.py`, `tests/test_doctor.py`, `extension/` (5 files), `examples/ts_quickstart.ts`
+- Why: publish real latency numbers, enable MCP Registry/Smithery discovery, add `doctor` diagnostics, 1-click Chrome MV3 recorder, and TS quickstart
+- Verify: `scripts/check` passed (493 passed); `api-everything doctor` passed; `mock_site` benchmark + cold/warm/`cache_ttl` measured
+- Undo: `agit` commit revert on `feature/growth-pack`
+- Risks/unknown: benchmark machine was 26.5% busy (`machine_quiet: false`); MV3 extension not manually loaded in Chrome UI yet
+- Git: branch feature/growth-pack, PR #16
+
 ## 2026-11-27 22:10 | Antigravity | Add README badges/hero, hot-reload (`--watch`), Probe UI, Python Client + examples, and WS/SSE transport
 - Changed: `README.md`, `src/api_everything/{__init__,client,reloader,server,cli,ui,engine}.py`, `src/api_everything/recipe/schema.py`, `docs/RECIPES.md`, `examples/` (6 files), `tests/test_{reloader,client,transport,server}.py`
 - Why: polish landing page conversion, enable zero-restart recipe updates, visual probing in `--ui`, 3-line Python SDK + editor examples, and WebSocket/SSE capture

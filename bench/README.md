@@ -72,6 +72,7 @@ flag used the older, lagging rule; they were not quiet by either measure.)
 | 2026-11-15, `3acc816`, warm leases 4 (`--run-anyway`) | 400 runs at 20; 600 at 100 | **90% busy** before; load 37 to 116 | p50 18.0 s, p99 43.8 s, 97.0% success (7 `deadline_exceeded`, 3 `queue_timeout`, 2 `action_failed`); 559 of 600 overload requests got 429; accepted p99 32 s; a 429 p99 7.4 s |
 | same, warm leases 0 | same | **43% busy** before; load 26 to 51 | p50 14.2 s, p99 21.0 s, 100% success; 555 of 600 got 429; accepted p99 28.5 s; a 429 p99 7.6 s |
 | soak, 180 s, 4 concurrent, 4 warm leases, recycle every 150 runs | 695 runs, 4 Chrome restarts | about 5 | 100% success; p50 948 ms, p99 2597 ms; memory (daemon + Chrome) swung 530 MB to 1617 MB, last third 1.01x the first third, slope +38.6 MB/min |
+| 2026-11-27, `06f6b03`, Chrome 158 (`--run-anyway`) | 40 runs at 20 concurrent; 60 at 100 | **26.5% busy** before; load 4.36 to 6.17 | 100% success (3.1 runs/s), p50 6005.5 ms, p99 7073.7 ms; 30 of 60 overload got 429 (`p99 226.3 ms`); single-caller cold 1100.5 ms, warm p50 529.8 ms, `cache_ttl` p50 0.82 ms |
 
 The last two rows are the most recent and the most pessimistic: with other apps keeping the CPU
 43% to 90% busy, throughput fell to 1.0 to 1.4 runs a second and the median to 14 to 18 s, against

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Api-everything Recorder</title>
+  <style>
+    body {
+      margin: 0;
+      width: 400px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      background: #0f1117;
+      color: #e6eaf5;
+      padding: 14px;
+    }
+    h1 { font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; }
+    .muted { color: #8b93ab; font-size: 12px; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid #262b3d;
+      background: #161922;
+      color: #e6eaf5;
+      font-size: 12.5px;
+      margin-bottom: 8px;
+    }
+    .list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .hit {
+      border: 1px solid #262b3d;
+      background: #161922;
+      border-radius: 7px;
+      padding: 8px;
+      cursor: pointer;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+    .hit.active { border-color: #7aa2f7; background: #1d2130; }
+    .row { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      border: 1px solid #262b3d;
+      background: #1d2130;
+      color: #e6eaf5;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: #7aa2f7; border-color: #7aa2f7; color: #fff; }
+    #status { margin-top: 8px; font-size: 12px; color: #9ece6a; }
+  </style>
+</head>
+<body>
+  <h1><span>Api-everything Recorder</span><span class="muted" id="count">0 XHRs</span></h1>
+  <input id="daemonUrl" type="text" value="http://127.0.0.1:8750" placeholder="Daemon URL" />
+  <input id="recipeName" type="text" placeholder="Recipe name (e.g. site.endpoint)" />
+  <div class="list" id="hits"></div>
+  <div class="row">
+    <button class="primary" id="sendBtn">Send to Local Daemon</button>
+    <button id="copyBtn">Copy YAML</button>
+  </div>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

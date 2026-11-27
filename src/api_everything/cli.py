@@ -89,6 +89,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common(validate)
 
+    doctor = commands.add_parser(
+        "doctor",
+        help="diagnose browser, Playwright, port, config, and recipes",
+        description="Check Python, Playwright, Chrome/Chromium, port 8750, token config, and "
+        "loaded recipes, printing actionable fixes for any problems.",
+    )
+    doctor.add_argument("--json", action="store_true", dest="as_json", help="print JSON output")
+    _add_common(doctor)
+
     serve = commands.add_parser(
         "serve",
         help="run the daemon",
@@ -369,6 +378,17 @@ def _validate(args: argparse.Namespace) -> int:
         )
         print(f"  {name}{flags}  ({loaded.sources[name]})")
     return 0
+
+
+def _doctor_command(args: argparse.Namespace) -> int:
+    from api_everything.doctor import format_doctor_json, format_doctor_text, run_doctor
+
+    checks, code = run_doctor(args.config, recipes_dir=args.recipes_dir)
+    if args.as_json:
+        print(format_doctor_json(checks))
+    else:
+        print(format_doctor_text(checks))
+    return code
 
 
 def _port_in_use(host: str, port: int) -> bool:
@@ -819,6 +839,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handlers = {
         "validate": _validate,
+        "doctor": _doctor_command,
         "serve": _serve,
         "check": _check_command,
         "login": _login_command,
