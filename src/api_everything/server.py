@@ -36,6 +36,7 @@ from typing import Any
 
 import psutil
 from fastapi import FastAPI, Request
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from api_everything import __version__
@@ -44,6 +45,7 @@ from api_everything.config import Config
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
+from api_everything.openapi import enrich_openapi_schema
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.recipe.params import bind_params
@@ -292,7 +294,7 @@ def create_app(
         body["uptime_seconds"] = round(time.monotonic() - started_at)
         return body
 
-    @app.api_route("/v1/run/{name}", methods=["GET", "POST"])
+    @app.api_route("/v1/run/{name}", methods=["GET", "POST"], include_in_schema=False)
     async def run(name: str, request: Request):
         recipe = recipes.recipes.get(name)
         if recipe is None:
@@ -365,5 +367,20 @@ def create_app(
             params=params,
         )
         return response
+
+    if docs:
+
+        def custom_openapi() -> dict[str, Any]:
+            if app.openapi_schema is not None:
+                return app.openapi_schema
+            schema = get_openapi(
+                title=app.title,
+                version=app.version,
+                routes=app.routes,
+            )
+            app.openapi_schema = enrich_openapi_schema(schema, recipes.recipes.values())
+            return app.openapi_schema
+
+        app.openapi = custom_openapi  # type: ignore[method-assign]
 
     return app

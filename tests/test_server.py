@@ -276,7 +276,11 @@ async def test_api_docs_are_exposed_when_opted_in():
     client, _, _ = build(docs=True)
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert (await client.get(path)).status_code == 200
-    assert (await client.get("/openapi.json")).json()["info"]["title"] == "Api-everything"
+    spec = (await client.get("/openapi.json")).json()
+    assert spec["info"]["title"] == "Api-everything"
+    assert "/v1/run/{name}" not in spec["paths"]
+    assert "/v1/run/shop.search" in spec["paths"]
+    assert "RunMeta" in spec["components"]["schemas"]
 
 
 async def test_no_ui_is_exposed_by_default():

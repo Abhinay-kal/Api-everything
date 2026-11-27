@@ -89,7 +89,7 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
-`GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Settings live in an optional
+`GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Pass `--docs` to `serve` to expose per-recipe typed `/openapi.json` (ready for `openapi-typescript` or Python client generators) and `/docs`. Settings live in an optional
 `api-everything.yaml` (see `api-everything.example.yaml`).
 
 ### Web Playground (`--ui`)

@@ -1,3 +1,11 @@
+## 2026-11-27 20:30 | Antigravity | Generate typed per-recipe OpenAPI schemas under `--docs`
+- Changed: `src/api_everything/openapi.py` (new), `src/api_everything/server.py`, `tests/test_openapi.py` (new), `tests/test_server.py`, `README.md`
+- Why: expose each recipe's parameter schemas and inferred response shape at `/openapi.json` for client generation
+- Verify: `ruff check` clean; `pytest tests/test_openapi.py tests/test_server.py tests/test_docs.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: response `data` schema is inferred from `extract` / `check.expect`, so unasserted fields remain open (`additionalProperties: true`)
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-27 20:26 | Antigravity | Add per-recipe in-memory TTL response caching (`cache_ttl`)
 - Changed: `src/api_everything/cache.py` (new), `src/api_everything/recipe/schema.py`, `src/api_everything/server.py`, `docs/RECIPES.md`, `tests/test_cache.py` (new), `tests/test_server.py`
 - Why: serve repeated `/v1/run/{recipe}` calls in <5 ms when `cache_ttl` > 0 and protect upstream rate limits
