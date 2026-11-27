@@ -1,3 +1,11 @@
+## 2026-11-27 22:05 | Antigravity | Bump version to 0.6.0 and merge PR #15
+- Changed: `src/api_everything/__init__.py` (`0.6.0`)
+- Why: release `--ui` Web Playground, `cache_ttl`, typed OpenAPI, GraphQL `operationName` matcher, and click/type recording to PyPI & GHCR
+- Verify: `ruff check` + `scripts/check` + `uv build` + `uvx --from dist/api_everything-0.6.0-py3-none-any.whl api-everything --version`
+- Undo: `git revert` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: PyPI upload needs fresh API token; GHCR push needs `write:packages` scope or Actions billing enabled
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
 ## 2026-11-27 21:40 | Antigravity | Add CONTRIBUTING.md, recipe-request issue template, and publish PR
 - Changed: `CONTRIBUTING.md` (new), `.github/ISSUE_TEMPLATE/recipe-request.yml` (new), `README.md`
 - Why: make contributing new recipes (`probe` -> `scaffold` -> `promote`) effortless and prepare `feature/reference-recipes-and-pipeline` PR to `main`
