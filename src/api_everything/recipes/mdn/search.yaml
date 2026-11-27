@@ -1,0 +1,24 @@
+# Draft recipe for mdn.search (status: experimental until promoted).
+# Verify and promote: api-everything promote mdn.search
+schema_version: 1
+name: mdn.search
+recipe_version: '1'
+status: stable
+description: Mozilla Developer Network documentation search JSON.
+session: none
+url: https://developer.mozilla.org/api/v1/search?q={{q}}
+matcher:
+  url_regex: developer\.mozilla\.org/api/v1/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.documents
+    non_empty: true
+    type: list
+  params:
+    q: fetch
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for mdn.search.

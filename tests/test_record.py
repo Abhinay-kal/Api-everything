@@ -273,3 +273,43 @@ def test_the_file_header_does_not_claim_more_than_it_can():
     head = render_yaml(doc).split("schema_version")[0]
     assert "No response values, headers or cookies are stored" in head
     assert "can themselves contain data" in head and "before sharing" in head
+
+
+def test_extract_graphql_operations_from_post_and_query():
+    from api_everything.record import extract_graphql_operations
+
+    assert extract_graphql_operations(
+        "https://x.io/graphql", '{"operationName":"SearchItems","variables":{}}'
+    ) == ["SearchItems"]
+    assert extract_graphql_operations(
+        "https://x.io/graphql",
+        b'[{"operationName":"OpA"},{"operationName":"OpB"}]',
+    ) == ["OpA", "OpB"]
+    assert extract_graphql_operations(
+        "https://x.io/graphql?operationName=GetUser", None
+    ) == ["GetUser"]
+    assert extract_graphql_operations("https://x.io/graphql", "not-json") == []
+
+
+def test_coalesce_actions_and_build_recipe_with_actions_and_graphql():
+    from api_everything.record import coalesce_actions
+
+    raw = [
+        {"action": "click", "selector": "#tab"},
+        {"action": "click", "selector": "#tab"},
+        {"action": "click", "selector": "input[name=\"q\"]"},
+        {"action": "type", "selector": "input[name=\"q\"]", "text": "p"},
+        {"action": "type", "selector": "input[name=\"q\"]", "text": "playwright"},
+    ]
+    actions = coalesce_actions(raw)
+    assert actions == [
+        {"action": "click", "selector": "#tab"},
+        {"action": "type", "selector": "input[name=\"q\"]", "text": "playwright"},
+    ]
+
+    c = Candidate("https://x.io/graphql", 200, 50, "dict", {"data": {"items": [1]}},
+                  graphql_operation="SearchItems")
+    recipe, doc = build_recipe("https://x.io/", c, actions=actions)
+    assert recipe.matcher.graphql_operation == "SearchItems"
+    assert len(recipe.actions) == 2
+    assert doc["matcher"]["graphql_operation"] == "SearchItems"

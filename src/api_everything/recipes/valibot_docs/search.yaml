@@ -1,0 +1,32 @@
+schema_version: 1
+name: valibot_docs.search
+recipe_version: '1'
+status: stable
+description: Search Valibot Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Valibot Docs.
+url: https://valibot.dev/guides/introduction/
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button[aria-label*='Search' i]:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[type='search']:visible
+  text: '{{q}}'
+matcher:
+  url_regex: b90t8f2pfg\-dsn\.algolia\.net/1/indexes/valibot/query(\?|$)
+collect: first
+check:
+  params:
+    q: object
+  expect:
+  - path: $.hits
+    non_empty: true
+    type: list

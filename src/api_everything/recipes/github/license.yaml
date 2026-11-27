@@ -1,0 +1,23 @@
+schema_version: 1
+name: github.license
+recipe_version: '1'
+status: stable
+description: Fetch full SPDX text and permissions for an open-source license via GitHub
+  API.
+session: none
+url: https://api.github.com/licenses/{{license}}
+matcher:
+  url_regex: api\.github\.com/licenses/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    license: mit
+  expect:
+  - path: $.spdx_id
+    non_empty: true
+    type: string
+params:
+  license:
+    type: string
+    max_length: 50
+    description: SPDX license key (e.g. mit, apache-2.0).

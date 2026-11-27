@@ -1,0 +1,17 @@
+# Draft recipe for peps.list (status: experimental until promoted).
+# Verify and promote: api-everything promote peps.list
+schema_version: 1
+name: peps.list
+recipe_version: '1'
+status: stable
+description: Complete machine-readable index of Python Enhancement Proposals.
+session: none
+url: https://peps.python.org/api/peps.json
+matcher:
+  url_regex: peps\.python\.org/api/peps\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object

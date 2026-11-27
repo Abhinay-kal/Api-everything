@@ -1,0 +1,32 @@
+schema_version: 1
+name: neon_docs.search
+recipe_version: '1'
+status: stable
+description: Search Neon Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Neon Docs.
+url: https://neon.tech/docs/introduction
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button[aria-label='Search']:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[placeholder*='Search' i]:visible
+  text: '{{q}}'
+matcher:
+  url_regex: neon\.com/api/search(\?|$)
+collect: first
+check:
+  params:
+    q: branch
+  expect:
+  - path: $.hits
+    non_empty: true
+    type: list

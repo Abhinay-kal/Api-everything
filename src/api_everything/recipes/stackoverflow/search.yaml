@@ -1,0 +1,27 @@
+# Draft recipe for stackoverflow.search (status: experimental until promoted).
+# Verify and promote: api-everything promote stackoverflow.search
+schema_version: 1
+name: stackoverflow.search
+recipe_version: '1'
+status: stable
+description: Stack Overflow Q&A search with scores, tags, and accepted answers.
+session: none
+url: https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=votes&q={{q}}&site=stackoverflow
+matcher:
+  url_regex: api\.stackexchange\.com/2\.3/search/advanced(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].title
+    non_empty: true
+    type: string
+  params:
+    q: playwright
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for stackoverflow.search.

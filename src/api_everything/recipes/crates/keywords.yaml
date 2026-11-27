@@ -1,0 +1,15 @@
+schema_version: 1
+name: crates.keywords
+recipe_version: '1'
+status: stable
+description: List popular Rust crate keywords via crates.io Ember XHR.
+session: none
+url: https://crates.io/keywords
+matcher:
+  url_regex: crates\.io/api/v1/keywords(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.keywords
+    non_empty: true
+    type: list

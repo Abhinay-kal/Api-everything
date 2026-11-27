@@ -1,0 +1,20 @@
+# Draft recipe for tc39.proposals (status: experimental until promoted).
+# Verify and promote: api-everything promote tc39.proposals
+schema_version: 1
+name: tc39.proposals
+recipe_version: '1'
+status: stable
+description: ECMAScript standardization proposals and stage tracking.
+session: none
+url: https://tc39.es/dataset/proposals.json
+matcher:
+  url_regex: tc39\.es/dataset/proposals\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string

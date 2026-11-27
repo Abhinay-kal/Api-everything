@@ -1,0 +1,18 @@
+schema_version: 1
+name: cncf_landscape.ui
+recipe_version: '1'
+status: stable
+description: CNCF Landscape SPA.
+session: none
+url: https://landscape.cncf.io/
+matcher:
+  url_regex: landscape\.cncf\.io/data/full\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].id
+    non_empty: true
+    type: string

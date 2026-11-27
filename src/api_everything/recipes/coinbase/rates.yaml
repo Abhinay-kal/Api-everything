@@ -1,0 +1,24 @@
+# Draft recipe for coinbase.rates (status: experimental until promoted).
+# Verify and promote: api-everything promote coinbase.rates
+schema_version: 1
+name: coinbase.rates
+recipe_version: '1'
+status: stable
+description: Fiat and crypto exchange rates JSON from Coinbase.
+session: none
+url: https://api.coinbase.com/v2/exchange-rates?currency={{currency}}
+matcher:
+  url_regex: api\.coinbase\.com/v2/exchange\-rates(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object
+  params:
+    currency: USD
+params:
+  currency:
+    type: string
+    max_length: 200
+    description: Parameter currency for coinbase.rates.

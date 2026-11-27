@@ -1,0 +1,22 @@
+schema_version: 1
+name: crates.downloads
+recipe_version: '1'
+status: stable
+description: Fetch daily download stats for a Rust crate on crates.io.
+session: none
+url: https://crates.io/api/v1/crates/{{crate}}/downloads
+matcher:
+  url_regex: crates\.io/api/v1/crates/[^/?#]+/downloads(\?|$)
+collect: first
+check:
+  params:
+    crate: tokio
+  expect:
+  - path: $.version_downloads
+    non_empty: true
+    type: list
+params:
+  crate:
+    type: string
+    max_length: 100
+    description: Crate name.

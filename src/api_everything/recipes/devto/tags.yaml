@@ -1,0 +1,18 @@
+schema_version: 1
+name: devto.tags
+recipe_version: '1'
+status: stable
+description: Fetch popular tags on DEV Community.
+session: none
+url: https://dev.to/api/tags?per_page=20
+matcher:
+  url_regex: dev\.to/api/tags(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string

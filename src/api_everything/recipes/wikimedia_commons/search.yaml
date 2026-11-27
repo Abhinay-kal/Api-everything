@@ -1,0 +1,25 @@
+# Search openly licensed media files (File namespace 6) on Wikimedia Commons.
+schema_version: 1
+name: wikimedia_commons.search
+recipe_version: '1'
+status: stable
+description: Openly licensed media and diagram file search JSON (File namespace 6).
+session: none
+url: https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={{q}}&srnamespace=6&format=json
+matcher:
+  url_regex: commons\.wikimedia\.org/w/api\.php(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.query.search
+    non_empty: true
+    type: list
+  - path: $.query.search[*].ns
+    type: integer
+  params:
+    q: architecture
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for wikimedia_commons.search.

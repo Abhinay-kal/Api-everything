@@ -1,0 +1,25 @@
+schema_version: 1
+name: wikipedia.search
+recipe_version: '1'
+status: stable
+description: Search English Wikipedia article titles via Wikimedia REST API.
+session: none
+url: https://en.wikipedia.org/w/rest.php/v1/search/title?q={{q}}&limit=10
+matcher:
+  url_regex: en\.wikipedia\.org/w/rest\.php/v1/search/title(\?|$)
+collect: first
+check:
+  params:
+    q: Python
+  expect:
+  - path: $.pages
+    non_empty: true
+    type: list
+  - path: $.pages[*].title
+    non_empty: true
+    type: string
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Search query.

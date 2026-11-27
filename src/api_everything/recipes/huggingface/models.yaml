@@ -1,0 +1,28 @@
+# Draft recipe for huggingface.models (status: experimental until promoted).
+# Verify and promote: api-everything promote huggingface.models
+schema_version: 1
+name: huggingface.models
+recipe_version: '1'
+status: stable
+description: Open-weight AI models, likes, and trending scores via Hugging Face public
+  JSON API.
+session: none
+url: https://huggingface.co/api/models?search={{q}}&limit=10
+matcher:
+  url_regex: huggingface\.co/api/models(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    non_empty: true
+    type: string
+  params:
+    q: llama
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for huggingface.models.

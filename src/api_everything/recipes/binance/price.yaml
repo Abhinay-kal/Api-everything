@@ -1,0 +1,24 @@
+# Draft recipe for binance.price (status: experimental until promoted).
+# Verify and promote: api-everything promote binance.price
+schema_version: 1
+name: binance.price
+recipe_version: '1'
+status: stable
+description: Spot crypto ticker price JSON from Binance.
+session: none
+url: https://api.binance.com/api/v3/ticker/price?symbol={{symbol}}
+matcher:
+  url_regex: api\.binance\.com/api/v3/ticker/price(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.symbol
+    non_empty: true
+    type: string
+  params:
+    symbol: BTCUSDT
+params:
+  symbol:
+    type: string
+    max_length: 200
+    description: Parameter symbol for binance.price.

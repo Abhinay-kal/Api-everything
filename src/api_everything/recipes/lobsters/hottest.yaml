@@ -1,0 +1,20 @@
+# Draft recipe for lobsters.hottest (status: experimental until promoted).
+# Verify and promote: api-everything promote lobsters.hottest
+schema_version: 1
+name: lobsters.hottest
+recipe_version: '1'
+status: stable
+description: Computing-focused link aggregator with tags, scores, and comment counts.
+session: none
+url: https://lobste.rs/hottest.json
+matcher:
+  url_regex: lobste\.rs/hottest\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].title
+    non_empty: true
+    type: string

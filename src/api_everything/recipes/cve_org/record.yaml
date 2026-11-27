@@ -1,0 +1,24 @@
+# Draft recipe for cve_org.record (status: experimental until promoted).
+# Verify and promote: api-everything promote cve_org.record
+schema_version: 1
+name: cve_org.record
+recipe_version: '1'
+status: stable
+description: Official CVE Record JSON 5.0 metadata from CVE.org.
+session: none
+url: https://cveawg.mitre.org/api/cve/{{cve}}
+matcher:
+  url_regex: cveawg\.mitre\.org/api/cve/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.dataType
+    non_empty: true
+    type: string
+  params:
+    cve: CVE-2024-3094
+params:
+  cve:
+    type: string
+    max_length: 200
+    description: Parameter cve for cve_org.record.

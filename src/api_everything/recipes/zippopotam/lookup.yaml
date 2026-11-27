@@ -1,0 +1,29 @@
+# Draft recipe for zippopotam.lookup (status: experimental until promoted).
+# Verify and promote: api-everything promote zippopotam.lookup
+schema_version: 1
+name: zippopotam.lookup
+recipe_version: '1'
+status: stable
+description: Postal/ZIP code to city, state, and lat/lon JSON.
+session: none
+url: https://api.zippopotam.us/{{country}}/{{code}}
+matcher:
+  url_regex: api\.zippopotam\.us/[^/?#]+/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.places
+    non_empty: true
+    type: list
+  params:
+    code: '94107'
+    country: us
+params:
+  code:
+    type: string
+    max_length: 200
+    description: Parameter code for zippopotam.lookup.
+  country:
+    type: string
+    max_length: 200
+    description: Parameter country for zippopotam.lookup.

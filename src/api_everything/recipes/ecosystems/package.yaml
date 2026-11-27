@@ -1,0 +1,25 @@
+# Ecosyste.ms package metadata (experimental: upstream returned HTTP 402 on live check).
+schema_version: 1
+name: ecosystems.package
+recipe_version: '1'
+status: experimental
+description: >-
+  EXPERIMENTAL: upstream returned HTTP 402 when checked. Aggregated cross-registry package
+  metadata and repo links.
+session: none
+url: https://packages.ecosyste.ms/api/v1/registries/npmjs.org/packages/{{pkg}}
+matcher:
+  url_regex: packages\.ecosyste\.ms/api/v1/registries/npmjs\.org/packages/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.normalized_licenses
+    non_empty: true
+    type: list
+  params:
+    pkg: vite
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for ecosystems.package.

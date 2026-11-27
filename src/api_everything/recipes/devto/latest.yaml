@@ -1,0 +1,18 @@
+schema_version: 1
+name: devto.latest
+recipe_version: '1'
+status: stable
+description: Fetch latest published developer articles from DEV Community.
+session: none
+url: https://dev.to/api/articles/latest?per_page=10
+matcher:
+  url_regex: dev\.to/api/articles/latest(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].title
+    non_empty: true
+    type: string

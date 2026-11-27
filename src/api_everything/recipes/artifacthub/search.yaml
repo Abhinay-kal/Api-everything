@@ -1,0 +1,24 @@
+# Draft recipe for artifacthub.search (status: experimental until promoted).
+# Verify and promote: api-everything promote artifacthub.search
+schema_version: 1
+name: artifacthub.search
+recipe_version: '1'
+status: stable
+description: Helm charts, Kubernetes operators, and OLM packages.
+session: none
+url: https://artifacthub.io/api/v1/packages/search?ts_query_web={{q}}&limit=10
+matcher:
+  url_regex: artifacthub\.io/api/v1/packages/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.packages
+    non_empty: true
+    type: list
+  params:
+    q: ingress
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for artifacthub.search.

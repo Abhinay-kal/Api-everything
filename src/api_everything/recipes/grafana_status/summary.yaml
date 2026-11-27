@@ -1,0 +1,17 @@
+# Draft recipe for grafana_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote grafana_status.summary
+schema_version: 1
+name: grafana_status.summary
+recipe_version: '1'
+status: stable
+description: Grafana Cloud operational status JSON.
+session: none
+url: https://status.grafana.com/api/v2/summary.json
+matcher:
+  url_regex: status\.grafana\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

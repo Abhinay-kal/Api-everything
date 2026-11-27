@@ -1,0 +1,15 @@
+schema_version: 1
+name: apis_guru.providers
+recipe_version: '1'
+status: stable
+description: List all public OpenAPI/Swagger providers indexed by APIs.guru.
+session: none
+url: https://api.apis.guru/v2/providers.json
+matcher:
+  url_regex: api\.apis\.guru/v2/providers\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list

@@ -1,0 +1,24 @@
+# Draft recipe for nvd.cves (status: experimental until promoted).
+# Verify and promote: api-everything promote nvd.cves
+schema_version: 1
+name: nvd.cves
+recipe_version: '1'
+status: stable
+description: Official NIST vulnerability feed with CVSS scores and CPEs.
+session: none
+url: https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch={{q}}&resultsPerPage=10
+matcher:
+  url_regex: services\.nvd\.nist\.gov/rest/json/cves/2\.0(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.vulnerabilities
+    non_empty: true
+    type: list
+  params:
+    q: openssl
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for nvd.cves.

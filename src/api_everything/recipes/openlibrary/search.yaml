@@ -1,0 +1,24 @@
+# Draft recipe for openlibrary.search (status: experimental until promoted).
+# Verify and promote: api-everything promote openlibrary.search
+schema_version: 1
+name: openlibrary.search
+recipe_version: '1'
+status: stable
+description: Open Library book search JSON.
+session: none
+url: https://openlibrary.org/search.json?q={{q}}&limit=10
+matcher:
+  url_regex: openlibrary\.org/search\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.docs
+    non_empty: true
+    type: list
+  params:
+    q: designing data intensive applications
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for openlibrary.search.

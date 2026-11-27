@@ -1,0 +1,27 @@
+# Draft recipe for openstreetmap.geocode (status: experimental until promoted).
+# Verify and promote: api-everything promote openstreetmap.geocode
+schema_version: 1
+name: openstreetmap.geocode
+recipe_version: '1'
+status: stable
+description: Open geocoding and reverse-geocoding coordinates JSON.
+session: none
+url: https://nominatim.openstreetmap.org/search?q={{q}}&format=json
+matcher:
+  url_regex: nominatim\.openstreetmap\.org/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string
+  params:
+    q: Bangalore
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for openstreetmap.geocode.

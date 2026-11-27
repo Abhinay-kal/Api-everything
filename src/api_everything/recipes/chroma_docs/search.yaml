@@ -1,0 +1,32 @@
+schema_version: 1
+name: chroma_docs.search
+recipe_version: '1'
+status: stable
+description: Search Chroma Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Chroma Docs.
+url: https://docs.trychroma.com/docs/overview/introduction
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button[aria-label*='Search' i]:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[placeholder*='Search' i]:visible
+  text: '{{q}}'
+matcher:
+  url_regex: leaves\.mintlify\.com/api/search/chroma\-8943dec5(\?|$)
+collect: first
+check:
+  params:
+    q: collection
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list

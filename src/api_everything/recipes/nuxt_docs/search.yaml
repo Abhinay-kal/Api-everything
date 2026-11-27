@@ -1,0 +1,32 @@
+schema_version: 1
+name: nuxt_docs.search
+recipe_version: '1'
+status: stable
+description: Search Nuxt Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Nuxt Docs.
+url: https://nuxt.com/docs/getting-started/introduction
+actions:
+- action: wait
+  ms: 1500
+- action: click
+  selector: button[aria-label*='Search' i]
+- action: wait
+  ms: 700
+- action: type
+  selector: input[placeholder*='Search' i]
+  text: '{{q}}'
+matcher:
+  url_regex: nuxt\.com/docs/4\.x/getting\-started/layers/_payload\.json(\?|$)
+collect: first
+check:
+  params:
+    q: middleware
+  expect:
+  - path: $
+    non_empty: true
+    type: list

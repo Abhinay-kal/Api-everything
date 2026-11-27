@@ -1,0 +1,17 @@
+# Draft recipe for echojs.latest (status: experimental until promoted).
+# Verify and promote: api-everything promote echojs.latest
+schema_version: 1
+name: echojs.latest
+recipe_version: '1'
+status: stable
+description: JavaScript and frontend engineering link feed JSON.
+session: none
+url: https://www.echojs.com/api/getnews/latest/0/20
+matcher:
+  url_regex: www\.echojs\.com/api/getnews/latest/0/20(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.news
+    non_empty: true
+    type: list

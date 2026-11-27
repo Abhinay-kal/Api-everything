@@ -1,0 +1,17 @@
+# Draft recipe for discord_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote discord_status.summary
+schema_version: 1
+name: discord_status.summary
+recipe_version: '1'
+status: stable
+description: Discord API and gateway operational status JSON.
+session: none
+url: https://discordstatus.com/api/v2/summary.json
+matcher:
+  url_regex: discordstatus\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

@@ -1,0 +1,25 @@
+schema_version: 1
+name: npm.package
+recipe_version: '1'
+status: stable
+description: Fetch latest version metadata for an npm package from registry.npmjs.org.
+session: none
+url: https://registry.npmjs.org/{{pkg}}/latest
+matcher:
+  url_regex: registry\.npmjs\.org/[^/?#]+/latest(\?|$)
+collect: first
+check:
+  params:
+    pkg: playwright
+  expect:
+  - path: $.name
+    non_empty: true
+    type: string
+  - path: $.version
+    non_empty: true
+    type: string
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: npm package name.

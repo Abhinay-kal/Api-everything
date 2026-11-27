@@ -41,9 +41,18 @@ def test_a_valid_recipe_loads_and_remembers_its_file(tmp_path):
 
 def test_the_bundled_recipes_are_valid_and_the_blocked_ones_are_labelled_experimental():
     loaded = load_recipes(bundled_recipes_dir())
-    assert {"mock.items", "reddit.search", "quora.answers"} <= set(loaded.recipes)
-    assert loaded.recipes["mock.items"].status == "stable"
-    # Both real sites blocked automated Chrome when last checked, so they must say so.
+    stable = {
+        "mock.items",
+        "hackernews.search",
+        "github.explore",
+        "wikipedia.summary",
+        "mastodon.explore",
+        "substack.search",
+    }
+    assert stable <= set(loaded.recipes)
+    for name in stable:
+        assert loaded.recipes[name].status == "stable"
+    # Both blocked sites must stay labelled experimental.
     for name in ("reddit.search", "quora.answers"):
         assert loaded.recipes[name].status == "experimental"
     assert loaded.recipes["quora.answers"].profile_name == "quora"

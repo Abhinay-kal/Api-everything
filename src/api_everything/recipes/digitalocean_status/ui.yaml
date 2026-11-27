@@ -1,0 +1,15 @@
+schema_version: 1
+name: digitalocean_status.ui
+recipe_version: '1'
+status: stable
+description: DigitalOcean Status page XHR.
+session: none
+url: https://status.digitalocean.com/
+matcher:
+  url_regex: status\.digitalocean\.com/api/v2/status\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object

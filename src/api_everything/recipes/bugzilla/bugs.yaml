@@ -1,0 +1,24 @@
+# Draft recipe for bugzilla.bugs (status: experimental until promoted).
+# Verify and promote: api-everything promote bugzilla.bugs
+schema_version: 1
+name: bugzilla.bugs
+recipe_version: '1'
+status: stable
+description: Firefox and Gecko issue tracker REST JSON.
+session: none
+url: https://bugzilla.mozilla.org/rest/bug?quicksearch={{q}}&limit=10
+matcher:
+  url_regex: bugzilla\.mozilla\.org/rest/bug(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.bugs
+    non_empty: true
+    type: list
+  params:
+    q: webgpu
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for bugzilla.bugs.

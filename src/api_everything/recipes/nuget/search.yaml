@@ -1,0 +1,27 @@
+# Draft recipe for nuget.search (status: experimental until promoted).
+# Verify and promote: api-everything promote nuget.search
+schema_version: 1
+name: nuget.search
+recipe_version: '1'
+status: stable
+description: .NET NuGet package search and version listing.
+session: none
+url: https://azuresearch-usnc.nuget.org/query?q={{q}}
+matcher:
+  url_regex: azuresearch\-usnc\.nuget\.org/query(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list
+  - path: $.data[*].id
+    non_empty: true
+    type: string
+  params:
+    q: serilog
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for nuget.search.

@@ -1,0 +1,24 @@
+# Draft recipe for wordpress_themes.search (status: experimental until promoted).
+# Verify and promote: api-everything promote wordpress_themes.search
+schema_version: 1
+name: wordpress_themes.search
+recipe_version: '1'
+status: stable
+description: WordPress.org theme directory search JSON.
+session: none
+url: https://api.wordpress.org/themes/info/1.2/?action=query_themes&request[search]={{q}}&request[per_page]=10
+matcher:
+  url_regex: api\.wordpress\.org/themes/info/1\.2/(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.themes
+    non_empty: true
+    type: list
+  params:
+    q: minimal
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for wordpress_themes.search.

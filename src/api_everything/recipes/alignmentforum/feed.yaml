@@ -1,0 +1,15 @@
+schema_version: 1
+name: alignmentforum.feed
+recipe_version: '1'
+status: stable
+description: AI alignment research posts via Alignment Forum GraphQL XHR.
+session: none
+url: https://www.alignmentforum.org/
+matcher:
+  url_regex: www\.alignmentforum\.org/api/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list

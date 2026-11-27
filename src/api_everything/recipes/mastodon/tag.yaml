@@ -1,0 +1,23 @@
+schema_version: 1
+name: mastodon.tag
+recipe_version: '1'
+status: stable
+description: Fetch public Mastodon posts for a hashtag by capturing the timeline XHR
+  on mastodon.social.
+session: none
+url: https://mastodon.social/tags/{{tag}}
+matcher:
+  url_regex: mastodon\.social/api/v1/timelines/tag/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    tag: python
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+params:
+  tag:
+    type: string
+    pattern: '[A-Za-z0-9_]{1,50}'
+    description: 'Hashtag without #.'

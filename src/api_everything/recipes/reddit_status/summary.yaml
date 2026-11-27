@@ -1,0 +1,17 @@
+# Draft recipe for reddit_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote reddit_status.summary
+schema_version: 1
+name: reddit_status.summary
+recipe_version: '1'
+status: stable
+description: Reddit platform operational status JSON.
+session: none
+url: https://www.redditstatus.com/api/v2/summary.json
+matcher:
+  url_regex: www\.redditstatus\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

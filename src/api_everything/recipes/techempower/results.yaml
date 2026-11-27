@@ -1,0 +1,15 @@
+schema_version: 1
+name: techempower.results
+recipe_version: '1'
+status: stable
+description: Fetch TechEmpower web framework benchmark Round 23 JSON results.
+session: none
+url: https://www.techempower.com/benchmarks/results/round23/ph.json
+matcher:
+  url_regex: techempower\.com/benchmarks/results/round23/ph\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.frameworks
+    non_empty: true
+    type: list

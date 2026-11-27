@@ -1,0 +1,30 @@
+schema_version: 1
+name: github.issues
+recipe_version: '1'
+status: stable
+description: Fetch recent open issues for a public GitHub repository.
+session: none
+url: https://api.github.com/repos/{{owner}}/{{repo}}/issues?state=open&per_page=10
+matcher:
+  url_regex: api\.github\.com/repos/[^/?#]+/[^/?#]+/issues(\?|$)
+collect: first
+check:
+  params:
+    owner: fastapi
+    repo: fastapi
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].title
+    non_empty: true
+    type: string
+params:
+  owner:
+    type: string
+    max_length: 100
+    description: Repository owner.
+  repo:
+    type: string
+    max_length: 100
+    description: Repository name.

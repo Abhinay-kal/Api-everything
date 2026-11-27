@@ -1,0 +1,20 @@
+# Draft recipe for hf_papers.daily (status: experimental until promoted).
+# Verify and promote: api-everything promote hf_papers.daily
+schema_version: 1
+name: hf_papers.daily
+recipe_version: '1'
+status: stable
+description: Daily trending AI/ML research papers via Hugging Face public JSON API.
+session: none
+url: https://huggingface.co/api/daily_papers
+matcher:
+  url_regex: huggingface\.co/api/daily_papers(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].title
+    non_empty: true
+    type: string

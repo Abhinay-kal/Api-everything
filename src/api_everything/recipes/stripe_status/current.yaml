@@ -1,0 +1,17 @@
+# Draft recipe for stripe_status.current (status: experimental until promoted).
+# Verify and promote: api-everything promote stripe_status.current
+schema_version: 1
+name: stripe_status.current
+recipe_version: '1'
+status: stable
+description: Stripe API and dashboard operational status JSON.
+session: none
+url: https://status.stripe.com/current
+matcher:
+  url_regex: status\.stripe\.com/current(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.largestatus
+    non_empty: true
+    type: string

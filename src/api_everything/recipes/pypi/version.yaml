@@ -1,0 +1,27 @@
+schema_version: 1
+name: pypi.version
+recipe_version: '1'
+status: stable
+description: Fetch metadata for a specific PyPI package version.
+session: none
+url: https://pypi.org/pypi/{{pkg}}/{{version}}/json
+matcher:
+  url_regex: pypi\.org/pypi/[^/?#]+/[^/?#]+/json(\?|$)
+collect: first
+check:
+  params:
+    pkg: fastapi
+    version: 0.115.0
+  expect:
+  - path: $.info.name
+    non_empty: true
+    type: string
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: PyPI package name.
+  version:
+    type: string
+    max_length: 50
+    description: Package version.

@@ -1,0 +1,24 @@
+# Draft recipe for shodan_internetdb.host (status: experimental until promoted).
+# Verify and promote: api-everything promote shodan_internetdb.host
+schema_version: 1
+name: shodan_internetdb.host
+recipe_version: '1'
+status: stable
+description: Open ports, hostnames, and CVEs for an IP via Shodan InternetDB.
+session: none
+url: https://internetdb.shodan.io/{{ip}}
+matcher:
+  url_regex: internetdb\.shodan\.io/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.cpes
+    non_empty: true
+    type: list
+  params:
+    ip: 1.1.1.1
+params:
+  ip:
+    type: string
+    max_length: 200
+    description: Parameter ip for shodan_internetdb.host.

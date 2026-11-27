@@ -23,7 +23,9 @@ TOKEN = "s3cret-token"
 BASE = "http://127.0.0.1:8787"
 
 
-def recipe(name="shop.search", session="none", hook=None, params=None, eval_=False) -> Recipe:
+def recipe(
+    name="shop.search", session="none", hook=None, params=None, eval_=False, cache_ttl=0
+) -> Recipe:
     url = "https://example.com/s" + ("?q={{q}}" if params else "")
     data = {
         "schema_version": 1,
@@ -32,6 +34,7 @@ def recipe(name="shop.search", session="none", hook=None, params=None, eval_=Fal
         "session": session,
         "url": url,
         "matcher": {"url_regex": "/api"},
+        "cache_ttl": cache_ttl,
         "check": {"params": {"q": "x"} if params else {}, "expect": [{"path": "$.x"}]},
     }
     if params:
@@ -73,13 +76,13 @@ class StubPool:
         return {"lanes": {}, "runs": {"total": 0, "by_outcome": {}}, "latency_ms": {}}
 
 
-def build(recipes=None, *, token=None, hooks_dir=None, docs=False):
+def build(recipes=None, *, token=None, hooks_dir=None, docs=False, ui=False):
     loaded = LoadedRecipes()
     for r in recipes or [recipe()]:
         loaded.recipes[r.name] = r
     config = Config(token=SecretStr(token) if token else None, hooks_dir=hooks_dir)
     pool = StubPool()
-    app = create_app(config, loaded, pool=pool, docs=docs)
+    app = create_app(config, loaded, pool=pool, docs=docs, ui=ui)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
     return client, pool, app
 
@@ -273,7 +276,75 @@ async def test_api_docs_are_exposed_when_opted_in():
     client, _, _ = build(docs=True)
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert (await client.get(path)).status_code == 200
-    assert (await client.get("/openapi.json")).json()["info"]["title"] == "Api-everything"
+    spec = (await client.get("/openapi.json")).json()
+    assert spec["info"]["title"] == "Api-everything"
+    assert "/v1/run/{name}" not in spec["paths"]
+    assert "/v1/run/shop.search" in spec["paths"]
+    assert "RunMeta" in spec["components"]["schemas"]
+
+
+async def test_no_ui_is_exposed_by_default():
+    client, _, _ = build()
+    assert (await client.get("/ui")).status_code == 404
+
+
+async def test_ui_is_exposed_when_opted_in():
+    client, _, _ = build(ui=True)
+    res = await client.get("/ui")
+    assert res.status_code == 200
+    assert "text/html" in res.headers["content-type"]
+    assert "Api-everything Playground" in res.text
+
+
+async def test_ui_shell_accessible_with_token_while_api_stays_protected():
+    client, _, _ = build(token=TOKEN, ui=True)
+    assert (await client.get("/ui")).status_code == 200
+    assert (await client.get("/v1/recipes")).status_code == 401
+    assert (await client.get("/metrics")).status_code == 401
+    assert (await client.get("/v1/recipes", headers=AUTH)).status_code == 200
+
+
+async def test_recipe_cache_ttl_hits_and_bypasses():
+    r = recipe(params=True, cache_ttl=60)
+    client, pool, _ = build(recipes=[r])
+
+    first = await client.get("/v1/run/shop.search?q=hello")
+    assert first.status_code == 200
+    assert first.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 1
+
+    # Second call with same params hits cache without calling pool.run.
+    second = await client.get("/v1/run/shop.search?q=hello")
+    assert second.status_code == 200
+    assert second.json()["meta"]["cached"] is True
+    assert second.json()["data"] == first.json()["data"]
+    assert len(pool.calls) == 1
+
+    # Different params miss cache.
+    other = await client.get("/v1/run/shop.search?q=world")
+    assert other.status_code == 200
+    assert other.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 2
+
+    # Cache-Control: no-cache bypasses cache and runs pool again.
+    refreshed = await client.get(
+        "/v1/run/shop.search?q=hello", headers={"Cache-Control": "no-cache"}
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["meta"].get("cached") is None
+    assert len(pool.calls) == 3
+
+
+async def test_cache_does_not_bypass_profile_token_check():
+    r = recipe(session="profile:work", params=True, cache_ttl=60)
+    client, pool, _ = build(recipes=[r], token=TOKEN)
+    assert (await client.get("/v1/run/shop.search?q=hello")).status_code == 401
+    assert (await client.get("/v1/run/shop.search?q=hello", headers=AUTH)).status_code == 200
+    assert len(pool.calls) == 1
+    assert (await client.get("/v1/run/shop.search?q=hello", headers=AUTH)).json()["meta"][
+        "cached"
+    ] is True
+    assert len(pool.calls) == 1
 
 
 # --- recipes and stats ------------------------------------------------------------------
@@ -299,7 +370,11 @@ async def test_a_recipe_definition_is_returned_and_unknown_is_404():
     client, _, _ = build()
     one = await client.get("/v1/recipes/shop.search")
     assert one.status_code == 200 and one.json()["name"] == "shop.search"
-    assert one.json()["matcher"] == {"url_regex": "/api", "accept_status": None}
+    assert one.json()["matcher"] == {
+        "url_regex": "/api",
+        "accept_status": None,
+        "graphql_operation": None,
+    }
     assert (await client.get("/v1/recipes/no.such")).status_code == 404
 
 

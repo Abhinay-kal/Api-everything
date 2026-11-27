@@ -1,0 +1,17 @@
+# Draft recipe for luma.events (status: experimental until promoted).
+# Verify and promote: api-everything promote luma.events
+schema_version: 1
+name: luma.events
+recipe_version: '1'
+status: stable
+description: Developer meetups, hackathons, and AI events via XHR JSON.
+session: none
+url: https://lu.ma/tech
+matcher:
+  url_regex: api\.luma\.com/discover/category/get\-page(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.timeline_calendars
+    non_empty: true
+    type: list

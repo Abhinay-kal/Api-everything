@@ -8,17 +8,17 @@ Set Width 1000
 Set Height 520
 Set Padding 24
 Set Theme "TokyoNight"
-Set TypingSpeed 40ms
+Set TypingSpeed 35ms
 Set PlaybackSpeed 1.0
 
-Type "api-everything record https://news.ycombinator.com"
+Type 'uvx api-everything probe "https://hn.algolia.com/?q=playwright"'
 Enter
-Sleep 1.5s
+Sleep 2.5s
 
-Type "api-everything serve &"
+Type "uvx api-everything serve &"
 Enter
-Sleep 1.2s
+Sleep 1.8s
 
-Type "curl -s 'http://127.0.0.1:8750/v1/run/hn.search?q=fastapi' | jq ."
+Type "curl -s 'http://127.0.0.1:8750/v1/run/hackernews.search?q=playwright' | jq ."
 Enter
-Sleep 3.5s
+Sleep 4.5s

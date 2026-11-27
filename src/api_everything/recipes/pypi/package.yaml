@@ -1,0 +1,24 @@
+# Draft recipe for pypi.package (status: experimental until promoted).
+# Verify and promote: api-everything promote pypi.package
+schema_version: 1
+name: pypi.package
+recipe_version: '1'
+status: stable
+description: Python package releases, dependencies, and maintainer metadata.
+session: none
+url: https://pypi.org/pypi/{{pkg}}/json
+matcher:
+  url_regex: pypi\.org/pypi/[^/?#]+/json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.urls
+    non_empty: true
+    type: list
+  params:
+    pkg: fastapi
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for pypi.package.

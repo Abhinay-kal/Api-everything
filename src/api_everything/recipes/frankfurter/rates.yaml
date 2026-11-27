@@ -1,0 +1,24 @@
+# Draft recipe for frankfurter.rates (status: experimental until promoted).
+# Verify and promote: api-everything promote frankfurter.rates
+schema_version: 1
+name: frankfurter.rates
+recipe_version: '1'
+status: stable
+description: ECB foreign exchange rates JSON via Frankfurter.
+session: none
+url: https://api.frankfurter.app/latest?from={{base}}
+matcher:
+  url_regex: api\.frankfurter\.dev/v1/latest(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.base
+    non_empty: true
+    type: string
+  params:
+    base: USD
+params:
+  base:
+    type: string
+    max_length: 200
+    description: Parameter base for frankfurter.rates.

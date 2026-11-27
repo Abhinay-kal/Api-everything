@@ -1,0 +1,17 @@
+# Draft recipe for supabase_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote supabase_status.summary
+schema_version: 1
+name: supabase_status.summary
+recipe_version: '1'
+status: stable
+description: Supabase platform operational status JSON.
+session: none
+url: https://status.supabase.com/api/v2/summary.json
+matcher:
+  url_regex: status\.supabase\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

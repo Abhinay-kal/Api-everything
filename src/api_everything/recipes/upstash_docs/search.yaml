@@ -1,0 +1,32 @@
+schema_version: 1
+name: upstash_docs.search
+recipe_version: '1'
+status: stable
+description: Search Upstash Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Upstash Docs.
+url: https://upstash.com/docs/introduction
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button[aria-label*='Search' i]:visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[placeholder*='Search' i]:visible
+  text: '{{q}}'
+matcher:
+  url_regex: upstash\.com/docs/api/search(\?|$)
+collect: first
+check:
+  params:
+    q: redis
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list

@@ -1,0 +1,22 @@
+schema_version: 1
+name: npm.dist_tags
+recipe_version: '1'
+status: stable
+description: Fetch dist-tags (latest, next, etc.) for an npm package.
+session: none
+url: https://registry.npmjs.org/-/package/{{pkg}}/dist-tags
+matcher:
+  url_regex: registry\.npmjs\.org/\-/package/[^/?#]+/dist\-tags(\?|$)
+collect: first
+check:
+  params:
+    pkg: playwright
+  expect:
+  - path: $.latest
+    non_empty: true
+    type: string
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: npm package name.

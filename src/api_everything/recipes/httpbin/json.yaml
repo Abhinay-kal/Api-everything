@@ -1,0 +1,17 @@
+# Draft recipe for httpbin.json (status: experimental until promoted).
+# Verify and promote: api-everything promote httpbin.json
+schema_version: 1
+name: httpbin.json
+recipe_version: '1'
+status: stable
+description: Deterministic sample JSON fixture for HTTP client tests.
+session: none
+url: https://httpbin.org/json
+matcher:
+  url_regex: httpbin\.org/json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object

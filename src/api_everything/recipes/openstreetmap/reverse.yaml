@@ -1,0 +1,27 @@
+schema_version: 1
+name: openstreetmap.reverse
+recipe_version: '1'
+status: stable
+description: Reverse-geocode latitude/longitude coordinates to address JSON via Nominatim.
+session: none
+url: https://nominatim.openstreetmap.org/reverse?lat={{lat}}&lon={{lon}}&format=json
+matcher:
+  url_regex: nominatim\.openstreetmap\.org/reverse(\?|$)
+collect: first
+check:
+  params:
+    lat: '37.7749'
+    lon: '-122.4194'
+  expect:
+  - path: $.display_name
+    non_empty: true
+    type: string
+params:
+  lat:
+    type: string
+    max_length: 30
+    description: Latitude.
+  lon:
+    type: string
+    max_length: 30
+    description: Longitude.

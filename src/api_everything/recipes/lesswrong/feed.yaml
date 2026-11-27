@@ -1,0 +1,17 @@
+# Draft recipe for lesswrong.feed (status: experimental until promoted).
+# Verify and promote: api-everything promote lesswrong.feed
+schema_version: 1
+name: lesswrong.feed
+recipe_version: '1'
+status: stable
+description: Technical rationality and AI alignment essays via GraphQL XHR.
+session: none
+url: https://www.lesswrong.com/
+matcher:
+  url_regex: www\.lesswrong\.com/api/streamGraphql(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list

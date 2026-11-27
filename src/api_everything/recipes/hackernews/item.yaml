@@ -1,0 +1,21 @@
+schema_version: 1
+name: hackernews.item
+recipe_version: '1'
+status: stable
+description: Fetch a Hacker News story and comment tree by item ID via Algolia JSON.
+session: none
+url: https://hn.algolia.com/api/v1/items/{{id}}
+matcher:
+  url_regex: hn\.algolia\.com/api/v1/items/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    id: 41173335
+  expect:
+  - path: $.title
+    non_empty: true
+    type: string
+params:
+  id:
+    type: integer
+    description: Hacker News item ID.

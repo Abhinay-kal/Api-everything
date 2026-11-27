@@ -1,0 +1,26 @@
+# Homebrew formula metadata, bottles, dependencies, and install analytics.
+schema_version: 1
+name: homebrew.formula
+recipe_version: '1'
+status: stable
+description: Homebrew formula metadata, bottles, dependencies, and install analytics.
+session: none
+url: https://formulae.brew.sh/api/formula/{{formula}}.json
+matcher:
+  url_regex: formulae\.brew\.sh/api/formula/[^/?#]+\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.name
+    non_empty: true
+    type: string
+  - path: $.versions.stable
+    non_empty: true
+    type: string
+  params:
+    formula: ripgrep
+params:
+  formula:
+    type: string
+    max_length: 200
+    description: Parameter formula for homebrew.formula.

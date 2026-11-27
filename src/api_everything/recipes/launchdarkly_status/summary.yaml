@@ -1,0 +1,17 @@
+# Draft recipe for launchdarkly_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote launchdarkly_status.summary
+schema_version: 1
+name: launchdarkly_status.summary
+recipe_version: '1'
+status: stable
+description: LaunchDarkly feature management operational status JSON.
+session: none
+url: https://status.launchdarkly.com/api/v2/summary.json
+matcher:
+  url_regex: status\.launchdarkly\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

@@ -1,0 +1,32 @@
+schema_version: 1
+name: pinia_docs.search
+recipe_version: '1'
+status: stable
+description: Search Pinia Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for Pinia Docs.
+url: https://pinia.vuejs.org/introduction.html
+actions:
+- action: wait
+  ms: 1500
+- action: click
+  selector: button.DocSearch-Button
+- action: wait
+  ms: 700
+- action: type
+  selector: input.DocSearch-Input
+  text: '{{q}}'
+matcher:
+  url_regex: 69y3n7lhi2\-dsn\.algolia\.net/1/indexes/[^/]+/queries(\?|$)
+collect: first
+check:
+  params:
+    q: store
+  expect:
+  - path: $.results[0].hits
+    non_empty: true
+    type: list

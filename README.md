@@ -8,29 +8,39 @@ tokens the site needs.
 
 ![Api-everything terminal demo](docs/demo.gif)
 
-**Status: pre-alpha.** The core works end to end against the bundled local demo site: the
-daemon, the browser pool with backpressure, recipes, checks and logins. The two real-site
-reference recipes (Reddit and Quora) are **blocked by those sites for automated Chrome** and
-ship as experimental (see the table below). The latency targets have not been met or validly
-measured yet; see [bench/README.md](bench/README.md) for every run, honestly reported.
+**Status: alpha.** The core works end to end (the daemon, warm browser pool with backpressure,
+recipes, checks, logins, and the recipe-scaffolding pipeline), and **244 real-site recipes ship
+`stable` out of the box** (starting with the 5 flagship reference recipes below, plus 239 more from
+the [developer catalog](docs/CATALOG.md) including 70+ interactive DocSearch/SPA XHR recipes), each
+verified with 5 consecutive passing live checks. `reddit.search` and `quora.answers` remain
+`experimental` at the bottom of the recipe table because those sites return HTTP 403 to automated
+Chrome. The mock-site latency targets have not been validly measured on a quiet machine yet; see
+[bench/README.md](bench/README.md) for every run, honestly reported.
 
 - Design: [docs/PRD.md](docs/PRD.md)
+- Writing recipes: [docs/RECIPES.md](docs/RECIPES.md)
+- 100-site developer catalog: [docs/CATALOG.md](docs/CATALOG.md) ([catalog/sites.yaml](catalog/sites.yaml))
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - What is planned and when: [ROADMAP.md](ROADMAP.md)
 
 ## Try it
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome. No Chrome (a Linux
-server, say)? Run `uv run playwright install --only-shell chromium` once and set
+server, say)? Run `uvx --from api-everything playwright install --only-shell chromium` once and set
 `browser: chromium` in your config; see [Choosing a browser](#choosing-a-browser).
 
 ```bash
-uv sync
-uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799
-uv run api-everything serve                   # the daemon on 127.0.0.1:8750
+uvx api-everything serve                      # the daemon on 127.0.0.1:8750 (no clone needed)
 ```
 
 ```bash
+curl 'http://127.0.0.1:8750/v1/run/hackernews.search?q=playwright'
+```
+
+Or try the bundled token-gated local demo site (`127.0.0.1:8799`) from a local clone (`uv sync`):
+
+```bash
+uv run python -m api_everything.mock_site &   # a demo target on 127.0.0.1:8799
 curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
 ```
 
@@ -65,10 +75,13 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
-| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (pass `--docs` for interactive Swagger UI at `/docs`) |
+| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (`--ui` for Playground at `/ui`, `--docs` for Swagger UI at `/docs`) |
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
+| `api-everything probe TARGET` | Inspect live XHR/fetch JSON calls from a URL or catalog site ID |
+| `api-everything scaffold TARGET` | Generate a draft YAML recipe (with optional `--probe` auto-detection) |
+| `api-everything promote NAME` | Run N consecutive live checks (default 5) and promote to `stable` |
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
 | `api-everything mcp` | Let an AI agent call your recipes as tools over MCP (see below) |
 | `api-everything recipes pull\|diff\|apply\|remove` | Fetch shared recipes from git and apply the ones you approve |
@@ -76,8 +89,18 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 | `api-everything record URL` | Browse a page once and generate a verified recipe for one of its JSON responses |
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
-`GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Settings live in an optional
+`GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Pass `--docs` to `serve` to expose per-recipe typed `/openapi.json` (ready for `openapi-typescript` or Python client generators) and `/docs`. Settings live in an optional
 `api-everything.yaml` (see `api-everything.example.yaml`).
+
+### Web Playground (`--ui`)
+
+Start the daemon with `--ui` to browse all bundled recipes, test parameters with auto-generated forms, copy `curl` commands, and inspect `/metrics` health locally at `http://127.0.0.1:8750/ui` (off by default):
+
+```bash
+uvx api-everything serve --ui
+```
+
+![Api-everything Web Playground UI](docs/playground.png)
 
 ## Why Not X?
 
@@ -103,15 +126,23 @@ Modern web apps hydrate via internal JSON APIs, but traditional tools either par
 
 | Recipe | Status | Last checked | Result |
 |---|---|---|---|
+| `hackernews.search` | stable | 2026-11-25 | Passes 5/5 live checks (captures `hn.algolia.com` Algolia XHR JSON) |
+| `github.explore` | stable | 2026-11-25 | Passes 5/5 live checks (public `api.github.com/search/repositories` JSON) |
+| `wikipedia.summary` | stable | 2026-11-25 | Passes 5/5 live checks (Wikimedia REST summary JSON) |
+| `mastodon.explore` | stable | 2026-11-25 | Passes 5/5 live checks (captures `mastodon.social/explore` trends XHR JSON) |
+| `substack.search` | stable | 2026-11-25 | Passes 5/5 live checks (captures `substack.com/search` fetch JSON) |
 | `mock.items` | stable | 2026-11-15 | Passes (the local demo site) |
 | `reddit.search` | experimental | 2026-11-16 | HTTP 403 block page for automated Chrome: headless, with a visible window, and through an attached Chrome (fresh profile) |
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
-The agreed rule was: a reference recipe must pass its live check five times in a row, or ship
-labelled experimental with its status written down. Neither real site passed even once, so both
-are experimental. This project deliberately does not solve CAPTCHAs or evade bot detection, so it
-does not try to get past those checks. `check --all` skips experimental recipes unless you pass
-`--include-experimental`. To write a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md).
+The agreed rule is: a reference recipe must pass its live check five times in a row, or ship
+labelled experimental with its status written down. All five flagship recipes above (plus 239
+more `stable` developer recipes in [docs/CATALOG.md](docs/CATALOG.md)) passed five consecutive
+live checks; `reddit.search` and `quora.answers` did not pass and stay `experimental`. This project
+deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those
+blocks. `check --all` skips experimental recipes unless you pass `--include-experimental`. To write
+a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md), or use the
+[100-site catalog](docs/CATALOG.md) with `probe`, `scaffold`, and `promote`.
 
 ## Scheduling live checks
 
@@ -281,6 +312,7 @@ reason to pick `chromium`: it has not been measured against Chrome on a quiet ma
 
 ## Development
 
+Want to add a recipe in 2 minutes or contribute code? See [CONTRIBUTING.md](CONTRIBUTING.md).
 Working with an AI coding agent (Antigravity, Claude Code, ...)? Point it at [AGENTS.md](AGENTS.md)
 first, and use `scripts/check` to verify a change (lint + fast tests in about 15 seconds;
 `scripts/check full` for everything).

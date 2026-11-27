@@ -48,6 +48,8 @@ class Matcher(BaseModel):
     url_regex: str
     # Statuses that count as a match. None means "any 2xx".
     accept_status: list[int] | None = None
+    # Optional GraphQL operationName to match (checked in JSON POST body or query string).
+    graphql_operation: str | None = Field(default=None, min_length=1)
 
     @field_validator("url_regex")
     @classmethod
@@ -129,6 +131,8 @@ class Recipe(BaseModel):
     max_count: int = Field(default=20, ge=1, le=1000)
     # After the actions finish, how long the page must stay quiet before the run ends.
     settle_ms: int = Field(default=500, ge=0, le=5000)
+    # Optional in-memory response cache TTL in seconds (0 = disabled).
+    cache_ttl: int = Field(default=0, ge=0, le=86400)
     # If the page navigates to a URL matching this, and nothing matched, the run fails with
     # `login_required` (a logged-out session) instead of a vague timeout.
     logged_out_url_regex: str | None = None

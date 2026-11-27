@@ -1,0 +1,17 @@
+# Draft recipe for anthropic_status.summary (status: experimental until promoted).
+# Verify and promote: api-everything promote anthropic_status.summary
+schema_version: 1
+name: anthropic_status.summary
+recipe_version: '1'
+status: stable
+description: Anthropic API and Claude operational status JSON.
+session: none
+url: https://status.anthropic.com/api/v2/summary.json
+matcher:
+  url_regex: status\.claude\.com/api/v2/summary\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.components
+    non_empty: true
+    type: list

@@ -1,0 +1,24 @@
+# Draft recipe for go_proxy.latest (status: experimental until promoted).
+# Verify and promote: api-everything promote go_proxy.latest
+schema_version: 1
+name: go_proxy.latest
+recipe_version: '1'
+status: stable
+description: Latest version and timestamp for a Go module via proxy.golang.org.
+session: none
+url: https://proxy.golang.org/{{module}}/@latest
+matcher:
+  url_regex: proxy\.golang\.org/.+/@latest(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.Version
+    non_empty: true
+    type: string
+  params:
+    module: golang.org/x/sync
+params:
+  module:
+    type: string
+    max_length: 200
+    description: Parameter module for go_proxy.latest.

@@ -1,0 +1,22 @@
+schema_version: 1
+name: rubygems.gem
+recipe_version: '1'
+status: stable
+description: Fetch RubyGem metadata and download counts.
+session: none
+url: https://rubygems.org/api/v1/gems/{{gem}}.json
+matcher:
+  url_regex: rubygems\.org/api/v1/gems/[^/?#]+\.json(\?|$)
+collect: first
+check:
+  params:
+    gem: rails
+  expect:
+  - path: $.name
+    non_empty: true
+    type: string
+params:
+  gem:
+    type: string
+    max_length: 100
+    description: Gem name.

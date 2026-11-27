@@ -1,0 +1,24 @@
+# Draft recipe for debian_sources.search (status: experimental until promoted).
+# Verify and promote: api-everything promote debian_sources.search
+schema_version: 1
+name: debian_sources.search
+recipe_version: '1'
+status: stable
+description: Debian source package search JSON.
+session: none
+url: https://sources.debian.org/api/search/{{q}}/
+matcher:
+  url_regex: sources\.debian\.org/api/search/[^/?#]+/(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.query
+    non_empty: true
+    type: string
+  params:
+    q: curl
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for debian_sources.search.

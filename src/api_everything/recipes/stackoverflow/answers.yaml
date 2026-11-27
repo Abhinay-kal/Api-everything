@@ -1,0 +1,15 @@
+schema_version: 1
+name: stackoverflow.answers
+recipe_version: '1'
+status: stable
+description: Fetch top-voted Stack Overflow answers via Stack Exchange API.
+session: none
+url: https://api.stackexchange.com/2.3/answers?order=desc&sort=votes&site=stackoverflow&pagesize=10
+matcher:
+  url_regex: api\.stackexchange\.com/2\.3/answers(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list

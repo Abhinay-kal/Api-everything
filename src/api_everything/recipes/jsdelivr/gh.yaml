@@ -1,0 +1,27 @@
+schema_version: 1
+name: jsdelivr.gh
+recipe_version: '1'
+status: stable
+description: Fetch GitHub package versions from jsDelivr CDN API.
+session: none
+url: https://data.jsdelivr.com/v1/packages/gh/{{owner}}/{{repo}}
+matcher:
+  url_regex: data\.jsdelivr\.com/v1/packages/gh/[^/?#]+/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    owner: twbs
+    repo: bootstrap
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list
+params:
+  owner:
+    type: string
+    max_length: 100
+    description: GitHub owner.
+  repo:
+    type: string
+    max_length: 100
+    description: GitHub repo.

@@ -1,0 +1,24 @@
+# Draft recipe for npm_downloads.weekly (status: experimental until promoted).
+# Verify and promote: api-everything promote npm_downloads.weekly
+schema_version: 1
+name: npm_downloads.weekly
+recipe_version: '1'
+status: stable
+description: Weekly npm package download counts JSON.
+session: none
+url: https://api.npmjs.org/downloads/point/last-week/{{pkg}}
+matcher:
+  url_regex: api\.npmjs\.org/downloads/point/last\-week/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.start
+    non_empty: true
+    type: string
+  params:
+    pkg: playwright
+params:
+  pkg:
+    type: string
+    max_length: 200
+    description: Parameter pkg for npm_downloads.weekly.

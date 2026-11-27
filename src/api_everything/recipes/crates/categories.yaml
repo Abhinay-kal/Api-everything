@@ -1,0 +1,15 @@
+schema_version: 1
+name: crates.categories
+recipe_version: '1'
+status: stable
+description: List Rust crate categories via crates.io Ember XHR.
+session: none
+url: https://crates.io/categories
+matcher:
+  url_regex: crates\.io/api/v1/categories(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.categories
+    non_empty: true
+    type: list

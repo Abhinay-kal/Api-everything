@@ -1,0 +1,32 @@
+schema_version: 1
+name: swr_docs.search
+recipe_version: '1'
+status: stable
+description: Search SWR Docs via browser search modal XHR.
+session: none
+params:
+  q:
+    type: string
+    max_length: 150
+    description: Search query for SWR Docs.
+url: https://swr.vercel.app/docs/getting-started
+actions:
+- action: wait
+  ms: 1800
+- action: click
+  selector: button:has-text('Search'):visible
+- action: wait
+  ms: 800
+- action: type
+  selector: input[placeholder*='Search' i]:visible
+  text: '{{q}}'
+matcher:
+  url_regex: swr\.vercel\.app/api/search(\?|$)
+collect: first
+check:
+  params:
+    q: mutate
+  expect:
+  - path: $
+    non_empty: true
+    type: list

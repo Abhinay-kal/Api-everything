@@ -1,0 +1,24 @@
+# Draft recipe for ipwho.lookup (status: experimental until promoted).
+# Verify and promote: api-everything promote ipwho.lookup
+schema_version: 1
+name: ipwho.lookup
+recipe_version: '1'
+status: stable
+description: IP geolocation, ISP, and timezone metadata JSON.
+session: none
+url: https://ipwho.is/{{ip}}
+matcher:
+  url_regex: ipwho\.is/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.ip
+    non_empty: true
+    type: string
+  params:
+    ip: 8.8.8.8
+params:
+  ip:
+    type: string
+    max_length: 200
+    description: Parameter ip for ipwho.lookup.

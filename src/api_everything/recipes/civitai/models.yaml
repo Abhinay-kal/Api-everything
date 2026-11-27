@@ -1,0 +1,26 @@
+# Draft recipe for civitai.models (status: experimental until promoted).
+# Verify and promote: api-everything promote civitai.models
+schema_version: 1
+name: civitai.models
+recipe_version: '1'
+status: stable
+description: Diffusion models, LoRAs, and community checkpoints.
+session: none
+url: https://civitai.com/api/v1/models?query={{q}}&limit=10
+matcher:
+  url_regex: civitai\.com/api/v1/models(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].id
+    type: integer
+  params:
+    q: flux
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for civitai.models.

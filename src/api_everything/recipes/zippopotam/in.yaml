@@ -1,0 +1,22 @@
+schema_version: 1
+name: zippopotam.in
+recipe_version: '1'
+status: stable
+description: Lookup Indian PIN code postal metadata JSON via Zippopotam.us.
+session: none
+url: https://api.zippopotam.us/in/{{code}}
+matcher:
+  url_regex: api\.zippopotam\.us/in/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    code: '110001'
+  expect:
+  - path: $.places
+    non_empty: true
+    type: list
+params:
+  code:
+    type: string
+    max_length: 20
+    description: Indian 6-digit PIN code.

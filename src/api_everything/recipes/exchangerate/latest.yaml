@@ -1,0 +1,24 @@
+# Draft recipe for exchangerate.latest (status: experimental until promoted).
+# Verify and promote: api-everything promote exchangerate.latest
+schema_version: 1
+name: exchangerate.latest
+recipe_version: '1'
+status: stable
+description: Live currency exchange rates JSON by base currency.
+session: none
+url: https://open.er-api.com/v6/latest/{{base}}
+matcher:
+  url_regex: open\.er\-api\.com/v6/latest/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.result
+    non_empty: true
+    type: string
+  params:
+    base: USD
+params:
+  base:
+    type: string
+    max_length: 200
+    description: Parameter base for exchangerate.latest.

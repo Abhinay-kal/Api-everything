@@ -1,0 +1,26 @@
+# Draft recipe for gitlab.search (status: experimental until promoted).
+# Verify and promote: api-everything promote gitlab.search
+schema_version: 1
+name: gitlab.search
+recipe_version: '1'
+status: stable
+description: Public GitLab repositories, stars, and activity timestamps.
+session: none
+url: https://gitlab.com/api/v4/projects?visibility=public&order_by=star_count&search={{q}}
+matcher:
+  url_regex: gitlab\.com/api/v4/projects(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    type: integer
+  params:
+    q: runner
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for gitlab.search.

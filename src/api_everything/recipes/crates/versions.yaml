@@ -1,0 +1,22 @@
+schema_version: 1
+name: crates.versions
+recipe_version: '1'
+status: stable
+description: Fetch version history and download counts for a Rust crate on crates.io.
+session: none
+url: https://crates.io/crates/{{crate}}
+matcher:
+  url_regex: crates\.io/api/v1/crates/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    crate: tokio
+  expect:
+  - path: $.versions
+    non_empty: true
+    type: list
+params:
+  crate:
+    type: string
+    max_length: 100
+    description: Crate name.

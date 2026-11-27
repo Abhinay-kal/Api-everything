@@ -1,0 +1,17 @@
+# Draft recipe for slack_status.current (status: experimental until promoted).
+# Verify and promote: api-everything promote slack_status.current
+schema_version: 1
+name: slack_status.current
+recipe_version: '1'
+status: stable
+description: Slack workspace and API current operational status JSON.
+session: none
+url: https://status.slack.com/api/v2.0.0/current
+matcher:
+  url_regex: slack\-status\.com/api/v2\.0\.0/current(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.status
+    non_empty: true
+    type: string

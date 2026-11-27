@@ -1,0 +1,15 @@
+schema_version: 1
+name: httpbin.uuid
+recipe_version: '1'
+status: stable
+description: Generate a deterministic-format UUID4 JSON response via httpbin.
+session: none
+url: https://httpbin.org/uuid
+matcher:
+  url_regex: httpbin\.org/uuid(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.uuid
+    non_empty: true
+    type: string

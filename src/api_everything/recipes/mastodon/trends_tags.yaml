@@ -1,0 +1,18 @@
+schema_version: 1
+name: mastodon.trends_tags
+recipe_version: '1'
+status: stable
+description: Fetch trending hashtags on mastodon.social.
+session: none
+url: https://mastodon.social/api/v1/trends/tags
+matcher:
+  url_regex: mastodon\.social/api/v1/trends/tags(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].name
+    non_empty: true
+    type: string

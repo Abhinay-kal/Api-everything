@@ -1,0 +1,25 @@
+# Draft recipe for npm.search (status: experimental until promoted).
+# Verify and promote: api-everything promote npm.search
+schema_version: 1
+name: npm.search
+recipe_version: '1'
+status: stable
+description: JavaScript/TypeScript package search via registry.npmjs.org JSON (www.npmjs.com
+  blocks bots).
+session: none
+url: https://registry.npmjs.org/-/v1/search?text={{q}}&size=10
+matcher:
+  url_regex: registry\.npmjs\.org/\-/v1/search(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.objects
+    non_empty: true
+    type: list
+  params:
+    q: playwright
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for npm.search.

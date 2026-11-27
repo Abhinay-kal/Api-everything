@@ -1,0 +1,2769 @@
+schema_version: 1
+sites:
+- id: hackernews
+  name: Hacker News (Algolia)
+  category: news-community
+  url: https://hn.algolia.com/?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: hackernews.search
+  sample_params:
+    q: playwright
+  notes: Captures Algolia XHR JSON (hits, title, url, points, author).
+- id: github
+  name: GitHub
+  category: code-hosting
+  url: https://api.github.com/search/repositories?q=topic:{{topic}}&sort=stars&per_page=10
+  endpoint: explore
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: github.explore
+  sample_params:
+    topic: fastapi
+  notes: Top starred repositories by topic via GitHub public JSON search endpoint.
+- id: wikipedia
+  name: Wikipedia
+  category: docs-reference
+  url: https://en.wikipedia.org/api/rest_v1/page/summary/{{title}}
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wikipedia.summary
+  sample_params:
+    title: Amazon
+  notes: Structured Wikimedia REST page summary (title, description, extract, content_urls).
+- id: mastodon
+  name: Mastodon (mastodon.social)
+  category: news-community
+  url: https://mastodon.social/explore
+  endpoint: explore
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: mastodon.explore
+  sample_params: {}
+  notes: Captures trending public statuses XHR on mastodon.social/explore.
+- id: substack
+  name: Substack
+  category: news-community
+  url: https://substack.com/search/{{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: substack.search
+  sample_params:
+    q: ai
+  notes: Captures Substack search fetch JSON (posts, newsletters, profiles).
+- id: reddit
+  name: Reddit
+  category: news-community
+  url: https://www.reddit.com/r/{{subreddit}}/search.json?q={{q}}&restrict_sr=1&sort=relevance&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  recipe: reddit.search
+  sample_params:
+    subreddit: python
+    q: asyncio
+  notes: Returns HTTP 403 block page for automated Chrome; kept experimental.
+- id: quora
+  name: Quora
+  category: news-community
+  url: https://www.quora.com/{{slug}}
+  endpoint: answers
+  session: profile:quora
+  capture_mode: xhr
+  status: experimental
+  recipe: quora.answers
+  sample_params:
+    slug: How-do-I-learn-Python-as-a-beginner-with-zero-experience
+  notes: Blocked by Cloudflare verification (HTTP 403) without manual login; placeholder
+    matcher.
+- id: npm
+  name: npm Registry
+  category: package-registries
+  url: https://registry.npmjs.org/-/v1/search?text={{q}}&size=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: npm.search
+  sample_params:
+    q: playwright
+  notes: JavaScript/TypeScript package search via registry.npmjs.org JSON (www.npmjs.com
+    blocks bots).
+- id: pypi
+  name: PyPI
+  category: package-registries
+  url: https://pypi.org/pypi/{{pkg}}/json
+  endpoint: package
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pypi.package
+  sample_params:
+    pkg: fastapi
+  notes: Python package releases, dependencies, and maintainer metadata.
+- id: crates
+  name: crates.io
+  category: package-registries
+  url: https://crates.io/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: crates.search
+  sample_params:
+    q: tokio
+  notes: Rust crate search and download stats via Ember XHR calls.
+- id: rubygems
+  name: RubyGems
+  category: package-registries
+  url: https://rubygems.org/api/v1/search.json?query={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: rubygems.search
+  sample_params:
+    q: rails
+  notes: Ruby gem search, versions, and reverse dependency counts.
+- id: packagist
+  name: Packagist
+  category: package-registries
+  url: https://packagist.org/search.json?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: packagist.search
+  sample_params:
+    q: laravel
+  notes: PHP Composer package registry search JSON.
+- id: pubdev
+  name: pub.dev
+  category: package-registries
+  url: https://pub.dev/api/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pubdev.search
+  sample_params:
+    q: riverpod
+  notes: Dart and Flutter package search and pub points.
+- id: hexpm
+  name: Hex.pm
+  category: package-registries
+  url: https://hex.pm/api/packages?search={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hexpm.search
+  sample_params:
+    q: phoenix
+  notes: Elixir and Erlang package registry JSON.
+- id: nuget
+  name: NuGet
+  category: package-registries
+  url: https://azuresearch-usnc.nuget.org/query?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nuget.search
+  sample_params:
+    q: serilog
+  notes: .NET NuGet package search and version listing.
+- id: mavencentral
+  name: Maven Central
+  category: package-registries
+  url: https://search.maven.org/solrsearch/select?q={{q}}&rows=20&wt=json
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: jackson
+  notes: search.maven.org frequently exceeds 10s page timeout.
+- id: pkg_go_dev
+  name: Go Modules (deps.dev)
+  category: package-registries
+  url: https://api.deps.dev/v3/systems/go/packages/{{module}}
+  endpoint: package
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pkg_go_dev.package
+  sample_params:
+    module: github.com/gin-gonic/gin
+  notes: Go module versions, dependencies, and Scorecard metadata via deps.dev JSON.
+- id: homebrew
+  name: Homebrew Formulae
+  category: package-registries
+  url: https://formulae.brew.sh/api/formula/{{formula}}.json
+  endpoint: formula
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: homebrew.formula
+  sample_params:
+    formula: ripgrep
+  notes: Homebrew formula metadata, bottles, dependencies, and install analytics.
+- id: conda_forge
+  name: Anaconda / conda-forge
+  category: package-registries
+  url: https://api.anaconda.org/package/conda-forge/{{pkg}}
+  endpoint: package
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: conda_forge.package
+  sample_params:
+    pkg: click
+  notes: Conda-forge package metadata via Anaconda API (smaller packages stay under
+    5 MB).
+- id: jsr
+  name: JSR Registry
+  category: package-registries
+  url: https://api.jsr.io/packages?query={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: jsr.search
+  sample_params:
+    q: http
+  notes: Modern TypeScript/Deno/Node JSR package search JSON.
+- id: huggingface
+  name: Hugging Face
+  category: ai-ml
+  url: https://huggingface.co/api/models?search={{q}}&limit=10
+  endpoint: models
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: huggingface.models
+  sample_params:
+    q: llama
+  notes: Open-weight AI models, likes, and trending scores via Hugging Face public
+    JSON API.
+- id: arxiv
+  name: arXiv
+  category: ai-ml
+  url: https://export.arxiv.org/api/query?search_query=all:{{q}}&max_results=10
+  endpoint: search
+  session: none
+  capture_mode: unknown
+  status: experimental
+  sample_params:
+    q: llm
+  notes: export.arxiv.org returns Atom XML rather than JSON.
+- id: semanticscholar
+  name: Semantic Scholar
+  category: ai-ml
+  url: https://api.semanticscholar.org/graph/v1/paper/search?query={{q}}&limit=5
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: llm
+  notes: api.semanticscholar.org returned HTTP 429 rate-limit block.
+- id: openreview
+  name: OpenReview
+  category: ai-ml
+  url: https://api2.openreview.net/notes/search?query={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: diffusion
+  notes: api2.openreview.net search query endpoint returned HTTP 400.
+- id: hf_papers
+  name: Hugging Face Daily Papers
+  category: ai-ml
+  url: https://huggingface.co/api/daily_papers
+  endpoint: daily
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hf_papers.daily
+  sample_params: {}
+  notes: Daily trending AI/ML research papers via Hugging Face public JSON API.
+- id: ollama
+  name: Ollama Library
+  category: ai-ml
+  url: https://ollama.com/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: unknown
+  status: experimental
+  sample_params:
+    q: llama
+  notes: ollama.com/search is server-rendered HTML with no JSON XHR.
+- id: replicate
+  name: Replicate
+  category: ai-ml
+  url: https://replicate.com/explore
+  endpoint: explore
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: replicate.com/explore only emits Remix manifest JSON, not model list API.
+- id: civitai
+  name: Civitai
+  category: ai-ml
+  url: https://civitai.com/api/v1/models?query={{q}}&limit=10
+  endpoint: models
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: civitai.models
+  sample_params:
+    q: flux
+  notes: Diffusion models, LoRAs, and community checkpoints.
+- id: kaggle
+  name: Kaggle
+  category: ai-ml
+  url: https://www.kaggle.com/datasets?search={{q}}
+  endpoint: datasets
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params:
+    q: llm
+  notes: kaggle.com/datasets only emits feature-flag JSON on initial load.
+- id: openrouter
+  name: OpenRouter Models
+  category: ai-ml
+  url: https://openrouter.ai/api/v1/models
+  endpoint: models
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openrouter.models
+  sample_params: {}
+  notes: Live catalog of LLM pricing, context lengths, and provider routing.
+- id: lmarena
+  name: Chatbot Arena (LMArena)
+  category: ai-ml
+  url: https://lmarena.ai/leaderboard
+  endpoint: leaderboard
+  session: none
+  capture_mode: xhr
+  status: blocked
+  sample_params: {}
+  notes: lmarena.ai/leaderboard returned HTTP 403 block to automated Chrome.
+- id: wandb
+  name: Weights & Biases
+  category: ai-ml
+  url: https://wandb.ai/fully-connected
+  endpoint: feed
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: wandb.ai only emits cookie-consent JSON on initial load.
+- id: together
+  name: Together AI
+  category: ai-ml
+  url: https://www.together.ai/models
+  endpoint: models
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: together.ai/models only emits cookie-consent JSON on initial load.
+- id: smith_langchain
+  name: LangSmith Hub
+  category: ai-ml
+  url: https://smith.langchain.com/hub
+  endpoint: prompts
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: smith.langchain.com/hub only emits status summary JSON on initial load.
+- id: lobsters
+  name: Lobste.rs
+  category: news-community
+  url: https://lobste.rs/hottest.json
+  endpoint: hottest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: lobsters.hottest
+  sample_params: {}
+  notes: Computing-focused link aggregator with tags, scores, and comment counts.
+- id: devto
+  name: DEV Community
+  category: news-community
+  url: https://dev.to/api/articles?tag={{tag}}&per_page=10
+  endpoint: articles
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: devto.articles
+  sample_params:
+    tag: python
+  notes: Developer blog posts, reactions, reading time, and author metadata.
+- id: hashnode
+  name: Hashnode
+  category: news-community
+  url: https://hashnode.com/explore
+  endpoint: explore
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: hashnode.com/explore only emits changelog JSON on initial load.
+- id: medium
+  name: Medium
+  category: news-community
+  url: https://medium.com/tag/{{tag}}
+  endpoint: tag
+  session: none
+  capture_mode: xhr
+  status: blocked
+  sample_params:
+    tag: software-engineering
+  notes: Frequently behind Cloudflare challenge on automated Chrome.
+- id: stackoverflow
+  name: Stack Overflow
+  category: docs-reference
+  url: https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=votes&q={{q}}&site=stackoverflow
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: stackoverflow.search
+  sample_params:
+    q: playwright
+  notes: Stack Overflow Q&A search with scores, tags, and accepted answers.
+- id: stackexchange
+  name: Stack Exchange Sites
+  category: docs-reference
+  url: https://api.stackexchange.com/2.3/sites?pagesize=50
+  endpoint: sites
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: stackexchange.sites
+  sample_params: {}
+  notes: Directory of technical Q&A communities across Stack Exchange.
+- id: slashdot
+  name: Slashdot
+  category: news-community
+  url: https://slashdot.org/
+  endpoint: feed
+  session: none
+  capture_mode: unknown
+  status: experimental
+  sample_params: {}
+  notes: slashdot.org is server-rendered HTML with no content JSON XHR.
+- id: infoq
+  name: InfoQ
+  category: news-community
+  url: https://www.infoq.com/news/
+  endpoint: news
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: infoq.com/news is server-rendered HTML with no content JSON XHR.
+- id: producthunt
+  name: Product Hunt
+  category: news-community
+  url: https://www.producthunt.com/
+  endpoint: feed
+  session: none
+  capture_mode: xhr
+  status: blocked
+  sample_params: {}
+  notes: Often enforces Cloudflare protection on headless Chrome.
+- id: echojs
+  name: Echo JS
+  category: news-community
+  url: https://www.echojs.com/api/getnews/latest/0/20
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: echojs.latest
+  sample_params: {}
+  notes: JavaScript and frontend engineering link feed JSON.
+- id: dailydev
+  name: daily.dev
+  category: news-community
+  url: https://app.daily.dev/
+  endpoint: feed
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params: {}
+  notes: app.daily.dev only emits boot config JSON when logged out.
+- id: bluesky
+  name: Bluesky
+  category: news-community
+  url: https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=20
+  endpoint: trends
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params: {}
+  notes: public.api.bsky.app returned HTTP 403 to automated Chrome when probed.
+- id: lemmy
+  name: Lemmy (programming.dev)
+  category: news-community
+  url: https://programming.dev/api/v3/post/list?sort=Hot&limit=20
+  endpoint: hot
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: lemmy.hot
+  sample_params: {}
+  notes: Federated programming forum posts and discussion counts.
+- id: lesswrong
+  name: LessWrong
+  category: news-community
+  url: https://www.lesswrong.com/
+  endpoint: feed
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: lesswrong.feed
+  sample_params: {}
+  notes: Technical rationality and AI alignment essays via GraphQL XHR.
+- id: gitlab
+  name: GitLab
+  category: code-hosting
+  url: https://gitlab.com/api/v4/projects?visibility=public&order_by=star_count&search={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: gitlab.search
+  sample_params:
+    q: runner
+  notes: Public GitLab repositories, stars, and activity timestamps.
+- id: codeberg
+  name: Codeberg
+  category: code-hosting
+  url: https://codeberg.org/api/v1/repos/search?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: zig
+  notes: codeberg.org/api/v1/repos/search returned HTTP 429 rate-limit block when
+    probed.
+- id: sourcehut
+  name: SourceHut
+  category: code-hosting
+  url: https://sr.ht/projects
+  endpoint: projects
+  session: none
+  capture_mode: unknown
+  status: blocked
+  sample_params: {}
+  notes: sr.ht/projects returned HTTP 502 Bad Gateway when probed.
+- id: launchpad
+  name: Ubuntu Launchpad
+  category: code-hosting
+  url: https://api.launchpad.net/1.0/bugs?ws.op=searchTasks&search_text={{q}}
+  endpoint: bugs
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: systemd
+  notes: Returned HTTP 403 block when probed.
+- id: bugzilla
+  name: Mozilla Bugzilla
+  category: code-hosting
+  url: https://bugzilla.mozilla.org/rest/bug?quicksearch={{q}}&limit=10
+  endpoint: bugs
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: bugzilla.bugs
+  sample_params:
+    q: webgpu
+  notes: Firefox and Gecko issue tracker REST JSON.
+- id: chromium_bugs
+  name: Chromium Issue Tracker
+  category: code-hosting
+  url: https://issues.chromium.org/issues?q={{q}}
+  endpoint: issues
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params:
+    q: devtools
+  notes: issues.chromium.org only emits internal RPC metadata when probed.
+- id: deps_dev
+  name: Google deps.dev
+  category: code-hosting
+  url: https://api.deps.dev/v3/systems/npm/packages/{{pkg}}
+  endpoint: package
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: deps_dev.package
+  sample_params:
+    pkg: express
+  notes: npm package identity and available versions via Google deps.dev.
+- id: ecosystems
+  name: Ecosyste.ms
+  category: code-hosting
+  url: https://packages.ecosyste.ms/api/v1/registries/npmjs.org/packages/{{pkg}}
+  endpoint: package
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  recipe: ecosystems.package
+  sample_params:
+    pkg: vite
+  notes: Returned HTTP 402 (Payment Required) on live check --all; kept experimental.
+- id: libraries_io
+  name: Libraries.io
+  category: code-hosting
+  url: https://libraries.io/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: unknown
+  status: blocked
+  sample_params:
+    q: fastapi
+  notes: libraries.io/search returned HTTP 403 block to automated Chrome.
+- id: ossinsight
+  name: OSSInsight
+  category: code-hosting
+  url: https://ossinsight.io/
+  endpoint: trending
+  session: none
+  capture_mode: xhr
+  status: candidate
+  sample_params: {}
+  notes: OSSInsight live analytics service scheduled for deprecation (Dec 2026); kept
+    out of stable until a supported endpoint exists.
+- id: dockerhub
+  name: Docker Hub
+  category: cloud-devops
+  url: https://hub.docker.com/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: blocked
+  sample_params:
+    q: postgres
+  notes: hub.docker.com/search returned HTTP 403 block page to automated Chrome when
+    probed.
+- id: quay
+  name: Quay.io
+  category: cloud-devops
+  url: https://quay.io/api/v1/find/repositories?query={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: quay.search
+  sample_params:
+    q: prometheus
+  notes: Red Hat Quay container repository search JSON.
+- id: artifacthub
+  name: Artifact Hub
+  category: cloud-devops
+  url: https://artifacthub.io/api/v1/packages/search?ts_query_web={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: artifacthub.search
+  sample_params:
+    q: ingress
+  notes: Helm charts, Kubernetes operators, and OLM packages.
+- id: terraform_registry
+  name: Terraform Registry
+  category: cloud-devops
+  url: https://registry.terraform.io/v1/modules/search?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: terraform_registry.search
+  sample_params:
+    q: vpc
+  notes: Terraform modules and providers with download counts.
+- id: ansible_galaxy
+  name: Ansible Galaxy
+  category: cloud-devops
+  url: https://galaxy.ansible.com/api/v3/plugin/ansible/search/collection-versions/?keywords={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: docker
+  notes: galaxy.ansible.com/api/v3 search did not return JSON in browser load.
+- id: github_status
+  name: GitHub Status
+  category: cloud-devops
+  url: https://www.githubstatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: github_status.summary
+  sample_params: {}
+  notes: Live GitHub Actions, API, and Git operational status JSON.
+- id: cloudflare_status
+  name: Cloudflare Status
+  category: cloud-devops
+  url: https://www.cloudflarestatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cloudflare_status.summary
+  sample_params: {}
+  notes: Cloudflare edge/DNS/Workers operational status and incidents.
+- id: openai_status
+  name: OpenAI Status
+  category: cloud-devops
+  url: https://status.openai.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openai_status.summary
+  sample_params: {}
+  notes: OpenAI API, ChatGPT, and platform incident telemetry.
+- id: vercel_status
+  name: Vercel Status
+  category: cloud-devops
+  url: https://www.vercel-status.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: vercel_status.summary
+  sample_params: {}
+  notes: Vercel builds, edge network, and serverless incident feed.
+- id: npm_status
+  name: npm Status
+  category: cloud-devops
+  url: https://status.npmjs.org/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: npm_status.summary
+  sample_params: {}
+  notes: npm registry uptime and active incident status.
+- id: cncf_landscape
+  name: CNCF Landscape
+  category: cloud-devops
+  url: https://landscape.cncf.io/data/base.json
+  endpoint: projects
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cncf_landscape.projects
+  sample_params: {}
+  notes: CNCF Landscape categories, groups, and projects JSON.
+- id: caniuse
+  name: Can I Use
+  category: cloud-devops
+  url: https://caniuse.com/?search={{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: caniuse.search
+  sample_params:
+    q: popover
+  notes: Browser support matrix data for web platform APIs.
+- id: nvd
+  name: NIST NVD (CVE Database)
+  category: security-cve
+  url: https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch={{q}}&resultsPerPage=10
+  endpoint: cves
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nvd.cves
+  sample_params:
+    q: openssl
+  notes: Official NIST vulnerability feed with CVSS scores and CPEs.
+- id: osv
+  name: Google OSV
+  category: security-cve
+  url: https://api.osv.dev/v1/vulns/{{id}}
+  endpoint: vuln
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: osv.vuln
+  sample_params:
+    id: GHSA-73m2-3pwg-5fgc
+  notes: Open-source vulnerability record JSON from OSV.dev.
+- id: cisa_kev
+  name: CISA KEV Catalog
+  category: security-cve
+  url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+  endpoint: catalog
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cisa_kev.catalog
+  sample_params: {}
+  notes: CISA Known Exploited Vulnerabilities feed for security triage.
+- id: epss
+  name: FIRST EPSS Scores
+  category: security-cve
+  url: https://api.first.org/data/v1/epss?cve={{cve}}
+  endpoint: score
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: epss.score
+  sample_params:
+    cve: CVE-2024-3094
+  notes: Exploit Prediction Scoring System probability and percentile per CVE.
+- id: github_advisories
+  name: GitHub Security Advisories
+  category: security-cve
+  url: https://api.github.com/advisories?per_page=10
+  endpoint: list
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: github_advisories.list
+  sample_params: {}
+  notes: Reviewed CVE and GHSA advisories across package ecosystems.
+- id: cve_org
+  name: CVE.org
+  category: security-cve
+  url: https://cveawg.mitre.org/api/cve/{{cve}}
+  endpoint: record
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cve_org.record
+  sample_params:
+    cve: CVE-2024-3094
+  notes: Official CVE Record JSON 5.0 metadata from CVE.org.
+- id: crt_sh
+  name: crt.sh Certificate Transparency
+  category: security-cve
+  url: https://crt.sh/?q={{domain}}&output=json
+  endpoint: certs
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    domain: example.com
+  notes: crt.sh returned HTTP 502 Bad Gateway when probed.
+- id: urlhaus
+  name: abuse.ch URLhaus
+  category: security-cve
+  url: https://urlhaus-api.abuse.ch/v1/urls/recent/limit/20/
+  endpoint: recent
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: urlhaus-api.abuse.ch triggers browser file download instead of inline JSON
+    view.
+- id: mdn
+  name: MDN Web Docs
+  category: docs-reference
+  url: https://developer.mozilla.org/api/v1/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: mdn.search
+  sample_params:
+    q: fetch
+  notes: Mozilla Developer Network documentation search JSON.
+- id: wikidata
+  name: Wikidata
+  category: docs-reference
+  url: https://www.wikidata.org/w/api.php?action=wbsearchentities&search={{q}}&language=en&format=json
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wikidata.search
+  sample_params:
+    q: Python
+  notes: Knowledge graph entity IDs and structured descriptions.
+- id: wikimedia_commons
+  name: Wikimedia Commons
+  category: docs-reference
+  url: https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch={{q}}&srnamespace=6&format=json
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wikimedia_commons.search
+  sample_params:
+    q: architecture
+  notes: Openly licensed media and diagram file search JSON (File namespace 6).
+- id: ietf_datatracker
+  name: IETF Datatracker
+  category: docs-reference
+  url: https://datatracker.ietf.org/api/v1/doc/document/?format=json&limit=10
+  endpoint: docs
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params: {}
+  notes: Returned HTTP 403 block when probed.
+- id: w3c
+  name: W3C Specifications
+  category: docs-reference
+  url: https://api.w3.org/specifications?items=20
+  endpoint: specs
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: w3c.specs
+  sample_params: {}
+  notes: W3C web standards catalog and specification status.
+- id: peps
+  name: Python PEPs
+  category: docs-reference
+  url: https://peps.python.org/api/peps.json
+  endpoint: list
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: peps.list
+  sample_params: {}
+  notes: Complete machine-readable index of Python Enhancement Proposals.
+- id: tc39
+  name: TC39 Proposals
+  category: docs-reference
+  url: https://tc39.es/dataset/proposals.json
+  endpoint: proposals
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: tc39.proposals
+  sample_params: {}
+  notes: ECMAScript standardization proposals and stage tracking.
+- id: techempower
+  name: TechEmpower Benchmarks
+  category: docs-reference
+  url: https://www.techempower.com/benchmarks/results/round23/ph.json
+  endpoint: results
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: techempower.results
+  sample_params: {}
+  notes: TechEmpower web framework benchmark Round 23 JSON results.
+- id: db_engines
+  name: DB-Engines Ranking
+  category: docs-reference
+  url: https://db-engines.com/en/ranking
+  endpoint: ranking
+  session: none
+  capture_mode: unknown
+  status: experimental
+  sample_params: {}
+  notes: db-engines.com/en/ranking is server-rendered HTML with no JSON XHR.
+- id: apis_guru
+  name: APIs.guru Directory
+  category: apis-standards
+  url: https://api.apis.guru/v2/providers.json
+  endpoint: providers
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: apis_guru.providers
+  sample_params: {}
+  notes: OpenAPI/Swagger directory providers list (list.json exceeds 5 MB cap).
+- id: remoteok
+  name: RemoteOK
+  category: productivity-jobs
+  url: https://remoteok.com/api
+  endpoint: jobs
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: remoteok.jobs
+  sample_params: {}
+  notes: Remote software engineering job listings with tags and salary ranges.
+- id: himalayas
+  name: Himalayas
+  category: productivity-jobs
+  url: https://himalayas.app/jobs/api?limit=20
+  endpoint: jobs
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: himalayas.jobs
+  sample_params: {}
+  notes: Remote tech jobs with timezone, seniority, and compensation metadata.
+- id: arbeitnow
+  name: Arbeitnow
+  category: productivity-jobs
+  url: https://www.arbeitnow.com/api/job-board-api
+  endpoint: jobs
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: arbeitnow.jobs
+  sample_params: {}
+  notes: European and remote engineering job board JSON.
+- id: yc_companies
+  name: Y Combinator Companies
+  category: productivity-jobs
+  url: https://www.ycombinator.com/companies?q={{q}}
+  endpoint: directory
+  session: none
+  capture_mode: xhr
+  status: experimental
+  sample_params:
+    q: ai
+  notes: ycombinator.com/companies Algolia XHR did not fire within 30s in headless
+    check.
+- id: wellfound
+  name: Wellfound (AngelList)
+  category: productivity-jobs
+  url: https://wellfound.com/jobs
+  endpoint: jobs
+  session: profile:wellfound
+  capture_mode: xhr
+  status: blocked
+  sample_params: {}
+  notes: Protected by strict bot detection (DataDome); requires manual session.
+- id: luma
+  name: Lu.ma Tech Events
+  category: productivity-jobs
+  url: https://lu.ma/tech
+  endpoint: events
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: luma.events
+  sample_params: {}
+  notes: Developer meetups, hackathons, and AI events via XHR JSON.
+- id: openmeteo
+  name: Open-Meteo
+  category: data-science
+  url: https://api.open-meteo.com/v1/forecast?latitude=37.77&longitude=-122.41&current=temperature_2m
+  endpoint: forecast
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openmeteo.forecast
+  sample_params: {}
+  notes: Free weather forecast JSON for developer demos and pipelines.
+- id: openstreetmap
+  name: OpenStreetMap Nominatim
+  category: data-science
+  url: https://nominatim.openstreetmap.org/search?q={{q}}&format=json
+  endpoint: geocode
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openstreetmap.geocode
+  sample_params:
+    q: Bangalore
+  notes: Open geocoding and reverse-geocoding coordinates JSON.
+- id: worldbank
+  name: World Bank Open Data
+  category: data-science
+  url: https://api.worldbank.org/v2/country/IND/indicator/NY.GDP.MKTP.CD?format=json
+  endpoint: indicator
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: worldbank.indicator
+  sample_params: {}
+  notes: Macroeconomic time-series indicators across countries.
+- id: coingecko
+  name: CoinGecko
+  category: data-science
+  url: https://api.coingecko.com/api/v3/search/trending
+  endpoint: trending
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: coingecko.trending
+  sample_params: {}
+  notes: Trending crypto tokens, prices, and market cap ranks.
+- id: sec_edgar
+  name: SEC EDGAR
+  category: data-science
+  url: https://efts.sec.gov/LATEST/search-index?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: NVDA
+  notes: efts.sec.gov returned HTTP 403 (requires custom SEC User-Agent header).
+- id: crossref
+  name: Crossref
+  category: data-science
+  url: https://api.crossref.org/works?query={{q}}&rows=10
+  endpoint: works
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: crossref.works
+  sample_params:
+    q: reinforcement learning
+  notes: Scholarly DOI metadata, authors, publishers, and citation counts.
+- id: pypistats
+  name: PyPI Stats
+  category: package-registries
+  url: https://pypistats.org/api/packages/{{pkg}}/recent
+  endpoint: recent
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    pkg: fastapi
+  notes: pypistats.org returned HTTP 429 rate-limit block when probed.
+- id: npm_downloads
+  name: npm Downloads
+  category: package-registries
+  url: https://api.npmjs.org/downloads/point/last-week/{{pkg}}
+  endpoint: weekly
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: npm_downloads.weekly
+  sample_params:
+    pkg: playwright
+  notes: Weekly npm package download counts JSON.
+- id: arch_aur
+  name: Arch Linux AUR
+  category: package-registries
+  url: https://aur.archlinux.org/rpc/v5/search/{{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: neovim
+  notes: aur.archlinux.org/rpc/v5/search did not return inline JSON in browser load.
+- id: clojars
+  name: Clojars
+  category: package-registries
+  url: https://clojars.org/api/v1/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: ring
+  notes: clojars.org/api/v1/search triggers file download instead of inline JSON view.
+- id: metacpan
+  name: MetaCPAN
+  category: package-registries
+  url: https://fastapi.metacpan.org/v1/release/_search?q={{q}}&size=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: metacpan.search
+  sample_params:
+    q: Moose
+  notes: Perl CPAN release search JSON via MetaCPAN.
+- id: deno_land
+  name: Deno Apiland
+  category: package-registries
+  url: https://apiland.deno.dev/v2/modules?query={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    q: oak
+  notes: apiland.deno.dev failed DNS resolution (ERR_NAME_NOT_RESOLVED) when probed.
+- id: dns_google
+  name: Google DNS-over-HTTPS
+  category: cloud-devops
+  url: https://dns.google/resolve?name={{domain}}&type=A
+  endpoint: resolve
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: dns_google.resolve
+  sample_params:
+    domain: github.com
+  notes: DNS A-record resolution JSON via dns.google.
+- id: rdap
+  name: RDAP Domain Lookup
+  category: security-cve
+  url: https://rdap.org/domain/{{domain}}
+  endpoint: domain
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: rdap.domain
+  sample_params:
+    domain: github.com
+  notes: Domain registration RDAP JSON lookup.
+- id: shodan_internetdb
+  name: Shodan InternetDB
+  category: security-cve
+  url: https://internetdb.shodan.io/{{ip}}
+  endpoint: host
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: shodan_internetdb.host
+  sample_params:
+    ip: 1.1.1.1
+  notes: Open ports, hostnames, and CVEs for an IP via Shodan InternetDB.
+- id: ipapi
+  name: ipapi.co
+  category: cloud-devops
+  url: https://ipapi.co/{{ip}}/json/
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    ip: 8.8.8.8
+  notes: ipapi.co returned HTTP 403 block when probed.
+- id: openlibrary
+  name: Open Library
+  category: docs-reference
+  url: https://openlibrary.org/search.json?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openlibrary.search
+  sample_params:
+    q: designing data intensive applications
+  notes: Open Library book search JSON.
+- id: pubmed
+  name: PubMed E-utilities
+  category: data-science
+  url: https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={{q}}&retmode=json&retmax=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pubmed.search
+  sample_params:
+    q: transformer
+  notes: PubMed biomedical literature search JSON.
+- id: zenodo
+  name: Zenodo
+  category: data-science
+  url: https://zenodo.org/api/records?q={{q}}&size=10
+  endpoint: records
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zenodo.records
+  sample_params:
+    q: machine learning
+  notes: Open science datasets and publications JSON on Zenodo.
+- id: datadog_status
+  name: Datadog Status
+  category: cloud-devops
+  url: https://status.datadoghq.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params: {}
+  notes: status.datadoghq.com returned HTTP 403 block when probed.
+- id: anthropic_status
+  name: Anthropic Status
+  category: cloud-devops
+  url: https://status.anthropic.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: anthropic_status.summary
+  sample_params: {}
+  notes: Anthropic API and Claude operational status JSON.
+- id: reddit_status
+  name: Reddit Status
+  category: cloud-devops
+  url: https://www.redditstatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: reddit_status.summary
+  sample_params: {}
+  notes: Reddit platform operational status JSON.
+- id: atlassian_status
+  name: Atlassian Status
+  category: cloud-devops
+  url: https://status.atlassian.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: atlassian_status.summary
+  sample_params: {}
+  notes: Atlassian Jira/Confluence/Bitbucket status JSON.
+- id: discord_status
+  name: Discord Status
+  category: cloud-devops
+  url: https://discordstatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: discord_status.summary
+  sample_params: {}
+  notes: Discord API and gateway operational status JSON.
+- id: stripe_status
+  name: Stripe Status
+  category: cloud-devops
+  url: https://status.stripe.com/current
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: stripe_status.current
+  sample_params: {}
+  notes: Stripe API and dashboard operational status JSON.
+- id: repology
+  name: Repology
+  category: package-registries
+  url: https://repology.org/api/v1/project/{{pkg}}
+  endpoint: project
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: repology.project
+  sample_params:
+    pkg: ripgrep
+  notes: Cross-distro package version tracking JSON on Repology.
+- id: jsdelivr
+  name: jsDelivr
+  category: package-registries
+  url: https://data.jsdelivr.com/v1/packages/npm/{{pkg}}
+  endpoint: npm
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: jsdelivr.npm
+  sample_params:
+    pkg: react
+  notes: jsDelivr npm package versions and tags JSON.
+- id: cdnjs
+  name: cdnjs
+  category: package-registries
+  url: https://api.cdnjs.com/libraries?search={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: cdnjs.search
+  sample_params:
+    q: react
+  notes: cdnjs frontend library search JSON.
+- id: bundlephobia
+  name: Bundlephobia
+  category: package-registries
+  url: https://bundlephobia.com/api/size?package={{pkg}}
+  endpoint: size
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: bundlephobia.size
+  sample_params:
+    pkg: react
+  notes: npm package bundle size and gzip cost JSON.
+- id: wordpress_plugins
+  name: WordPress Plugins
+  category: package-registries
+  url: https://api.wordpress.org/plugins/info/1.2/?action=query_plugins&request[search]={{q}}&request[per_page]=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wordpress_plugins.search
+  sample_params:
+    q: seo
+  notes: WordPress.org plugin directory search JSON.
+- id: wordpress_themes
+  name: WordPress Themes
+  category: package-registries
+  url: https://api.wordpress.org/themes/info/1.2/?action=query_themes&request[search]={{q}}&request[per_page]=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wordpress_themes.search
+  sample_params:
+    q: minimal
+  notes: WordPress.org theme directory search JSON.
+- id: firefox_addons
+  name: Firefox Add-ons (AMO)
+  category: package-registries
+  url: https://addons.mozilla.org/api/v5/addons/search/?q={{q}}&page_size=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: firefox_addons.search
+  sample_params:
+    q: ublock
+  notes: Mozilla Add-ons directory search JSON.
+- id: debian_sources
+  name: Debian Sources
+  category: code-hosting
+  url: https://sources.debian.org/api/search/{{q}}/
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: debian_sources.search
+  sample_params:
+    q: curl
+  notes: Debian source package search JSON.
+- id: gitea
+  name: Gitea.com
+  category: code-hosting
+  url: https://gitea.com/api/v1/repos/search?q={{q}}&limit=10
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: blocked
+  sample_params:
+    q: gitea
+  notes: Probe returned doc=429, blocked=True, cands=0.
+- id: go_proxy
+  name: Go Module Proxy
+  category: package-registries
+  url: https://proxy.golang.org/{{module}}/@latest
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: go_proxy.latest
+  sample_params:
+    module: golang.org/x/sync
+  notes: Latest version and timestamp for a Go module via proxy.golang.org.
+- id: hackage
+  name: Hackage
+  category: package-registries
+  url: https://hackage.haskell.org/package/{{pkg}}/preferred.json
+  endpoint: versions
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hackage.versions
+  sample_params:
+    pkg: aeson
+  notes: Haskell Hackage preferred package versions JSON.
+- id: gcp_status
+  name: Google Cloud Status
+  category: cloud-devops
+  url: https://status.cloud.google.com/incidents.json
+  endpoint: incidents
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: gcp_status.incidents
+  sample_params: {}
+  notes: Google Cloud Platform incident history JSON.
+- id: supabase_status
+  name: Supabase Status
+  category: cloud-devops
+  url: https://status.supabase.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: supabase_status.summary
+  sample_params: {}
+  notes: Supabase platform operational status JSON.
+- id: render_status
+  name: Render Status
+  category: cloud-devops
+  url: https://status.render.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: render_status.summary
+  sample_params: {}
+  notes: Render cloud platform operational status JSON.
+- id: netlify_status
+  name: Netlify Status
+  category: cloud-devops
+  url: https://www.netlifystatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: netlify_status.summary
+  sample_params: {}
+  notes: Netlify platform operational status JSON.
+- id: sentry_status
+  name: Sentry Status
+  category: cloud-devops
+  url: https://status.sentry.io/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=200, blocked=False, cands=0.
+- id: slack_status
+  name: Slack Status
+  category: cloud-devops
+  url: https://status.slack.com/api/v2.0.0/current
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: slack_status.current
+  sample_params: {}
+  notes: Slack workspace and API current operational status JSON.
+- id: shopify_status
+  name: Shopify Status
+  category: cloud-devops
+  url: https://www.shopifystatus.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: shopify_status.summary
+  sample_params: {}
+  notes: Shopify platform operational status JSON.
+- id: twilio_status
+  name: Twilio Status
+  category: cloud-devops
+  url: https://status.twilio.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: twilio_status.summary
+  sample_params: {}
+  notes: Twilio communications API operational status JSON.
+- id: sendgrid_status
+  name: SendGrid Status
+  category: cloud-devops
+  url: https://status.sendgrid.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sendgrid_status.summary
+  sample_params: {}
+  notes: Twilio SendGrid email API operational status JSON.
+- id: mongodb_status
+  name: MongoDB Atlas Status
+  category: cloud-devops
+  url: https://status.mongodb.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: mongodb_status.summary
+  sample_params: {}
+  notes: MongoDB Atlas operational status JSON.
+- id: pagerduty_status
+  name: PagerDuty Status
+  category: cloud-devops
+  url: https://status.pagerduty.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=404, blocked=False, cands=0.
+- id: zoom_status
+  name: Zoom Status
+  category: cloud-devops
+  url: https://status.zoom.us/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zoom_status.summary
+  sample_params: {}
+  notes: Zoom platform operational status JSON.
+- id: heroku_status
+  name: Heroku Status
+  category: cloud-devops
+  url: https://status.heroku.com/api/v4/current-status
+  endpoint: current
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: heroku_status.current
+  sample_params: {}
+  notes: Heroku platform operational status JSON.
+- id: digitalocean_status
+  name: DigitalOcean Status
+  category: cloud-devops
+  url: https://status.digitalocean.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: digitalocean_status.summary
+  sample_params: {}
+  notes: DigitalOcean cloud operational status JSON.
+- id: hashicorp_status
+  name: HashiCorp Status
+  category: cloud-devops
+  url: https://status.hashicorp.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hashicorp_status.summary
+  sample_params: {}
+  notes: HashiCorp Cloud and Terraform operational status JSON.
+- id: circleci_status
+  name: CircleCI Status
+  category: cloud-devops
+  url: https://status.circleci.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: circleci_status.summary
+  sample_params: {}
+  notes: CircleCI build platform operational status JSON.
+- id: postman_status
+  name: Postman Status
+  category: cloud-devops
+  url: https://status.postman.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: postman_status.summary
+  sample_params: {}
+  notes: Postman API platform operational status JSON.
+- id: grafana_status
+  name: Grafana Cloud Status
+  category: cloud-devops
+  url: https://status.grafana.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: grafana_status.summary
+  sample_params: {}
+  notes: Grafana Cloud operational status JSON.
+- id: fly_status
+  name: Fly.io Status
+  category: cloud-devops
+  url: https://status.flyio.net/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: fly_status.summary
+  sample_params: {}
+  notes: Fly.io edge compute operational status JSON.
+- id: launchdarkly_status
+  name: LaunchDarkly Status
+  category: cloud-devops
+  url: https://status.launchdarkly.com/api/v2/summary.json
+  endpoint: summary
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: launchdarkly_status.summary
+  sample_params: {}
+  notes: LaunchDarkly feature management operational status JSON.
+- id: frankfurter
+  name: Frankfurter FX Rates
+  category: data-science
+  url: https://api.frankfurter.app/latest?from={{base}}
+  endpoint: rates
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: frankfurter.rates
+  sample_params:
+    base: USD
+  notes: ECB foreign exchange rates JSON via Frankfurter.
+- id: restcountries
+  name: REST Countries
+  category: data-science
+  url: https://restcountries.com/v3.1/name/{{name}}
+  endpoint: search
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    name: india
+  notes: restcountries.com/v3.1/name/india redirected to an error JSON payload (legacy.json);
+    kept out of stable.
+- id: openml
+  name: OpenML
+  category: ai-ml
+  url: https://www.openml.org/api/v1/json/data/list/limit/10
+  endpoint: datasets
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=500, blocked=False, cands=0.
+- id: inspirehep
+  name: INSPIRE-HEP
+  category: data-science
+  url: https://inspirehep.net/api/literature?q={{q}}&size=10
+  endpoint: papers
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: inspirehep.papers
+  sample_params:
+    q: transformer
+  notes: Physics and CS preprint literature search JSON.
+- id: tvmaze
+  name: TVmaze
+  category: data-science
+  url: https://api.tvmaze.com/search/shows?q={{q}}
+  endpoint: shows
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: tvmaze.shows
+  sample_params:
+    q: silicon valley
+  notes: TV show search JSON for demo apps.
+- id: pokeapi
+  name: PokéAPI
+  category: data-science
+  url: https://pokeapi.co/api/v2/pokemon/{{name}}
+  endpoint: pokemon
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: pokeapi.pokemon
+  sample_params:
+    name: pikachu
+  notes: Pokémon REST JSON for developer demos and tests.
+- id: spacex
+  name: SpaceX API
+  category: data-science
+  url: https://api.spacexdata.com/v5/launches/latest
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: 'Probe failed: probe failed for https://api.spacexdata.com/v5/launches/latest:
+    Page.goto: Timeout 15000ms exceeded.'
+- id: openfda
+  name: openFDA
+  category: data-science
+  url: https://api.fda.gov/drug/event.json?limit=5
+  endpoint: events
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: openfda.events
+  sample_params: {}
+  notes: FDA adverse drug event reports JSON.
+- id: endoflife
+  name: endoflife.date
+  category: cloud-devops
+  url: https://endoflife.date/api/{{product}}.json
+  endpoint: product
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: endoflife.product
+  sample_params:
+    product: python
+  notes: Release and end-of-life dates JSON via endoflife.date.
+- id: hashicorp_releases
+  name: HashiCorp Releases
+  category: cloud-devops
+  url: https://api.releases.hashicorp.com/v1/releases/{{product}}?limit=5
+  endpoint: list
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: hashicorp_releases.list
+  sample_params:
+    product: terraform
+  notes: Official HashiCorp product release builds JSON.
+- id: arin_rdap
+  name: ARIN RDAP IP
+  category: security-cve
+  url: https://rdap.arin.net/registry/ip/{{ip}}
+  endpoint: ip
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: arin_rdap.ip
+  sample_params:
+    ip: 8.8.8.8
+  notes: IP network registration RDAP JSON via ARIN.
+- id: nodejs_dist
+  name: Node.js Releases
+  category: package-registries
+  url: https://nodejs.org/dist/index.json
+  endpoint: releases
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nodejs_dist.releases
+  sample_params: {}
+  notes: Official Node.js release versions and LTS metadata JSON.
+- id: microlink
+  name: Microlink
+  category: apis-standards
+  url: https://api.microlink.io/?url={{target_url}}
+  endpoint: preview
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: microlink.preview
+  sample_params:
+    target_url: https://github.com
+  notes: OpenGraph and link-preview metadata JSON for any URL.
+- id: wayback
+  name: Internet Archive Wayback
+  category: docs-reference
+  url: https://archive.org/wayback/available?url={{target_url}}
+  endpoint: available
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: wayback.available
+  sample_params:
+    target_url: https://example.com
+  notes: Check closest archived snapshot JSON in the Wayback Machine.
+- id: nager_date
+  name: Nager.Date Holidays
+  category: data-science
+  url: https://date.nager.at/api/v3/PublicHolidays/{{year}}/{{country}}
+  endpoint: holidays
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: nager_date.holidays
+  sample_params:
+    year: '2026'
+    country: US
+  notes: Public holidays JSON by year and ISO country code.
+- id: timeapi
+  name: TimeAPI.io
+  category: data-science
+  url: https://timeapi.io/api/time/current/zone?timeZone={{tz}}
+  endpoint: zone
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    tz: UTC
+  notes: Probe returned doc=502, blocked=False, cands=0.
+- id: exchangerate
+  name: ExchangeRate API
+  category: data-science
+  url: https://open.er-api.com/v6/latest/{{base}}
+  endpoint: latest
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: exchangerate.latest
+  sample_params:
+    base: USD
+  notes: Live currency exchange rates JSON by base currency.
+- id: coinbase
+  name: Coinbase Exchange Rates
+  category: data-science
+  url: https://api.coinbase.com/v2/exchange-rates?currency={{currency}}
+  endpoint: rates
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: coinbase.rates
+  sample_params:
+    currency: USD
+  notes: Fiat and crypto exchange rates JSON from Coinbase.
+- id: binance
+  name: Binance Ticker
+  category: data-science
+  url: https://api.binance.com/api/v3/ticker/price?symbol={{symbol}}
+  endpoint: price
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: binance.price
+  sample_params:
+    symbol: BTCUSDT
+  notes: Spot crypto ticker price JSON from Binance.
+- id: zippopotam
+  name: Zippopotam.us
+  category: data-science
+  url: https://api.zippopotam.us/{{country}}/{{code}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: zippopotam.lookup
+  sample_params:
+    country: us
+    code: '94107'
+  notes: Postal/ZIP code to city, state, and lat/lon JSON.
+- id: open_elevation
+  name: Open-Elevation
+  category: data-science
+  url: https://api.open-elevation.com/api/v1/lookup?locations={{lat}},{{lon}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: open_elevation.lookup
+  sample_params:
+    lat: '37.7749'
+    lon: '-122.4194'
+  notes: Terrain elevation JSON for latitude/longitude coordinates.
+- id: sunrise_sunset
+  name: Sunrise-Sunset
+  category: data-science
+  url: https://api.sunrise-sunset.org/json?lat={{lat}}&lng={{lon}}&formatted=0
+  endpoint: times
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sunrise_sunset.times
+  sample_params:
+    lat: '37.7749'
+    lon: '-122.4194'
+  notes: Sunrise, sunset, and solar noon UTC timestamps JSON.
+- id: spdx
+  name: SPDX License List
+  category: security-cve
+  url: https://spdx.org/licenses/licenses.json
+  endpoint: licenses
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: spdx.licenses
+  sample_params: {}
+  notes: Official SPDX open-source license identifiers and OSI status JSON.
+- id: litellm
+  name: LiteLLM Model Pricing
+  category: ai-ml
+  url: https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
+  endpoint: pricing
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params: {}
+  notes: Probe returned doc=200, blocked=False, cands=0.
+- id: sigstore_rekor
+  name: Sigstore Rekor
+  category: security-cve
+  url: https://rekor.sigstore.dev/api/v1/log
+  endpoint: log
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: sigstore_rekor.log
+  sample_params: {}
+  notes: Sigstore Rekor transparency log tree size and root hash JSON.
+- id: certspotter
+  name: Cert Spotter
+  category: security-cve
+  url: https://api.certspotter.com/v1/issuances?domain={{domain}}
+  endpoint: issuances
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: certspotter.issuances
+  sample_params:
+    domain: github.com
+  notes: Certificate Transparency issuances JSON for a domain.
+- id: ipify
+  name: ipify
+  category: cloud-devops
+  url: https://api.ipify.org?format=json
+  endpoint: ipv4
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ipify.ipv4
+  sample_params: {}
+  notes: Public IPv4 address JSON for runtime network checks.
+- id: ipwho
+  name: ipwho.is
+  category: cloud-devops
+  url: https://ipwho.is/{{ip}}
+  endpoint: lookup
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ipwho.lookup
+  sample_params:
+    ip: 8.8.8.8
+  notes: IP geolocation, ISP, and timezone metadata JSON.
+- id: bgpview
+  name: BGPView
+  category: cloud-devops
+  url: https://api.bgpview.io/ip/{{ip}}
+  endpoint: ip
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    ip: 8.8.8.8
+  notes: 'Probe failed: probe failed for https://api.bgpview.io/ip/8.8.8.8: Page.goto:
+    net::ERR_NAME_NOT_RESOLVED at https:/'
+- id: ripe_stat
+  name: RIPEstat
+  category: cloud-devops
+  url: https://stat.ripe.net/data/prefix-overview/data.json?resource={{ip}}
+  endpoint: prefix
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: ripe_stat.prefix
+  sample_params:
+    ip: 8.8.8.8
+  notes: RIPE NCC BGP prefix and announcing ASN overview JSON.
+- id: dns_quad9
+  name: Quad9 DNS-over-HTTPS
+  category: cloud-devops
+  url: https://dns.quad9.net:5053/dns-query?name={{domain}}&type=A
+  endpoint: resolve
+  session: none
+  capture_mode: json_endpoint
+  status: experimental
+  sample_params:
+    domain: github.com
+  notes: 'Probe failed: probe failed for https://dns.quad9.net:5053/dns-query?name=github.com&type=A:
+    Page.goto: Timeout 150'
+- id: httpbin
+  name: httpbin
+  category: apis-standards
+  url: https://httpbin.org/json
+  endpoint: json
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: httpbin.json
+  sample_params: {}
+  notes: Deterministic sample JSON fixture for HTTP client tests.
+- id: postman_echo
+  name: Postman Echo
+  category: apis-standards
+  url: https://postman-echo.com/get?foo={{q}}
+  endpoint: get
+  session: none
+  capture_mode: json_endpoint
+  status: stable
+  recipe: postman_echo.get
+  sample_params:
+    q: hello
+  notes: HTTP GET echo JSON (args, headers, url) for integration tests.
+- id: astro_docs
+  name: Astro Docs
+  category: docs-reference
+  url: https://docs.astro.build/en/getting-started/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: astro_docs.search
+  sample_params:
+    q: islands
+  notes: Captures search modal XHR on Astro Docs.
+- id: caddy_docs
+  name: Caddy Docs
+  category: docs-reference
+  url: https://caddyserver.com/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: caddy_docs.search
+  sample_params:
+    q: reverse_proxy
+  notes: Captures search modal XHR on Caddy Docs.
+- id: drizzle_docs
+  name: Drizzle ORM Docs
+  category: docs-reference
+  url: https://orm.drizzle.team/docs/overview
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: drizzle_docs.search
+  sample_params:
+    q: select
+  notes: Captures search modal XHR on Drizzle ORM Docs.
+- id: hono_docs
+  name: Hono Docs
+  category: docs-reference
+  url: https://hono.dev/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: hono_docs.search
+  sample_params:
+    q: middleware
+  notes: Captures search modal XHR on Hono Docs.
+- id: pnpm_docs
+  name: pnpm Docs
+  category: docs-reference
+  url: https://pnpm.io/motivation
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: pnpm_docs.search
+  sample_params:
+    q: workspace
+  notes: Captures search modal XHR on pnpm Docs.
+- id: ray_docs
+  name: Ray Docs
+  category: docs-reference
+  url: https://docs.ray.io/en/latest/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: ray_docs.search
+  sample_params:
+    q: actor
+  notes: Captures search modal XHR on Ray Docs.
+- id: react_docs
+  name: React Docs
+  category: docs-reference
+  url: https://react.dev/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: react_docs.search
+  sample_params:
+    q: hooks
+  notes: Captures search modal XHR on React Docs.
+- id: nextjs_docs
+  name: Next.js Docs
+  category: docs-reference
+  url: https://nextjs.org/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: nextjs_docs.search
+  sample_params:
+    q: routing
+  notes: Captures search modal XHR on Next.js Docs.
+- id: nuxt_docs
+  name: Nuxt Docs
+  category: docs-reference
+  url: https://nuxt.com/docs/getting-started/introduction
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: nuxt_docs.search
+  sample_params:
+    q: middleware
+  notes: Captures search modal XHR on Nuxt Docs.
+- id: pinia_docs
+  name: Pinia Docs
+  category: docs-reference
+  url: https://pinia.vuejs.org/introduction.html
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: pinia_docs.search
+  sample_params:
+    q: store
+  notes: Captures search modal XHR on Pinia Docs.
+- id: playwright_docs
+  name: Playwright Docs
+  category: docs-reference
+  url: https://playwright.dev/docs/intro
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: playwright_docs.search
+  sample_params:
+    q: locator
+  notes: Captures search modal XHR on Playwright Docs.
+- id: reactrouter_docs
+  name: React Router Docs
+  category: docs-reference
+  url: https://reactrouter.com/home
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: reactrouter_docs.search
+  sample_params:
+    q: loader
+  notes: Captures search modal XHR on React Router Docs.
+- id: webpack_docs
+  name: Webpack Docs
+  category: docs-reference
+  url: https://webpack.js.org/concepts/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: webpack_docs.search
+  sample_params:
+    q: loader
+  notes: Captures search modal XHR on Webpack Docs.
+- id: alignmentforum
+  name: Alignment Forum
+  category: ai-ml
+  url: https://www.alignmentforum.org/
+  endpoint: feed
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: alignmentforum.feed
+  sample_params: {}
+  notes: AI alignment research posts via Alignment Forum GraphQL XHR.
+- id: devdocs
+  name: DevDocs.io
+  category: docs-reference
+  url: https://devdocs.io/
+  endpoint: index
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: devdocs.index
+  sample_params: {}
+  notes: Load DevDocs.io documentation catalog via browser XHR.
+- id: npmtrends
+  name: npm trends
+  category: package-registries
+  url: https://npmtrends.com/{{pkg}}
+  endpoint: compare
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: npmtrends.compare
+  sample_params:
+    pkg: react-vs-vue
+  notes: Compare npm package download trends via npmtrends.com XHR.
+- id: opencollective
+  name: Open Collective
+  category: code-hosting
+  url: https://opencollective.com/search?q={{q}}
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: opencollective.search
+  sample_params:
+    q: webpack
+  notes: Search open-source collectives via Open Collective GraphQL XHR.
+- id: alpine_docs
+  name: Alpine.js Docs
+  category: docs-reference
+  url: https://alpinejs.dev/start-here
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: alpine_docs.search
+  sample_params:
+    q: xdata
+  notes: Captures search modal XHR on Alpine.js Docs.
+- id: angular_docs
+  name: Angular Docs
+  category: docs-reference
+  url: https://angular.dev/overview
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: angular_docs.search
+  sample_params:
+    q: signal
+  notes: Captures search modal XHR on Angular Docs.
+- id: babel_docs
+  name: Babel Docs
+  category: docs-reference
+  url: https://babeljs.io/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: babel_docs.search
+  sample_params:
+    q: preset
+  notes: Captures search modal XHR on Babel Docs.
+- id: capacitor_docs
+  name: Capacitor Docs
+  category: docs-reference
+  url: https://capacitorjs.com/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: capacitor_docs.search
+  sample_params:
+    q: plugin
+  notes: Captures search modal XHR on Capacitor Docs.
+- id: helm_docs
+  name: Helm Docs
+  category: docs-reference
+  url: https://helm.sh/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: helm_docs.search
+  sample_params:
+    q: chart
+  notes: Captures search modal XHR on Helm Docs.
+- id: ionic_docs
+  name: Ionic Docs
+  category: docs-reference
+  url: https://ionicframework.com/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: ionic_docs.search
+  sample_params:
+    q: modal
+  notes: Captures search modal XHR on Ionic Docs.
+- id: jest_docs
+  name: Jest Docs
+  category: docs-reference
+  url: https://jestjs.io/docs/getting-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: jest_docs.search
+  sample_params:
+    q: expect
+  notes: Captures search modal XHR on Jest Docs.
+- id: llamaindex_docs
+  name: LlamaIndex Docs
+  category: docs-reference
+  url: https://docs.llamaindex.ai/en/stable/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: llamaindex_docs.search
+  sample_params:
+    q: index
+  notes: Captures search modal XHR on LlamaIndex Docs.
+- id: neon_docs
+  name: Neon Docs
+  category: docs-reference
+  url: https://neon.tech/docs/introduction
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: neon_docs.search
+  sample_params:
+    q: branch
+  notes: Captures search modal XHR on Neon Docs.
+- id: nestjs_docs
+  name: NestJS Docs
+  category: docs-reference
+  url: https://docs.nestjs.com/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: nestjs_docs.search
+  sample_params:
+    q: guard
+  notes: Captures search modal XHR on NestJS Docs.
+- id: posthog_docs
+  name: PostHog Docs
+  category: docs-reference
+  url: https://posthog.com/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: posthog_docs.search
+  sample_params:
+    q: capture
+  notes: Captures search modal XHR on PostHog Docs.
+- id: preact_docs
+  name: Preact Docs
+  category: docs-reference
+  url: https://preactjs.com/guide/v10/getting-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: preact_docs.search
+  sample_params:
+    q: hooks
+  notes: Captures search modal XHR on Preact Docs.
+- id: qwik_docs
+  name: Qwik Docs
+  category: docs-reference
+  url: https://qwik.dev/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: qwik_docs.search
+  sample_params:
+    q: task
+  notes: Captures search modal XHR on Qwik Docs.
+- id: rsbuild_docs
+  name: Rsbuild Docs
+  category: docs-reference
+  url: https://rsbuild.dev/guide/start/index
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: rsbuild_docs.search
+  sample_params:
+    q: plugin
+  notes: Captures search modal XHR on Rsbuild Docs.
+- id: strapi_docs
+  name: Strapi Docs
+  category: docs-reference
+  url: https://docs.strapi.io/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: strapi_docs.search
+  sample_params:
+    q: plugin
+  notes: Captures search modal XHR on Strapi Docs.
+- id: tanstack_docs
+  name: TanStack Docs
+  category: docs-reference
+  url: https://tanstack.com/query/latest/docs/framework/react/overview
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: tanstack_docs.search
+  sample_params:
+    q: query
+  notes: Captures search modal XHR on TanStack Docs.
+- id: temporal_docs
+  name: Temporal Docs
+  category: docs-reference
+  url: https://docs.temporal.io/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: temporal_docs.search
+  sample_params:
+    q: workflow
+  notes: Captures search modal XHR on Temporal Docs.
+- id: upstash_docs
+  name: Upstash Docs
+  category: docs-reference
+  url: https://upstash.com/docs/introduction
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: upstash_docs.search
+  sample_params:
+    q: redis
+  notes: Captures search modal XHR on Upstash Docs.
+- id: vue_docs
+  name: Vue.js Docs
+  category: docs-reference
+  url: https://vuejs.org/guide/introduction.html
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: vue_docs.search
+  sample_params:
+    q: computed
+  notes: Captures search modal XHR on Vue.js Docs.
+- id: cheerio_docs
+  name: Cheerio Docs
+  category: docs-reference
+  url: https://cheerio.js.org/docs/intro
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: cheerio_docs.search
+  sample_params:
+    q: load
+  notes: Captures search modal XHR on Cheerio Docs.
+- id: formik_docs
+  name: Formik Docs
+  category: docs-reference
+  url: https://formik.org/docs/overview
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: formik_docs.search
+  sample_params:
+    q: validation
+  notes: Captures search modal XHR on Formik Docs.
+- id: mikro_orm_docs
+  name: MikroORM Docs
+  category: docs-reference
+  url: https://mikro-orm.io/docs/quick-start
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: mikro_orm_docs.search
+  sample_params:
+    q: entity
+  notes: Captures search modal XHR on MikroORM Docs.
+- id: puppeteer_docs
+  name: Puppeteer Docs
+  category: docs-reference
+  url: https://pptr.dev/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: puppeteer_docs.search
+  sample_params:
+    q: screenshot
+  notes: Captures search modal XHR on Puppeteer Docs.
+- id: react_hook_form_docs
+  name: React Hook Form Docs
+  category: docs-reference
+  url: https://react-hook-form.com/get-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: react_hook_form_docs.search
+  sample_params:
+    q: register
+  notes: Captures search modal XHR on React Hook Form Docs.
+- id: rollup_docs
+  name: Rollup Docs
+  category: docs-reference
+  url: https://rollupjs.org/introduction/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: rollup_docs.search
+  sample_params:
+    q: plugin
+  notes: Captures search modal XHR on Rollup Docs.
+- id: sequelize_docs
+  name: Sequelize Docs
+  category: docs-reference
+  url: https://sequelize.org/docs/v6/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: sequelize_docs.search
+  sample_params:
+    q: model
+  notes: Captures search modal XHR on Sequelize Docs.
+- id: strawberry_docs
+  name: Strawberry GraphQL Docs
+  category: docs-reference
+  url: https://strawberry.rocks/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: strawberry_docs.search
+  sample_params:
+    q: mutation
+  notes: Captures search modal XHR on Strawberry GraphQL Docs.
+- id: swr_docs
+  name: SWR Docs
+  category: docs-reference
+  url: https://swr.vercel.app/docs/getting-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: swr_docs.search
+  sample_params:
+    q: mutate
+  notes: Captures search modal XHR on SWR Docs.
+- id: testing_library_docs
+  name: Testing Library Docs
+  category: docs-reference
+  url: https://testing-library.com/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: testing_library_docs.search
+  sample_params:
+    q: getByRole
+  notes: Captures search modal XHR on Testing Library Docs.
+- id: valibot_docs
+  name: Valibot Docs
+  category: docs-reference
+  url: https://valibot.dev/guides/introduction/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: valibot_docs.search
+  sample_params:
+    q: object
+  notes: Captures search modal XHR on Valibot Docs.
+- id: webdriverio_docs
+  name: WebdriverIO Docs
+  category: docs-reference
+  url: https://webdriver.io/docs/gettingstarted
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: webdriverio_docs.search
+  sample_params:
+    q: selector
+  notes: Captures search modal XHR on WebdriverIO Docs.
+- id: airbyte_docs
+  name: Airbyte Docs
+  category: docs-reference
+  url: https://docs.airbyte.com/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: airbyte_docs.search
+  sample_params:
+    q: connector
+  notes: Captures search modal XHR on Airbyte Docs.
+- id: cert_manager_docs
+  name: cert-manager Docs
+  category: docs-reference
+  url: https://cert-manager.io/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: cert_manager_docs.search
+  sample_params:
+    q: issuer
+  notes: Captures search modal XHR on cert-manager Docs.
+- id: chroma_docs
+  name: Chroma Docs
+  category: docs-reference
+  url: https://docs.trychroma.com/docs/overview/introduction
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: chroma_docs.search
+  sample_params:
+    q: collection
+  notes: Captures search modal XHR on Chroma Docs.
+- id: crossplane_docs
+  name: Crossplane Docs
+  category: docs-reference
+  url: https://docs.crossplane.io/latest/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: crossplane_docs.search
+  sample_params:
+    q: provider
+  notes: Captures search modal XHR on Crossplane Docs.
+- id: dagster_docs
+  name: Dagster Docs
+  category: docs-reference
+  url: https://docs.dagster.io/getting-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: dagster_docs.search
+  sample_params:
+    q: asset
+  notes: Captures search modal XHR on Dagster Docs.
+- id: kong_docs
+  name: Kong Docs
+  category: docs-reference
+  url: https://docs.konghq.com/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: kong_docs.search
+  sample_params:
+    q: plugin
+  notes: Captures search modal XHR on Kong Docs.
+- id: milvus_docs
+  name: Milvus Docs
+  category: docs-reference
+  url: https://milvus.io/docs
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: milvus_docs.search
+  sample_params:
+    q: collection
+  notes: Captures search modal XHR on Milvus Docs.
+- id: prefect_docs
+  name: Prefect Docs
+  category: docs-reference
+  url: https://docs.prefect.io/v3/get-started
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: prefect_docs.search
+  sample_params:
+    q: flow
+  notes: Captures search modal XHR on Prefect Docs.
+- id: typesense_docs
+  name: Typesense Docs
+  category: docs-reference
+  url: https://typesense.org/docs/
+  endpoint: search
+  session: none
+  capture_mode: xhr
+  status: stable
+  recipe: typesense_docs.search
+  sample_params:
+    q: collection
+  notes: Captures search modal XHR on Typesense Docs.

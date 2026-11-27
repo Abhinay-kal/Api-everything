@@ -103,6 +103,7 @@ check:
 | `collect` | no | `first` (default) returns the first match and stops; `all` returns every match as a list. |
 | `max_count` | no | With `collect: all`, the most matches to return (default 20). |
 | `settle_ms` | no | With `collect: all`, how long the page must stay quiet after the actions before the run ends (default 500). |
+| `cache_ttl` | no | In-memory response cache TTL in seconds (`0`–`86400`, default `0` = off). Send `Cache-Control: no-cache` to bypass. |
 | `extract` | no | Pick fields from the JSON with JSONPath. See below. |
 | `hook` | no | The name of a local post-processing function. See below. |
 | `logged_out_url_regex` | no | If the page lands on a URL matching this and nothing matched, the run fails with `login_required`. |
@@ -134,6 +135,7 @@ url: "https://shop.example.com/search?q={{q}}&page={{page}}"
 matcher:
   url_regex: 'api\.shop\.example\.com/v2/search(\?|$)'
   accept_status: [200]        # optional; the default is any 2xx
+  graphql_operation: SearchItems  # optional; match GraphQL operationName in POST JSON or query
 ```
 
 `url_regex` is searched against the **full** response URL, query string included. A loose

@@ -1,0 +1,26 @@
+# Draft recipe for firefox_addons.search (status: experimental until promoted).
+# Verify and promote: api-everything promote firefox_addons.search
+schema_version: 1
+name: firefox_addons.search
+recipe_version: '1'
+status: stable
+description: Mozilla Add-ons directory search JSON.
+session: none
+url: https://addons.mozilla.org/api/v5/addons/search/?q={{q}}&page_size=10
+matcher:
+  url_regex: addons\.mozilla\.org/api/v5/addons/search/(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.results
+    non_empty: true
+    type: list
+  - path: $.results[*].id
+    type: integer
+  params:
+    q: ublock
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for firefox_addons.search.

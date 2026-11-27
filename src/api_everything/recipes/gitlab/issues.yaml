@@ -1,0 +1,24 @@
+schema_version: 1
+name: gitlab.issues
+recipe_version: '1'
+status: stable
+description: Fetch open issues for a public GitLab project by numeric ID.
+session: none
+url: https://gitlab.com/api/v4/projects/{{id}}/issues?state=opened&per_page=10
+matcher:
+  url_regex: gitlab\.com/api/v4/projects/[^/?#]+/issues(\?|$)
+collect: first
+check:
+  params:
+    id: 278964
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].title
+    non_empty: true
+    type: string
+params:
+  id:
+    type: integer
+    description: GitLab numeric project ID.

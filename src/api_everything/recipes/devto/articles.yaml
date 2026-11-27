@@ -1,0 +1,26 @@
+# Draft recipe for devto.articles (status: experimental until promoted).
+# Verify and promote: api-everything promote devto.articles
+schema_version: 1
+name: devto.articles
+recipe_version: '1'
+status: stable
+description: Developer blog posts, reactions, reading time, and author metadata.
+session: none
+url: https://dev.to/api/articles?tag={{tag}}&per_page=10
+matcher:
+  url_regex: dev\.to/api/articles(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list
+  - path: $[*].id
+    type: integer
+  params:
+    tag: python
+params:
+  tag:
+    type: string
+    max_length: 200
+    description: Parameter tag for devto.articles.

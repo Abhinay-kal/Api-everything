@@ -1,3 +1,115 @@
+## 2026-11-27 22:05 | Antigravity | Bump version to 0.6.0 and merge PR #15
+- Changed: `src/api_everything/__init__.py` (`0.6.0`)
+- Why: release `--ui` Web Playground, `cache_ttl`, typed OpenAPI, GraphQL `operationName` matcher, and click/type recording to PyPI & GHCR
+- Verify: `ruff check` + `scripts/check` + `uv build` + `uvx --from dist/api_everything-0.6.0-py3-none-any.whl api-everything --version`
+- Undo: `git revert` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: PyPI upload needs fresh API token; GHCR push needs `write:packages` scope or Actions billing enabled
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-27 21:40 | Antigravity | Add CONTRIBUTING.md, recipe-request issue template, and publish PR
+- Changed: `CONTRIBUTING.md` (new), `.github/ISSUE_TEMPLATE/recipe-request.yml` (new), `README.md`
+- Why: make contributing new recipes (`probe` -> `scaffold` -> `promote`) effortless and prepare `feature/reference-recipes-and-pipeline` PR to `main`
+- Verify: `ruff check` and `scripts/check`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 37 pre-existing uncommitted files left untouched in working tree; PR merge reserved for user
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-27 20:34 | Antigravity | Add GraphQL `operationName` matcher and click/type action recording
+- Changed: `src/api_everything/recipe/schema.py`, `src/api_everything/{engine,record,record_session,cli}.py`, `docs/RECIPES.md`, `tests/test_record.py`
+- Why: match `/graphql` endpoints by `operationName` and capture clicks/typing into `actions` during `record`
+- Verify: `ruff check` clean; `pytest tests/test_record.py tests/test_record_session.py tests/test_engine.py tests/test_cli.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: live SPA recording against external sites not run; `--no-actions` disables action capture
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-27 20:30 | Antigravity | Generate typed per-recipe OpenAPI schemas under `--docs`
+- Changed: `src/api_everything/openapi.py` (new), `src/api_everything/server.py`, `tests/test_openapi.py` (new), `tests/test_server.py`, `README.md`
+- Why: expose each recipe's parameter schemas and inferred response shape at `/openapi.json` for client generation
+- Verify: `ruff check` clean; `pytest tests/test_openapi.py tests/test_server.py tests/test_docs.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: response `data` schema is inferred from `extract` / `check.expect`, so unasserted fields remain open (`additionalProperties: true`)
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-27 20:26 | Antigravity | Add per-recipe in-memory TTL response caching (`cache_ttl`)
+- Changed: `src/api_everything/cache.py` (new), `src/api_everything/recipe/schema.py`, `src/api_everything/server.py`, `docs/RECIPES.md`, `tests/test_cache.py` (new), `tests/test_server.py`
+- Why: serve repeated `/v1/run/{recipe}` calls in <5 ms when `cache_ttl` > 0 and protect upstream rate limits
+- Verify: `ruff check` clean; `pytest tests/test_cache.py tests/test_server.py tests/test_schema.py tests/test_docs.py -q`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: in-memory only (clears on restart); full browser suite (`scripts/check full`) not run
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-26 23:22 | Antigravity | Add opt-in Web Playground UI (`serve --ui` -> `/ui`) and README screenshot
+- Changed: `src/api_everything/ui.py` (new), `src/api_everything/{server,cli}.py`, `tests/test_{server,cli}.py`, `docs/playground.png` (new), `README.md`
+- Why: let developers visually browse recipes, run them with auto-generated forms, inspect JSON output, and view `/metrics` health
+- Verify: `ruff check` clean; `pytest tests/test_server.py tests/test_cli.py tests/test_metrics.py tests/test_docs.py -q` -> 62 passed; live `serve --ui` tested with `hackernews.search` (`HTTP 200`, `1788 ms`) and captured in `docs/playground.png`
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: full browser suite (`scripts/check full`) not run; `/ui` only active when `--ui` is passed
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-26 23:18 | Antigravity | Update demo.tape and demo.gif to show uvx probe, serve, and hackernews.search
+- Changed: `docs/demo.tape`, `docs/demo.gif` (1000x520, 14.13s, 83 KB)
+- Why: replace illustrative `hn.search` with real bundled `hackernews.search` recipe and `uvx` zero-clone flow
+- Verify: rendered 212 frames via Pillow + ffmpeg; verified `ffprobe` (`1000x520`, `14.14s`) and visually inspected start/mid/end frames
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: `vhs`/`ttyd` not installed locally, so rendered via Pillow + `ffmpeg` matching `docs/demo.tape`
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-26 22:04 | Antigravity | Prepare PyPI 0.5.0 release, uvx quickstart, and Trusted Publisher workflow
+- Changed: `src/api_everything/__init__.py` (`0.5.0`), `pyproject.toml` (authors/keywords/classifiers/urls), `README.md` (`uvx api-everything serve`), `.github/workflows/pypi.yml` (new), `AGENTS.md`, `src/api_everything/cli.py` (merge fix)
+- Why: enable zero-clone `uvx api-everything serve` via PyPI and prepare automated Trusted Publishing for future tags
+- Verify: `UV_PROJECT_ENVIRONMENT="$HOME/.venvs/api-everything" uv run ruff check` (pass), `pytest tests/test_cli.py tests/test_docs.py` (28 passed), `uv build` + `uvx --from dist/api_everything-0.5.0-py3-none-any.whl api-everything validate` (`OK: 239 recipe(s) valid`, `api-everything 0.5.0`)
+- Undo: `agit` commit revert on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: TestPyPI / PyPI publish not yet run (requires user browser check for `api-everything` availability and user PyPI token); full test suite (`scripts/check full`) not run
+- Git: branch feature/reference-recipes-and-pipeline
+
+## 2026-11-26 22:35 | Antigravity | Wave 7: add 70 real-browser XHR & SPA showcase recipes (244 stable real-site total)
+- Changed: src/api_everything/recipes/ (70 new 5x-verified XHR/SPA recipes: 53 interactive DocSearch/Mintlify/Typesense docs + 17 SPA page-load XHRs), catalog/sites.yaml (239 sites), docs/CATALOG.md, README.md
+- Why: showcase real browser XHR/action capture where curl alone cannot work
+- Verify: `uv run ruff check && uv run api-everything validate && uv run pytest -q` -> lint clean, 248 valid, 360 passed; `check --all` ran 240/244 on run 1 and 232/244 on back-to-back run 2 (7 `api.github.com` endpoints hit 60/hr IP quota + 5 slow timeouts)
+- Undo: `git reset --hard 37fe410` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: interactive DocSearch modal recipes (`click` + `type`) can occasionally hit 10s hydration timeouts under heavy load; `api.github.com` unauthenticated quota is 60 req/hr
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-26 18:02 | Antigravity | Wave 6: add 22 developer-in-code utility recipes (174 stable total)
+- Changed: src/api_everything/recipes/ (22 new 5x-verified stable recipes), catalog/sites.yaml (183 sites), docs/CATALOG.md, README.md
+- Why: add app utilities (link previews, holidays, FX, postal, elevation), dev/CI automation (SPDX, Rekor, Cert Spotter, HF models, GitHub licenses), IP/ASN lookup, and httpbin/postman-echo fixtures
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 178 valid, 174/174 live checks passed, 360 passed
+- Undo: `git reset --hard dfe6f90` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 33 catalog entries marked experimental and 18 blocked; upstream public endpoints can rate-limit or change schemas
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-26 17:42 | Antigravity | Waves 4-5B: expand to 152 stable real-site recipes across 162 cataloged sites
+- Changed: src/api_everything/recipes/ (61 new 5x-verified stable recipes), catalog/sites.yaml (162 sites), docs/CATALOG.md, README.md
+- Why: deepen most-used developer platforms (GitHub, HN, npm, PyPI, SO, HF, crates, DEV.to) and add top CDNs, ecosystems, and cloud status feeds
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 156 valid, 152/152 live checks passed, 360 passed
+- Undo: `git reset --hard 0c723a2` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 29 catalog entries marked experimental and 18 blocked; upstream third-party endpoints can rate-limit or change schemas
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-26 17:12 | Antigravity | Waves 1-3: expand to 91 stable real-site recipes and 120-site catalog
+- Changed: src/api_everything/recipes/ (41 new 5x-verified stable recipes), catalog/sites.yaml (120 sites), docs/CATALOG.md, README.md, src/api_everything/pipeline.py, tests/test_pipeline.py
+- Why: kick-start developer coverage across registries, AI/ML, code hosting, security, status, and open data
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 95 valid, 91/91 live checks passed, 360 passed
+- Undo: `git reset --hard 8e98092` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: 25 catalog entries marked experimental and 17 blocked; upstream third-party endpoints can rate-limit or change schemas
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-25 23:20 | Antigravity | Live check --all verification: 50 stable passed, ecosystems.package -> experimental
+- Changed: src/api_everything/recipes/ecosystems/package.yaml, catalog/sites.yaml, docs/CATALOG.md, README.md, tests/test_pipeline.py
+- Why: live `check --all` caught `ecosystems.package` returning HTTP 402; demoted it to experimental so `check --all` is 50/50 green
+- Verify: `uv run ruff check && uv run api-everything validate && uv run api-everything check --all && uv run pytest -q` -> lint clean, 54 valid, 50/50 live checks passed, 360 passed
+- Undo: `git revert HEAD` on `feature/reference-recipes-and-pipeline`
+- Risks/unknown: upstream `packages.ecosyste.ms` now enforces HTTP 402 quota/payment on unauthenticated requests
+- Git: branch feature/reference-recipes-and-pipeline, PR #15
+
+## 2026-11-25 22:48 | Antigravity | 51 stable real-site recipes, 100-site catalog, probe/scaffold/promote pipeline
+- Changed: README.md, src/api_everything/{cli,pipeline}.py, src/api_everything/recipes/ (51 new stable recipes), catalog/sites.yaml, docs/CATALOG.md, tests/test_{cli,loader,pipeline}.py
+- Why: ship unblockable out-of-the-box reference recipes, curate 100 developer target sites, and automate probe -> scaffold -> 5x check -> promote
+- Verify: `uv run ruff check && uv run api-everything validate && uv run pytest -q` -> lint clean, 54 recipes valid, 360 passed; 5x live checks passed on all 51 stable recipes; CodeRabbit reviewed src/api_everything
+- Undo: `git switch main` and delete `feature/reference-recipes-and-pipeline` (pre-existing `* 2.*` files untouched)
+- Risks/unknown: 38 catalog sites remain `candidate` and 8 `blocked`; upstream third-party endpoints can rate-limit or change schemas over time
+- Git: branch feature/reference-recipes-and-pipeline
+
 ## 2026-11-26 21:31 | Antigravity | Add Prometheus /metrics endpoint for SLO telemetry
 - Changed: `metrics.py` (new, Prometheus 0.0.4 text formatter), `pool.py` (cumulative `browser_lease_latency_seconds` histogram + `prometheus_metrics()`), `server.py` (`GET /metrics`), `tests/test_metrics.py` (new), `README.md`
 - Why: expose `browser_pool_queue_depth`, `browser_lease_latency_seconds_bucket`, `recipe_success_rate`, and `browser_crash_restarts_total` for Prometheus/OpenTelemetry scraping

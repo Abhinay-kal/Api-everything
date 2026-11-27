@@ -1,0 +1,22 @@
+schema_version: 1
+name: crates.reverse_deps
+recipe_version: '1'
+status: stable
+description: Fetch reverse dependencies (dependents) of a Rust crate on crates.io.
+session: none
+url: https://crates.io/api/v1/crates/{{crate}}/reverse_dependencies?per_page=10
+matcher:
+  url_regex: crates\.io/api/v1/crates/[^/?#]+/reverse_dependencies(\?|$)
+collect: first
+check:
+  params:
+    crate: serde
+  expect:
+  - path: $.dependencies
+    non_empty: true
+    type: list
+params:
+  crate:
+    type: string
+    max_length: 100
+    description: Crate name.

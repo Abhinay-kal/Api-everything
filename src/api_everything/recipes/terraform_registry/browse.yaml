@@ -1,0 +1,25 @@
+schema_version: 1
+name: terraform_registry.browse
+recipe_version: '1'
+status: stable
+description: Browse Terraform modules via Registry SPA XHR.
+session: none
+url: https://registry.terraform.io/browse/modules?q={{q}}
+matcher:
+  url_regex: registry\.terraform\.io/v2/modules(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.data
+    non_empty: true
+    type: list
+  - path: $.data[*].id
+    non_empty: true
+    type: string
+  params:
+    q: vpc
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for terraform_registry.browse.

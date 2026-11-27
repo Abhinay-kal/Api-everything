@@ -143,6 +143,21 @@ def test_serve_docs_flag_enables_api_docs(monkeypatch, capsys):
     assert "http://127.0.0.1:8750/docs" in capsys.readouterr().out
 
 
+def test_serve_ui_flag_enables_playground_ui(monkeypatch, capsys):
+    import api_everything.cli as cli
+
+    seen = {}
+
+    async def serve(app, config):
+        seen["routes"] = [getattr(r, "path", None) for r in app.routes]
+
+    monkeypatch.setattr(cli, "Pool", FakePool)
+    monkeypatch.setattr(cli, "serve_until_stopped", serve)
+    assert main(["serve", "--ui"]) == 0
+    assert "/ui" in seen["routes"]
+    assert "http://127.0.0.1:8750/ui" in capsys.readouterr().out
+
+
 def test_the_uvicorn_server_is_built_with_the_access_log_off(monkeypatch):
     import asyncio
 
@@ -225,7 +240,8 @@ def test_validate_flags_experimental_recipes(capsys):
 
 def test_check_all_includes_experimental_recipes_only_when_asked(monkeypatch, capsys):
     import api_everything.cli as cli
-    from api_everything.check import CheckResult
+    from api_everything.check import CheckResult, is_local
+    from api_everything.recipe.loader import bundled_recipes_dir, load_recipes
 
     seen = []
 
@@ -234,14 +250,33 @@ def test_check_all_includes_experimental_recipes_only_when_asked(monkeypatch, ca
         return [CheckResult(r.name, True, "ok", 1) for r in recipes]
 
     monkeypatch.setattr(cli, "_check", fake_check)
-    assert main(["check", "--all"]) == 0  # nothing left: mock is local, the others experimental
-    assert seen == []
+    bundled = load_recipes(bundled_recipes_dir()).recipes
+    expected_stable = sorted(
+        n for n, r in bundled.items() if r.status == "stable" and not is_local(r)
+    )
+    expected_all = sorted(n for n, r in bundled.items() if not is_local(r))
+    assert main(["check", "--all"]) == 0
+    assert seen == [expected_stable]
+    assert {
+        "github.explore",
+        "hackernews.search",
+        "mastodon.explore",
+        "substack.search",
+        "wikipedia.summary",
+    } <= set(seen[0])
+    assert "reddit.search" not in seen[0] and "quora.answers" not in seen[0]
     assert main(["check", "--all", "--include-experimental"]) == 0
-    assert seen == [["quora.answers", "reddit.search"]]
+    assert seen[1] == expected_all
+    assert {"reddit.search", "quora.answers"} <= set(seen[1])
 
 
-def test_check_all_skips_recipes_for_this_machine_unless_asked(capsys):
-    assert main(["check", "--all"]) == 0  # only the bundled demo, which points at localhost
+def test_check_all_skips_recipes_for_this_machine_unless_asked(monkeypatch, tmp_path, capsys):
+    import api_everything.cli as cli
+
+    local_only = RECIPE.replace("https://example.com/x", "http://127.0.0.1:8799/page")
+    write_recipe(tmp_path, "mock", "items", text=local_only)
+    monkeypatch.setattr(cli, "bundled_recipes_dir", lambda: tmp_path)
+    assert main(["check", "--all"]) == 0
     assert "nothing to check" in capsys.readouterr().out
 
 

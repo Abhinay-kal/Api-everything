@@ -1,0 +1,20 @@
+# Draft recipe for stackexchange.sites (status: experimental until promoted).
+# Verify and promote: api-everything promote stackexchange.sites
+schema_version: 1
+name: stackexchange.sites
+recipe_version: '1'
+status: stable
+description: Directory of technical Q&A communities across Stack Exchange.
+session: none
+url: https://api.stackexchange.com/2.3/sites?pagesize=50
+matcher:
+  url_regex: api\.stackexchange\.com/2\.3/sites(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].name
+    non_empty: true
+    type: string

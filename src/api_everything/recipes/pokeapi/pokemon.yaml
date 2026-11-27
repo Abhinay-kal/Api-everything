@@ -1,0 +1,24 @@
+# Draft recipe for pokeapi.pokemon (status: experimental until promoted).
+# Verify and promote: api-everything promote pokeapi.pokemon
+schema_version: 1
+name: pokeapi.pokemon
+recipe_version: '1'
+status: stable
+description: Pokémon REST JSON for developer demos and tests.
+session: none
+url: https://pokeapi.co/api/v2/pokemon/{{name}}
+matcher:
+  url_regex: pokeapi\.co/api/v2/pokemon/[^/?#]+(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.abilities
+    non_empty: true
+    type: list
+  params:
+    name: pikachu
+params:
+  name:
+    type: string
+    max_length: 200
+    description: Parameter name for pokeapi.pokemon.

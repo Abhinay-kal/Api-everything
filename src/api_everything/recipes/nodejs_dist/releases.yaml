@@ -1,0 +1,17 @@
+# Draft recipe for nodejs_dist.releases (status: experimental until promoted).
+# Verify and promote: api-everything promote nodejs_dist.releases
+schema_version: 1
+name: nodejs_dist.releases
+recipe_version: '1'
+status: stable
+description: Official Node.js release versions and LTS metadata JSON.
+session: none
+url: https://nodejs.org/dist/index.json
+matcher:
+  url_regex: nodejs\.org/dist/index\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list

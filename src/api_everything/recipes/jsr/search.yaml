@@ -1,0 +1,27 @@
+# Draft recipe for jsr.search (status: experimental until promoted).
+# Verify and promote: api-everything promote jsr.search
+schema_version: 1
+name: jsr.search
+recipe_version: '1'
+status: stable
+description: Modern TypeScript/Deno/Node JSR package search JSON.
+session: none
+url: https://api.jsr.io/packages?query={{q}}
+matcher:
+  url_regex: api\.jsr\.io/packages(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.items
+    non_empty: true
+    type: list
+  - path: $.items[*].name
+    non_empty: true
+    type: string
+  params:
+    q: http
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for jsr.search.

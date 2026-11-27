@@ -1,0 +1,24 @@
+# Draft recipe for ripe_stat.prefix (status: experimental until promoted).
+# Verify and promote: api-everything promote ripe_stat.prefix
+schema_version: 1
+name: ripe_stat.prefix
+recipe_version: '1'
+status: stable
+description: RIPE NCC BGP prefix and announcing ASN overview JSON.
+session: none
+url: https://stat.ripe.net/data/prefix-overview/data.json?resource={{ip}}
+matcher:
+  url_regex: stat\.ripe\.net/data/prefix\-overview/data\.json(\?|$)
+collect: first
+check:
+  expect:
+  - path: $.messages
+    non_empty: true
+    type: list
+  params:
+    ip: 8.8.8.8
+params:
+  ip:
+    type: string
+    max_length: 200
+    description: Parameter ip for ripe_stat.prefix.

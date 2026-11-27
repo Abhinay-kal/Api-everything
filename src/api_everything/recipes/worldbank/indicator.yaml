@@ -1,0 +1,17 @@
+# Draft recipe for worldbank.indicator (status: experimental until promoted).
+# Verify and promote: api-everything promote worldbank.indicator
+schema_version: 1
+name: worldbank.indicator
+recipe_version: '1'
+status: stable
+description: Macroeconomic time-series indicators across countries.
+session: none
+url: https://api.worldbank.org/v2/country/IND/indicator/NY.GDP.MKTP.CD?format=json
+matcher:
+  url_regex: api\.worldbank\.org/v2/country/IND/indicator/NY\.GDP\.MKTP\.CD(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: list

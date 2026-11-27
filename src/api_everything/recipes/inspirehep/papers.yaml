@@ -1,0 +1,24 @@
+# Draft recipe for inspirehep.papers (status: experimental until promoted).
+# Verify and promote: api-everything promote inspirehep.papers
+schema_version: 1
+name: inspirehep.papers
+recipe_version: '1'
+status: stable
+description: Physics and CS preprint literature search JSON.
+session: none
+url: https://inspirehep.net/api/literature?q={{q}}&size=10
+matcher:
+  url_regex: inspirehep\.net/api/literature(\?|$)
+collect: first
+check:
+  expect:
+  - path: $
+    non_empty: true
+    type: object
+  params:
+    q: transformer
+params:
+  q:
+    type: string
+    max_length: 200
+    description: Parameter q for inspirehep.papers.

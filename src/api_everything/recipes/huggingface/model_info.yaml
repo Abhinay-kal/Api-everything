@@ -1,0 +1,27 @@
+schema_version: 1
+name: huggingface.model_info
+recipe_version: '1'
+status: stable
+description: Fetch full metadata for a specific Hugging Face model repo.
+session: none
+url: https://huggingface.co/api/models/{{owner}}/{{model}}
+matcher:
+  url_regex: huggingface\.co/api/models/[^/?#]+/[^/?#]+(\?|$)
+collect: first
+check:
+  params:
+    owner: BAAI
+    model: bge-small-en-v1.5
+  expect:
+  - path: $.id
+    non_empty: true
+    type: string
+params:
+  owner:
+    type: string
+    max_length: 100
+    description: Model owner/org.
+  model:
+    type: string
+    max_length: 150
+    description: Model repo name.
