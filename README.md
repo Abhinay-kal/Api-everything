@@ -34,7 +34,7 @@ browser and reading its own response works. Watch it from a clone with
 recipes, checks, logins, and the recipe-scaffolding pipeline). **244 real-site recipes ship marked
 `stable`** (the 5 reference recipes below plus 239 from the
 [developer catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md)), each after 5 consecutive passing live checks when it was
-added (last additions 2026-11-25). Sites change, so run `api-everything check` to see how they do
+added (last additions 2026-11-26). Sites change, so run `api-everything check` to see how they do
 today. The mock-site latency targets have not been validly measured on a quiet machine yet; see
 [bench/README.md](https://github.com/Abhinay-kal/Api-everything/blob/main/bench/README.md) for every run.
 
@@ -92,7 +92,7 @@ docker run --rm --init -p 8750:8750 \
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
-| `api-everything probe TARGET` | Inspect live XHR/fetch JSON calls from a URL or catalog site ID |
+| `api-everything probe TARGET` | Inspect live XHR/fetch JSON calls from a URL (catalog site IDs need a clone of the repository) |
 | `api-everything scaffold TARGET` | Generate a draft YAML recipe (with optional `--probe` auto-detection) |
 | `api-everything promote NAME` | Run N consecutive live checks (default 5) and promote to `stable` |
 | `api-everything chrome PROFILE` | Start the Chrome an *attached* profile connects to (see below) |
@@ -164,7 +164,8 @@ live checks; `reddit.search` and `quora.answers` did not pass and stay `experime
 deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those
 blocks. `check --all` skips experimental recipes unless you pass `--include-experimental`. To write
 a recipe that works, see [docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md), or use the
-[100-site catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md) with `probe`, `scaffold`, and `promote`.
+[100-site catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md) with `probe`, `scaffold`, and `promote` from a clone of the repository (the
+catalog file is not part of the installed package).
 
 ## Scheduling live checks
 
