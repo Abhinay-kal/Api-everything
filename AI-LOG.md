@@ -1,3 +1,11 @@
+## 2026-11-28 23:26 | Claude Code | Include the PR 14 URL origin fix on current main
+- Changed: `src/api_everything/{delivery.py,recipe/schema.py}`, `tests/test_{delivery,recipe_schema}.py`, `AGENTS.md`
+- Why: close the disguised-host gap before the public launch; PR 14 conflicted with main (notes files only)
+- Verify: `scripts/check full` 677 passed; loosening the rule made 44 tests fail; both run
+- Undo: close the PR, or revert the `fix(schema)` commit after merge
+- Risks/unknown: not yet tested together with PR 16 (growth-pack); Linux unverified
+- Git: branch bugfix/recipe-url-origin
+
 ## 2026-11-27 22:05 | Antigravity | Bump version to 0.6.0 and merge PR #15
 - Changed: `src/api_everything/__init__.py` (`0.6.0`)
 - Why: release `--ui` Web Playground, `cache_ttl`, typed OpenAPI, GraphQL `operationName` matcher, and click/type recording to PyPI & GHCR
