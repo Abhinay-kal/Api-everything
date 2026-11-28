@@ -1,3 +1,11 @@
+## 2026-11-29 00:02 | Claude Code | Update PR 16 with main and fix the clash with PR 17
+- Changed: merge of `main`, `src/api_everything/server.py`, `tests/test_server.py`, `AI-LOG.md`, `AGENTS.md`
+- Why: PR 16's UI endpoints imported the removed `_LITERAL_ORIGIN`, so the merged program could not start
+- Verify: `scripts/check full` 693 passed; weakening the UI URL check made the 2 new tests fail; both run
+- Undo: `git revert -m 1` the `chore(merge)` commit
+- Risks/unknown: Linux, the browser extension and a real UI probe by hand not run
+- Git: branch feature/growth-pack, PR #16
+
 ## 2026-11-28 23:26 | Claude Code | Include the PR 14 URL origin fix on current main
 - Changed: `src/api_everything/{delivery.py,recipe/schema.py}`, `tests/test_{delivery,recipe_schema}.py`, `AGENTS.md`
 - Why: close the disguised-host gap before the public launch; PR 14 conflicted with main (notes files only)
