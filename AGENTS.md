@@ -113,12 +113,16 @@ in that conversation. Never push the default branch, force-push or delete branch
   `repair apply`.
 - Stop what you start: mock-site and Chrome processes from experiments, scratch folders.
 
-## Handoff (state on 2026-11-17)
+## Handoff (state on 2026-11-28)
 
 Everything on the roadmap through v0.5 is merged to `main` (PRs 1, 6 to 12 merged; 2 to 5 were
 closed as superseded; the community recipe repo `Abhinay-kal/api-everything-recipes` is private and
-seeded). 571 tests exist; the last complete run (570, before the final test was added) passed.
+seeded).
 Update this section and its date when you change the state.
+
+The recipe URL origin rule is hardened on `bugfix/recipe-url-origin` (replaces PR 14); the full
+suite there passed on 2026-11-28 (677 tests). The user is preparing the public launch and chose to
+keep the full git history.
 
 Open items, none started:
 
@@ -127,12 +131,9 @@ Open items, none started:
 2. **Fix GitHub Actions billing** (the user's account), then confirm CI is green; the Linux path is
    unverified for everything.
 3. **`quora.answers`** is untested (needs the user to sign in by hand and pass Cloudflare).
-4. **Tighten the recipe schema:** it still accepts `https://evil.example\@host/` and `user@` URLs
-   for hand-written recipes (Chrome reads the first as another host). Delivery and repair already
-   refuse them.
-5. Before going public: PyPI metadata/workflow prepared for `0.5.0` (`.github/workflows/pypi.yml`); confirm `api-everything` availability in browser before `uv publish`, decide when to make the recipes
+4. Before going public: PyPI metadata/workflow prepared for `0.5.0` (`.github/workflows/pypi.yml`); confirm `api-everything` availability in browser before `uv publish`, decide when to make the recipes
    repo public, and review the README disclaimer.
-6. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
+5. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
    typing into `actions`, a daemon that reloads recipes without restart.
 
 Ask the user before choosing among these; they like decisions settled one question at a time, each
