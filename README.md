@@ -115,16 +115,6 @@ uvx api-everything serve --ui --watch
 
 ![Api-everything Web Playground UI](https://raw.githubusercontent.com/Abhinay-kal/Api-everything/main/docs/playground.png)
 
-## Latency & Benchmarks
-
-Measured against the bundled token-gated `mock_site` (macOS arm64, 10 cores, Chrome 158, 26.5% CPU busy / load 4.36 — see [bench/README.md](https://github.com/Abhinay-kal/Api-everything/blob/main/bench/README.md) for full details and 20/100-concurrent saturation runs):
-
-| Mode | Median Latency (p50) | Notes |
-|---|---|---|
-| **Cold start** (first isolated context) | `1100.5 ms` | Launches fresh context + page + captures JSON |
-| **Warm Chrome lease** (single caller) | `529.8 ms` | Reuses warm browser process (`mock_site`) |
-| **`cache_ttl` hit** (in-memory LRU) | `0.82 ms` | `<1 ms` repeat responses; protects upstream rate limits |
-
 ## SDKs, Chrome Extension & MCP Registry
 
 - **Python SDK:** `from api_everything import Client` — see [examples/python_quickstart.py](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/python_quickstart.py)

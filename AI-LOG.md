@@ -1,6 +1,6 @@
 ## 2026-11-29 00:12 | Claude Code | Launch cleanup and version 0.7.0
 - Changed: `README.md`, `pyproject.toml`, `server.json`, `__init__.py`, `extension/manifest.json`, `AGENTS.md`, `AI-LOG.md`
-- Why: remove broken or unproven claims, fit the MCP Registry limits, keep notes and duplicate files out of the package
+- Why: remove broken or unproven claims (incl. the busy-machine speed table), fit MCP Registry limits, trim the package
 - Verify: built wheel served `hackernews.search` (HTTP 200) from an empty folder; `server.json` validates; full tests and Docker build, see PR
 - Undo: close the PR, or revert its commits after merge
 - Risks/unknown: public links and images 404 until the repo is public; 244 recipes not re-checked; Linux unverified
