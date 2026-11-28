@@ -1,12 +1,12 @@
 schema_version: 1
 name: npmtrends.compare
-recipe_version: '1'
+recipe_version: '2'
 status: stable
 description: Compare npm package download trends via npmtrends.com XHR.
 session: none
 url: https://npmtrends.com/{{pkg}}
 matcher:
-  url_regex: npm\-trends\-proxy\.uidotdev\.workers\.dev/npm/downloads/range/2025\-11\-23:2026\-11\-21/react(\?|$)
+  url_regex: npm\-trends\-proxy\.uidotdev\.workers\.dev/npm/downloads/range/\d{4}\-\d{2}\-\d{2}:\d{4}\-\d{2}\-\d{2}/react(\?|$)
 collect: first
 check:
   expect:

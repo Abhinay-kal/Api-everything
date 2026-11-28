@@ -1,7 +1,7 @@
 schema_version: 1
 name: sequelize_docs.search
 recipe_version: '1'
-status: stable
+status: experimental
 description: Search Sequelize Docs via browser search modal XHR.
 session: none
 params:

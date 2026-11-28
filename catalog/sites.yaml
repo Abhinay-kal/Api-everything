@@ -973,7 +973,7 @@ sites:
   endpoint: results
   session: none
   capture_mode: json_endpoint
-  status: stable
+  status: experimental
   recipe: techempower.results
   sample_params: {}
   notes: TechEmpower web framework benchmark Round 23 JSON results.
@@ -2594,7 +2594,7 @@ sites:
   endpoint: search
   session: none
   capture_mode: xhr
-  status: stable
+  status: experimental
   recipe: sequelize_docs.search
   sample_params:
     q: model
