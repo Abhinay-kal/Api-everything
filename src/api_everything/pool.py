@@ -375,15 +375,20 @@ class Pool:
         *,
         deadline_seconds: float | None = None,
         hook: Hook | None = None,
+        debug_capture: bool = False,
     ) -> RunResult:
         """Run a recipe within one end-to-end deadline, covering waiting and execution."""
         limits = self._config.deadline
         wanted = limits.default_seconds if deadline_seconds is None else deadline_seconds
+        if recipe.deadline_seconds is not None:
+            wanted = min(wanted, recipe.deadline_seconds)
         budget = min(wanted, limits.max_seconds)  # callers may lower the deadline, never raise it
         started = self._clock()
         info = _RunInfo()
         try:
-            result = await self._execute(recipe, params, budget, started, hook, info)
+            result = await self._execute(
+                recipe, params, budget, started, hook, info, debug_capture=debug_capture
+            )
         except RunError as err:
             self._record(err.code, started, info)
             raise
@@ -398,6 +403,8 @@ class Pool:
         started: float,
         hook: Hook | None,
         info: _RunInfo,
+        *,
+        debug_capture: bool = False,
     ) -> RunResult:
         # Fail fast: bad parameters or a forbidden eval cost no queue place, token or Chrome.
         precheck(recipe, params, self._config.allow_eval)
@@ -426,7 +433,9 @@ class Pool:
             browser = await lane.holder.lease()
             try:
                 info.executed = True
-                return await self._call_runner(browser, recipe, params, max(left(), 0.001), hook)
+                return await self._call_runner(
+                    browser, recipe, params, max(left(), 0.001), hook, debug_capture=debug_capture
+                )
             finally:
                 lane.holder.release(browser)
         finally:
@@ -444,6 +453,31 @@ class Pool:
             meta=err.meta,
         )
 
+    async def _recycle_or_close(self, browser: _Browser, lease: Lease, clean_ok: bool) -> None:
+        pool_cfg = self._config.pool
+        uses = getattr(lease, "_ae_uses", 0) + 1
+        lease._ae_uses = uses  # type: ignore[attr-defined]
+        can_reuse = (
+            pool_cfg.reuse_contexts
+            and clean_ok
+            and not browser.retiring
+            and not browser.stopped
+            and browser.driver.is_alive()
+            and uses < pool_cfg.reuse_max_runs
+        )
+        if can_reuse:
+            try:
+                await lease.context.clear_cookies()
+                await lease.page.goto("about:blank", wait_until="commit")
+                await lease.page.evaluate(
+                    "() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} }"
+                )
+                browser.warm.append(lease)
+                return
+            except Exception:
+                pass
+        await browser.driver.close_lease(lease)
+
     async def _call_runner(
         self,
         browser: _Browser,
@@ -451,20 +485,25 @@ class Pool:
         params: Mapping[str, Any] | None,
         remaining: float,
         hook: Hook | None,
+        *,
+        debug_capture: bool = False,
     ) -> RunResult:
         lease: Lease | None = None
+        clean_ok = False
         try:
             lease = await browser.take()
-            return await self._runner(
-                browser.driver,
-                recipe,
-                params,
-                limits=self._config.limits,
-                deadline_seconds=remaining,
-                allow_eval=self._config.allow_eval,
-                hook=hook,
-                lease=lease,
-            )
+            kwargs: dict[str, Any] = {
+                "limits": self._config.limits,
+                "deadline_seconds": remaining,
+                "allow_eval": self._config.allow_eval,
+                "hook": hook,
+                "lease": lease,
+            }
+            if debug_capture:
+                kwargs["debug_capture"] = True
+            result = await self._runner(browser.driver, recipe, params, **kwargs)
+            clean_ok = True
+            return result
         except RunError as err:
             if not browser.driver.is_alive():
                 raise self._crashed(recipe) from err
@@ -484,7 +523,9 @@ class Pool:
         finally:
             if lease is not None:
                 # Release it in the background: the caller should not wait for a context to close.
-                task = asyncio.ensure_future(browser.driver.close_lease(lease))
+                task = asyncio.ensure_future(
+                    self._recycle_or_close(browser, lease, clean_ok and recipe.session == "none")
+                )
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
 

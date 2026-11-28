@@ -286,6 +286,19 @@ async def test_api_docs_are_exposed_when_opted_in():
 async def test_no_ui_is_exposed_by_default():
     client, _, _ = build()
     assert (await client.get("/ui")).status_code == 404
+    assert (
+        await client.post("/v1/ui/probe", json={"url": "https://example.com"})
+    ).status_code == 404
+    assert (
+        await client.post("/v1/ui/scaffold", json={"name": "a.b", "url": "https://x.io"})
+    ).status_code == 404
+
+
+async def test_reload_endpoint_refreshes_recipes():
+    client, _, _ = build()
+    res = await client.post("/v1/reload")
+    assert res.status_code == 200
+    assert res.json()["status"] == "reloaded"
 
 
 async def test_ui_is_exposed_when_opted_in():
@@ -294,6 +307,23 @@ async def test_ui_is_exposed_when_opted_in():
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
     assert "Api-everything Playground" in res.text
+
+
+@pytest.mark.parametrize(
+    "url", [r"https://evil.example\@shop.example.com/x", "https://user@host.example/"]
+)
+async def test_ui_probe_and_scaffold_refuse_disguised_hosts(url, tmp_path: Path, monkeypatch):
+    def never(*args, **kwargs):
+        raise AssertionError("a disguised URL must be refused before it is used")
+
+    monkeypatch.setattr("api_everything.server.probe_target", never)
+    monkeypatch.setattr("api_everything.server.scaffold_recipe", never)
+    app = create_app(Config(recipes_dir=tmp_path), LoadedRecipes(), pool=StubPool(), ui=True)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
+    for path, body in [("probe", {"url": url}), ("scaffold", {"name": "a.b", "url": url})]:
+        res = await client.post(f"/v1/ui/{path}", json=body)
+        assert res.status_code == 400
+        assert res.json()["error"]["code"] == "invalid_params"
 
 
 async def test_ui_shell_accessible_with_token_while_api_stays_protected():
@@ -374,6 +404,7 @@ async def test_a_recipe_definition_is_returned_and_unknown_is_404():
         "url_regex": "/api",
         "accept_status": None,
         "graphql_operation": None,
+        "transport": "http",
     }
     assert (await client.get("/v1/recipes/no.such")).status_code == 404
 

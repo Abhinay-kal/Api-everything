@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import math
 import time
 from collections.abc import Mapping
@@ -37,18 +38,23 @@ from typing import Any
 import psutil
 from fastapi import FastAPI, Request
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 
 from api_everything import __version__
-from api_everything.cache import ResponseCache, make_cache_key
+from api_everything.cache import ResponseCache, Singleflight, make_cache_key
 from api_everything.config import Config
+from api_everything.driver import shared_driver_class
+from api_everything.engine import stream_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.openapi import enrich_openapi_schema
+from api_everything.pipeline import PipelineError, probe_target, scaffold_recipe
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.recipe.params import bind_params
+from api_everything.recipe.schema import plain_origin
+from api_everything.reloader import RecipeReloader
 from api_everything.runlog import log_run
 from api_everything.ui import PLAYGROUND_HTML
 
@@ -203,18 +209,36 @@ def create_app(
     pool: Pool | None = None,
     docs: bool = False,
     ui: bool = False,
+    watch: bool = False,
 ) -> FastAPI:
     pool = pool or Pool(config)
     hooks = load_hooks(config.hooks_dir, recipes.recipes.values())
+    reloader = RecipeReloader(config, recipes, hooks)
     cache = ResponseCache()
+    singleflight = Singleflight()
     started_at = time.monotonic()
+
+    def _reset_after_reload() -> None:
+        cache._entries.clear()
+        app.openapi_schema = None
+
+    async def _watch_loop() -> None:
+        while True:
+            await asyncio.sleep(1.5)
+            changed, _ = await asyncio.to_thread(reloader.reload_if_changed)
+            if changed:
+                _reset_after_reload()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await pool.start()
+        watch_task = asyncio.create_task(_watch_loop()) if watch else None
         try:
             yield
         finally:
+            if watch_task is not None:
+                watch_task.cancel()
+                await asyncio.gather(watch_task, return_exceptions=True)
             await pool.stop()
 
     # Docs and schema routes are off by default; opt in with `api-everything serve --docs`.
@@ -228,6 +252,7 @@ def create_app(
     )
     app.state.pool = pool
     app.state.cache = cache
+    app.state.reloader = reloader
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -261,6 +286,74 @@ def create_app(
         @app.get("/ui", include_in_schema=False)
         async def playground_ui() -> HTMLResponse:
             return HTMLResponse(PLAYGROUND_HTML)
+
+        @app.post("/v1/ui/probe", include_in_schema=False)
+        async def probe_url_endpoint(request: Request):
+            try:
+                body = await request.json()
+            except ValueError:
+                return _error("invalid_params", "request body must be JSON", 400)
+            url = str(body.get("url", "")).strip() if isinstance(body, dict) else ""
+            if plain_origin(url) is None:
+                return _error(
+                    "invalid_params", "url must start with http:// or https://", 400
+                )
+            wait_ms = int(body.get("wait_ms", 2500)) if isinstance(body, dict) else 2500
+            wait_ms = max(0, min(wait_ms, 10000))
+            try:
+                report = await probe_target(url, wait_ms=wait_ms)
+            except PipelineError as exc:
+                return _error("probe_failed", str(exc), 502)
+            return report.to_dict()
+
+        @app.post("/v1/ui/scaffold", include_in_schema=False)
+        async def scaffold_from_ui(request: Request):
+            if config.recipes_dir is None:
+                return _error(
+                    "config_error",
+                    "recipes_dir is not configured; set recipes_dir in api-everything.yaml",
+                    400,
+                )
+            try:
+                body = await request.json()
+            except ValueError:
+                return _error("invalid_params", "request body must be JSON", 400)
+            if not isinstance(body, dict):
+                return _error("invalid_params", "request body must be a JSON object", 400)
+            target = str(body.get("name", "")).strip()
+            url = str(body.get("url", "")).strip()
+            matcher = str(body.get("matcher", "")).strip() or None
+            if not target or plain_origin(url) is None:
+                return _error(
+                    "invalid_params", "name (<site>.<endpoint>) and http(s) url are required", 400
+                )
+            try:
+                path, saved = scaffold_recipe(
+                    target,
+                    out_dir=config.recipes_dir,
+                    url=url,
+                    url_regex=matcher,
+                    overwrite=bool(body.get("overwrite", False)),
+                )
+            except PipelineError as exc:
+                return _error("scaffold_failed", str(exc), 400)
+            ok, problems = reloader.reload_now()
+            if ok:
+                _reset_after_reload()
+            return {
+                "recipe": saved.name,
+                "path": str(path),
+                "reloaded": ok,
+                "problems": problems,
+            }
+
+    @app.post("/v1/reload")
+    async def reload_endpoint():
+        ok, problems = await asyncio.to_thread(reloader.reload_now)
+        if ok:
+            _reset_after_reload()
+            return {"status": "reloaded", "count": len(recipes.recipes)}
+        return _error("reload_failed", "; ".join(problems), 400)
 
     @app.get("/metrics")
     async def metrics() -> PlainTextResponse:
@@ -340,13 +433,33 @@ def create_app(
                             params=params,
                         )
                         return response
-            result = await pool.run(
-                recipe, params, deadline_seconds=_parse_deadline(request), hook=hooks.get(name)
-            )
-            if cache_key is not None:
-                cache.put(cache_key, result.data, result.meta, recipe.cache_ttl)
-            meta = result.meta
-            response = JSONResponse({"data": result.data, "meta": result.meta})
+            if cache_key is not None and not bypass:
+                async def _run_and_cache():
+                    res = await pool.run(
+                        recipe,
+                        params,
+                        deadline_seconds=_parse_deadline(request),
+                        hook=hooks.get(name),
+                    )
+                    cache.put(cache_key, res.data, res.meta, recipe.cache_ttl)
+                    return res
+
+                result, coalesced = await singleflight.run_coalesced(cache_key, _run_and_cache)
+                meta = dict(result.meta)
+                if coalesced:
+                    meta["coalesced"] = True
+                response = JSONResponse({"data": result.data, "meta": meta})
+            else:
+                result = await pool.run(
+                    recipe,
+                    params,
+                    deadline_seconds=_parse_deadline(request),
+                    hook=hooks.get(name),
+                )
+                if cache_key is not None:
+                    cache.put(cache_key, result.data, result.meta, recipe.cache_ttl)
+                meta = result.meta
+                response = JSONResponse({"data": result.data, "meta": result.meta})
         except RunError as err:
             outcome, http_status, meta = err.code, err.http_status, err.meta
             response = _from_run_error(err)
@@ -367,6 +480,52 @@ def create_app(
             params=params,
         )
         return response
+
+    @app.get("/v1/stream/{name}")
+    async def stream_endpoint(name: str, request: Request):
+        recipe = recipes.recipes.get(name)
+        if recipe is None:
+            return _error("recipe_not_found", f"no recipe named {name!r}", 404)
+        if recipe.profile_name and config.token is None:
+            return _error(
+                "token_required",
+                "this recipe runs in a logged-in profile, so an API token must be set "
+                "(API_EVERYTHING_TOKEN) even on localhost",
+                403,
+                {"recipe": name},
+            )
+        try:
+            params = await _collect_params(request)
+            deadline = _parse_deadline(request) or config.deadline.default_seconds
+            deadline = min(deadline, config.deadline.max_seconds)
+            if recipe.deadline_seconds is not None:
+                deadline = min(deadline, recipe.deadline_seconds)
+        except RunError as err:
+            return _from_run_error(err)
+
+        fmt = request.query_params.get("format", "sse").lower()
+        ndjson = fmt == "ndjson"
+        media_type = "application/x-ndjson" if ndjson else "text/event-stream"
+        driver_cls = shared_driver_class(config)
+
+        async def _events():
+            driver = driver_cls()
+            await driver.start()
+            try:
+                async for item in stream_recipe(
+                    driver,
+                    recipe,
+                    params,
+                    limits=config.limits,
+                    deadline_seconds=deadline,
+                    allow_eval=config.allow_eval,
+                ):
+                    line = json.dumps(item, ensure_ascii=False)
+                    yield f"{line}\n" if ndjson else f"data: {line}\n\n"
+            finally:
+                await driver.stop()
+
+        return StreamingResponse(_events(), media_type=media_type)
 
     if docs:
 

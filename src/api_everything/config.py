@@ -133,6 +133,9 @@ class PoolConfig(_Section):
     # Each Chrome is replaced after this many runs or minutes (drained first).
     recycle_after_runs: int = Field(default=200, ge=1)
     recycle_after_minutes: int = Field(default=60, ge=1)
+    # Opt-in lease reuse on the shared `session: none` lane (resets cookies + storage).
+    reuse_contexts: bool = False
+    reuse_max_runs: int = Field(default=20, ge=1)
 
 
 class DeadlineConfig(_Section):

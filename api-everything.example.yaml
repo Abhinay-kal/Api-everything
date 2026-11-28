@@ -21,6 +21,8 @@ pool:
   warm_leases: 2         # isolated contexts kept open and ready; 0 turns pre-warming off
   recycle_after_runs: 200
   recycle_after_minutes: 60
+  reuse_contexts: false  # opt-in: reuse contexts after clearing cookies/storage
+  reuse_max_runs: 20     # recycle a reused context after this many runs
 
 deadline:
   default_seconds: 30    # one end-to-end limit per run (queue + rate limit + execution)

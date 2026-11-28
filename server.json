@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Abhinay-kal/api-everything",
+  "description": "Turn any website's internal JSON into a typed REST API and MCP server using a warm real browser pool — zero LLM scraping tokens.",
+  "repository": {
+    "url": "https://github.com/Abhinay-kal/Api-everything",
+    "source": "github"
+  },
+  "version": "0.6.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "api-everything",
+      "version": "0.6.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Run the stdio MCP bridge to a running `api-everything serve` daemon."
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "API_EVERYTHING_TOKEN_FILE",
+          "description": "Optional path to a file containing API_EVERYTHING_TOKEN when the daemon requires authentication.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

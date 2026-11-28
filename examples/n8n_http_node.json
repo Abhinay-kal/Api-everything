@@ -1,0 +1,23 @@
+{
+  "name": "Api-everything Recipe Call",
+  "nodes": [
+    {
+      "name": "Run hackernews.search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8750/v1/run/hackernews.search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.query || 'playwright' }}"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -13,6 +13,7 @@ Nothing here writes to stdout: on stdio, stdout belongs to the protocol.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 from dataclasses import dataclass
@@ -240,10 +241,38 @@ class Bridge:
         )
 
 
-async def serve_stdio(bridge: Bridge) -> None:
+async def _watch_tools(
+    bridge: Bridge, *, poll_interval_seconds: float
+) -> None:
+    last_sig: tuple[tuple[str, str], ...] | None = None
+    while True:
+        await asyncio.sleep(poll_interval_seconds)
+        try:
+            current = await bridge.recipes()
+        except BridgeProblem:
+            continue
+        sig = tuple(
+            (str(r.get("name")), json.dumps(r.get("params", {}), sort_keys=True))
+            for r in current
+        )
+        if last_sig is not None and sig != last_sig:
+            with contextlib.suppress(Exception):
+                await bridge._bus.publish(ToolsListChanged())
+        last_sig = sig
+
+
+async def serve_stdio(bridge: Bridge, *, poll_interval_seconds: float = 2.0) -> None:
     server = bridge.server()
+    watcher = (
+        asyncio.create_task(_watch_tools(bridge, poll_interval_seconds=poll_interval_seconds))
+        if poll_interval_seconds > 0
+        else None
+    )
     try:
         async with stdio_server() as (read_stream, write_stream):
             await server.run(read_stream, write_stream, bridge.options(server))
     finally:
+        if watcher is not None:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
         await bridge.aclose()

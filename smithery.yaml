@@ -1,0 +1,26 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      daemonUrl:
+        type: string
+        default: "http://127.0.0.1:8750"
+        description: "URL of the running `api-everything serve` daemon."
+      includeExperimental:
+        type: boolean
+        default: false
+        description: "Also expose experimental recipes."
+      includeProfiles:
+        type: boolean
+        default: false
+        description: "Also expose logged-in (profile:) recipes."
+  commandFunction: |-
+    (config) => {
+      const args = ["api-everything", "mcp"];
+      if (config.daemonUrl) args.push("--url", config.daemonUrl);
+      if (config.includeExperimental) args.push("--include-experimental");
+      if (config.includeProfiles) args.push("--include-profiles");
+      return { command: "uvx", args };
+    }

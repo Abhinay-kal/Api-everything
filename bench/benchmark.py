@@ -76,7 +76,8 @@ async def run(args: argparse.Namespace) -> dict:
             f"(load {info['load_average_1m']} on {info['cpu_cores']} cores). Numbers from a "
             "busy machine are not meaningful; close other apps, or use --wait-for-quiet.\n"
         )
-    print(f"{info['platform']}, {info['chrome']}, commit {info['git_commit']}")
+    browser = info.get("browser_version", info.get("browser"))
+    print(f"{info['platform']}, {browser}, commit {info['git_commit']}")
 
     async with stack(
         none_size=10, queue_depth=20, warm_leases=args.warm_leases, browser=args.browser

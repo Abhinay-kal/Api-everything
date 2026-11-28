@@ -1,3 +1,11 @@
+## 2026-11-29 00:02 | Claude Code | Update PR 16 with main and fix the clash with PR 17
+- Changed: merge of `main`, `src/api_everything/server.py`, `tests/test_server.py`, `AI-LOG.md`, `AGENTS.md`
+- Why: PR 16's UI endpoints imported the removed `_LITERAL_ORIGIN`, so the merged program could not start
+- Verify: `scripts/check full` 693 passed; weakening the UI URL check made the 2 new tests fail; both run
+- Undo: `git revert -m 1` the `chore(merge)` commit
+- Risks/unknown: Linux, the browser extension and a real UI probe by hand not run
+- Git: branch feature/growth-pack, PR #16
+
 ## 2026-11-28 23:26 | Claude Code | Include the PR 14 URL origin fix on current main
 - Changed: `src/api_everything/{delivery.py,recipe/schema.py}`, `tests/test_{delivery,recipe_schema}.py`, `AGENTS.md`
 - Why: close the disguised-host gap before the public launch; PR 14 conflicted with main (notes files only)
@@ -5,6 +13,30 @@
 - Undo: close the PR, or revert the `fix(schema)` commit after merge
 - Risks/unknown: not yet tested together with PR 16 (growth-pack); Linux unverified
 - Git: branch bugfix/recipe-url-origin
+
+## 2026-11-27 22:42 | Antigravity | Implement 8-feature pack: stream, codegen, paginate, watch, singleflight, MCP auto-reload, context reuse, deadline/debug-capture
+- Changed: `src/api_everything/{codegen,watch}.py` (new), `src/api_everything/{cache,check,cli,config,engine,mcp_bridge,pool,server}.py`, `src/api_everything/recipe/schema.py`, `api-everything.example.yaml`, `docs/RECIPES.md`, `README.md`, `tests/test_{codegen,watch,stream_and_pagination,cache}.py`
+- Why: complete streaming, typed client generation, pagination, webhook monitoring, singleflight coalescing, live MCP tool updates, opt-in context reuse, and debug-capture diagnostics
+- Verify: `scripts/check`
+- Undo: `agit` commit revert on `feature/growth-pack`
+- Risks/unknown: live `/v1/stream/{name}` against external WS/SSE sites and `reuse_contexts: true` under heavy load not run
+- Git: branch feature/growth-pack, PR #16
+
+## 2026-11-27 22:26 | Antigravity | Add benchmarks, MCP registry manifests, doctor CLI, MV3 extension, and TS client
+- Changed: `README.md`, `bench/{README.md,benchmark.py}`, `server.json`, `smithery.yaml`, `src/api_everything/{doctor,cli}.py`, `tests/test_doctor.py`, `extension/` (5 files), `examples/ts_quickstart.ts`
+- Why: publish real latency numbers, enable MCP Registry/Smithery discovery, add `doctor` diagnostics, 1-click Chrome MV3 recorder, and TS quickstart
+- Verify: `scripts/check` passed (493 passed); `api-everything doctor` passed; `mock_site` benchmark + cold/warm/`cache_ttl` measured
+- Undo: `agit` commit revert on `feature/growth-pack`
+- Risks/unknown: benchmark machine was 26.5% busy (`machine_quiet: false`); MV3 extension not manually loaded in Chrome UI yet
+- Git: branch feature/growth-pack, PR #16
+
+## 2026-11-27 22:10 | Antigravity | Add README badges/hero, hot-reload (`--watch`), Probe UI, Python Client + examples, and WS/SSE transport
+- Changed: `README.md`, `src/api_everything/{__init__,client,reloader,server,cli,ui,engine}.py`, `src/api_everything/recipe/schema.py`, `docs/RECIPES.md`, `examples/` (6 files), `tests/test_{reloader,client,transport,server}.py`
+- Why: polish landing page conversion, enable zero-restart recipe updates, visual probing in `--ui`, 3-line Python SDK + editor examples, and WebSocket/SSE capture
+- Verify: `ruff check` + `scripts/check` + `pytest tests/test_reloader.py tests/test_client.py tests/test_transport.py`
+- Undo: `agit` commit revert on new feature branch
+- Risks/unknown: live WebSocket/SSE capture against external streaming sites not run
+- Git: feature/growth-pack
 
 ## 2026-11-27 22:05 | Antigravity | Bump version to 0.6.0 and merge PR #15
 - Changed: `src/api_everything/__init__.py` (`0.6.0`)

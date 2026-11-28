@@ -1,10 +1,17 @@
 # Api-everything
 
-Serve a website's own internal JSON as an API. A warm pool of real Chrome browsers runs a
-small YAML recipe (open this page, do these steps, capture the response that matches), and
-the daemon returns the JSON the site's own page already received. It only reads
-responses; it never forges or alters requests, so the browser itself produces any
-tokens the site needs.
+[![PyPI version](https://img.shields.io/pypi/v/api-everything.svg)](https://pypi.org/project/api-everything/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/api-everything.svg)](https://pypi.org/project/api-everything/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://pypi.org/project/api-everything/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+[![CI](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml)
+
+**Turn any website's internal JSON into a typed REST API & MCP server — zero LLM tokens, zero HTML scraping.**
+
+A warm pool of real Chrome browsers runs a small YAML recipe (open this page, do these steps,
+capture the matching HTTP, GraphQL, WebSocket, or SSE response), and the daemon returns the JSON
+the site's own page already received. It only reads responses; it never forges or alters requests,
+so the browser itself produces any tokens the site needs.
 
 ![Api-everything terminal demo](docs/demo.gif)
 
@@ -75,7 +82,10 @@ works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
-| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (`--ui` for Playground at `/ui`, `--docs` for Swagger UI at `/docs`) |
+| `api-everything serve` | Run the daemon: a warm pool of Chrome browsers serving `/v1` (`--ui` for Playground at `/ui`, `--docs` for Swagger UI at `/docs`, `--watch` for hot-reload) |
+| `api-everything doctor` | Diagnose Python, Playwright, Chrome/Chromium, port, token, and recipe health |
+| `api-everything codegen` | Generate typed TypeScript (`--lang ts`) or Python (`--lang python`) clients |
+| `api-everything watch NAME` | Poll a recipe and emit JSON diffs or POST alerts to `--webhook` |
 | `api-everything validate` | Check every recipe without starting anything |
 | `api-everything check NAME... \| --all` | Run recipes' live checks; goes through a running daemon |
 | `api-everything login PROFILE` | Sign in by hand once for recipes that use a logged-in profile |
@@ -94,13 +104,31 @@ Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{nam
 
 ### Web Playground (`--ui`)
 
-Start the daemon with `--ui` to browse all bundled recipes, test parameters with auto-generated forms, copy `curl` commands, and inspect `/metrics` health locally at `http://127.0.0.1:8750/ui` (off by default):
+Start the daemon with `--ui` to browse all bundled recipes, test parameters with auto-generated forms, copy `curl` commands, probe live URLs, and inspect `/metrics` health locally at `http://127.0.0.1:8750/ui` (off by default):
 
 ```bash
-uvx api-everything serve --ui
+uvx api-everything serve --ui --watch
 ```
 
 ![Api-everything Web Playground UI](docs/playground.png)
+
+## Latency & Benchmarks
+
+Measured against the bundled token-gated `mock_site` (macOS arm64, 10 cores, Chrome 158, 26.5% CPU busy / load 4.36 — see [bench/README.md](bench/README.md) for full details and 20/100-concurrent saturation runs):
+
+| Mode | Median Latency (p50) | Notes |
+|---|---|---|
+| **Cold start** (first isolated context) | `1100.5 ms` | Launches fresh context + page + captures JSON |
+| **Warm Chrome lease** (single caller) | `529.8 ms` | Reuses warm browser process (`mock_site`) |
+| **`cache_ttl` hit** (in-memory LRU) | `0.82 ms` | `<1 ms` repeat responses; protects upstream rate limits |
+
+## SDKs, Chrome Extension & MCP Registry
+
+- **Python SDK:** `from api_everything import Client` — see [examples/python_quickstart.py](examples/python_quickstart.py)
+- **TypeScript / JS:** zero-dependency `fetch` & typed `openapi-fetch` — see [examples/ts_quickstart.ts](examples/ts_quickstart.ts)
+- **Editor & Workflow Examples:** [Claude Code](examples/claude_code.md), [Cursor](examples/cursor_mcp.json), [Windsurf](examples/windsurf_mcp.json), [LangChain](examples/langchain_tool.py), [n8n](examples/n8n_http_node.json)
+- **MCP Registry Manifests:** [server.json](server.json) and [smithery.yaml](smithery.yaml)
+- **Chrome MV3 1-Click Recorder:** Load [extension/](extension/README.md) unpacked in `chrome://extensions` to capture XHR/fetch URLs from your active tab and send them to `serve --ui`.
 
 ## Why Not X?
 

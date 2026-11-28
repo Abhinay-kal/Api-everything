@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
+
+T = TypeVar("T")
 
 CacheKey = tuple[str, str, str, str]
 
@@ -74,3 +77,37 @@ class ResponseCache:
 
     def __len__(self) -> int:
         return len(self._entries)
+
+
+class Singleflight:
+    """Coalesces concurrent cold-cache runs for the same cache key into one execution."""
+
+    def __init__(self) -> None:
+        self._inflight: dict[CacheKey, asyncio.Future[Any]] = {}
+
+    async def run_coalesced(
+        self, key: CacheKey, fn: Callable[[], Awaitable[T]]
+    ) -> tuple[T, bool]:
+        """Run `fn` once for `key`, sharing the result with concurrent waiters.
+
+        Returns `(value, coalesced)` where `coalesced` is `True` for follower callers.
+        """
+        existing = self._inflight.get(key)
+        if existing is not None:
+            return await asyncio.shield(existing), True
+
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future[Any] = loop.create_future()
+        self._inflight[key] = future
+        try:
+            result = await fn()
+        except BaseException as exc:
+            if not future.done():
+                future.set_exception(exc)
+            raise
+        else:
+            if not future.done():
+                future.set_result(result)
+            return result, False
+        finally:
+            self._inflight.pop(key, None)

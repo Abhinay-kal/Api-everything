@@ -120,9 +120,10 @@ closed as superseded; the community recipe repo `Abhinay-kal/api-everything-reci
 seeded).
 Update this section and its date when you change the state.
 
-The recipe URL origin rule is hardened on `bugfix/recipe-url-origin` (replaces PR 14); the full
-suite there passed on 2026-11-28 (677 tests). The user is preparing the public launch and chose to
-keep the full git history.
+The recipe URL origin rule is hardened and merged to `main` (PR 17, which replaces PR 14). PR 16
+(growth-pack) has `main` merged into it; the full suite there passed on 2026-11-29 (693 tests). It is
+not merged to `main` yet. The user is preparing the public launch and chose to keep the full git
+history.
 
 Open items, none started:
 
