@@ -53,7 +53,7 @@ from api_everything.pipeline import PipelineError, probe_target, scaffold_recipe
 from api_everything.pool import Pool
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.recipe.params import bind_params
-from api_everything.recipe.schema import _LITERAL_ORIGIN
+from api_everything.recipe.schema import plain_origin
 from api_everything.reloader import RecipeReloader
 from api_everything.runlog import log_run
 from api_everything.ui import PLAYGROUND_HTML
@@ -294,7 +294,7 @@ def create_app(
             except ValueError:
                 return _error("invalid_params", "request body must be JSON", 400)
             url = str(body.get("url", "")).strip() if isinstance(body, dict) else ""
-            if not _LITERAL_ORIGIN.match(url):
+            if plain_origin(url) is None:
                 return _error(
                     "invalid_params", "url must start with http:// or https://", 400
                 )
@@ -323,7 +323,7 @@ def create_app(
             target = str(body.get("name", "")).strip()
             url = str(body.get("url", "")).strip()
             matcher = str(body.get("matcher", "")).strip() or None
-            if not target or not _LITERAL_ORIGIN.match(url):
+            if not target or plain_origin(url) is None:
                 return _error(
                     "invalid_params", "name (<site>.<endpoint>) and http(s) url are required", 400
                 )

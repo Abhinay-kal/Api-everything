@@ -309,6 +309,23 @@ async def test_ui_is_exposed_when_opted_in():
     assert "Api-everything Playground" in res.text
 
 
+@pytest.mark.parametrize(
+    "url", [r"https://evil.example\@shop.example.com/x", "https://user@host.example/"]
+)
+async def test_ui_probe_and_scaffold_refuse_disguised_hosts(url, tmp_path: Path, monkeypatch):
+    def never(*args, **kwargs):
+        raise AssertionError("a disguised URL must be refused before it is used")
+
+    monkeypatch.setattr("api_everything.server.probe_target", never)
+    monkeypatch.setattr("api_everything.server.scaffold_recipe", never)
+    app = create_app(Config(recipes_dir=tmp_path), LoadedRecipes(), pool=StubPool(), ui=True)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=BASE)
+    for path, body in [("probe", {"url": url}), ("scaffold", {"name": "a.b", "url": url})]:
+        res = await client.post(f"/v1/ui/{path}", json=body)
+        assert res.status_code == 400
+        assert res.json()["error"]["code"] == "invalid_params"
+
+
 async def test_ui_shell_accessible_with_token_while_api_stays_protected():
     client, _, _ = build(token=TOKEN, ui=True)
     assert (await client.get("/ui")).status_code == 200
