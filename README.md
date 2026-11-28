@@ -1,34 +1,48 @@
 # Api-everything
 
+<!-- mcp-name: io.github.Abhinay-kal/api-everything -->
+
 [![PyPI version](https://img.shields.io/pypi/v/api-everything.svg)](https://pypi.org/project/api-everything/)
 [![PyPI downloads](https://img.shields.io/pypi/dm/api-everything.svg)](https://pypi.org/project/api-everything/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://pypi.org/project/api-everything/)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
-[![CI](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhinay-kal/Api-everything/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://github.com/Abhinay-kal/Api-everything/blob/main/LICENSE)
 
-**Turn any website's internal JSON into a typed REST API & MCP server — zero LLM tokens, zero HTML scraping.**
+**A real browser loads the page, and you get the JSON the page itself received, as a REST API and MCP tools.
+No AI at runtime, read-only, no HTML parsing.**
 
 A warm pool of real Chrome browsers runs a small YAML recipe (open this page, do these steps,
 capture the matching HTTP, GraphQL, WebSocket, or SSE response), and the daemon returns the JSON
 the site's own page already received. It only reads responses; it never forges or alters requests,
 so the browser itself produces any tokens the site needs.
 
-![Api-everything terminal demo](docs/demo.gif)
+![Api-everything terminal demo](https://raw.githubusercontent.com/Abhinay-kal/Api-everything/main/docs/demo.gif)
+
+**Why not just copy the request?** The bundled demo site mints a single-use token on every page
+load, so replaying a captured request gets a 403 (the tests prove this). Loading the page in a real
+browser and reading its own response works. Watch it from a clone with
+`uv run python bench/replay_demo.py`.
+
+**Know before you try it:**
+
+- Not every site works. Reddit and Quora answer automated Chrome with HTTP 403, and this project
+  does not try to get past blocks.
+- 53 of the bundled recipes click or type on the page, so a layout change can break those.
+- Many bundled recipes read sites that also have a public API. They are working examples; where a
+  public API does what you need, calling it directly is simpler and faster.
 
 **Status: alpha.** The core works end to end (the daemon, warm browser pool with backpressure,
-recipes, checks, logins, and the recipe-scaffolding pipeline), and **244 real-site recipes ship
-`stable` out of the box** (starting with the 5 flagship reference recipes below, plus 239 more from
-the [developer catalog](docs/CATALOG.md) including 70+ interactive DocSearch/SPA XHR recipes), each
-verified with 5 consecutive passing live checks. `reddit.search` and `quora.answers` remain
-`experimental` at the bottom of the recipe table because those sites return HTTP 403 to automated
-Chrome. The mock-site latency targets have not been validly measured on a quiet machine yet; see
-[bench/README.md](bench/README.md) for every run, honestly reported.
+recipes, checks, logins, and the recipe-scaffolding pipeline). **244 real-site recipes ship marked
+`stable`** (the 5 reference recipes below plus 239 from the
+[developer catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md)), each after 5 consecutive passing live checks when it was
+added (last additions 2026-11-25). Sites change, so run `api-everything check` to see how they do
+today. The mock-site latency targets have not been validly measured on a quiet machine yet; see
+[bench/README.md](https://github.com/Abhinay-kal/Api-everything/blob/main/bench/README.md) for every run.
 
-- Design: [docs/PRD.md](docs/PRD.md)
-- Writing recipes: [docs/RECIPES.md](docs/RECIPES.md)
-- 100-site developer catalog: [docs/CATALOG.md](docs/CATALOG.md) ([catalog/sites.yaml](catalog/sites.yaml))
-- Vocabulary: [GLOSSARY.md](GLOSSARY.md)
-- What is planned and when: [ROADMAP.md](ROADMAP.md)
+- Design: [docs/PRD.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/PRD.md)
+- Writing recipes: [docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md)
+- 100-site developer catalog: [docs/CATALOG.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md) ([catalog/sites.yaml](https://github.com/Abhinay-kal/Api-everything/blob/main/catalog/sites.yaml))
+- Vocabulary: [GLOSSARY.md](https://github.com/Abhinay-kal/Api-everything/blob/main/GLOSSARY.md)
+- What is planned and when: [ROADMAP.md](https://github.com/Abhinay-kal/Api-everything/blob/main/ROADMAP.md)
 
 ## Try it
 
@@ -55,17 +69,10 @@ curl 'http://127.0.0.1:8750/v1/run/mock.items?q=Item%203'
 {"data":{"items":[{"id":3,"title":"Item 3"}]},"meta":{"recipe":"mock.items","status":200,"count":1}}
 ```
 
-### Docker (Headless Chromium pre-installed)
+### Docker (headless Chromium included)
 
-Run the daemon with headless Chromium and all Linux dependencies encapsulated in a single container (an API token is required when binding `0.0.0.0`):
-
-```bash
-docker run --rm --init -p 8750:8750 \
-  -e API_EVERYTHING_TOKEN=change-me \
-  ghcr.io/abhinay-kal/api-everything
-```
-
-Or build locally and mount your own recipes:
+Build the image from a clone (no published image is available yet). An API token is required when
+binding `0.0.0.0`:
 
 ```bash
 docker build -t api-everything .
@@ -75,10 +82,6 @@ docker run --rm --init -p 8750:8750 \
   -e API_EVERYTHING__RECIPES_DIR=/recipes \
   api-everything
 ```
-
-The demo page mints a single-use token on every load, so replaying a captured request gets a
-403 (the tests prove this). Loading the page in a real browser and reading its own response
-works every time. Watch it happen with `uv run python bench/replay_demo.py`.
 
 | Command | What it does |
 |---|---|
@@ -110,11 +113,11 @@ Start the daemon with `--ui` to browse all bundled recipes, test parameters with
 uvx api-everything serve --ui --watch
 ```
 
-![Api-everything Web Playground UI](docs/playground.png)
+![Api-everything Web Playground UI](https://raw.githubusercontent.com/Abhinay-kal/Api-everything/main/docs/playground.png)
 
 ## Latency & Benchmarks
 
-Measured against the bundled token-gated `mock_site` (macOS arm64, 10 cores, Chrome 158, 26.5% CPU busy / load 4.36 — see [bench/README.md](bench/README.md) for full details and 20/100-concurrent saturation runs):
+Measured against the bundled token-gated `mock_site` (macOS arm64, 10 cores, Chrome 158, 26.5% CPU busy / load 4.36 — see [bench/README.md](https://github.com/Abhinay-kal/Api-everything/blob/main/bench/README.md) for full details and 20/100-concurrent saturation runs):
 
 | Mode | Median Latency (p50) | Notes |
 |---|---|---|
@@ -124,28 +127,19 @@ Measured against the bundled token-gated `mock_site` (macOS arm64, 10 cores, Chr
 
 ## SDKs, Chrome Extension & MCP Registry
 
-- **Python SDK:** `from api_everything import Client` — see [examples/python_quickstart.py](examples/python_quickstart.py)
-- **TypeScript / JS:** zero-dependency `fetch` & typed `openapi-fetch` — see [examples/ts_quickstart.ts](examples/ts_quickstart.ts)
-- **Editor & Workflow Examples:** [Claude Code](examples/claude_code.md), [Cursor](examples/cursor_mcp.json), [Windsurf](examples/windsurf_mcp.json), [LangChain](examples/langchain_tool.py), [n8n](examples/n8n_http_node.json)
-- **MCP Registry Manifests:** [server.json](server.json) and [smithery.yaml](smithery.yaml)
-- **Chrome MV3 1-Click Recorder:** Load [extension/](extension/README.md) unpacked in `chrome://extensions` to capture XHR/fetch URLs from your active tab and send them to `serve --ui`.
+- **Python SDK:** `from api_everything import Client` — see [examples/python_quickstart.py](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/python_quickstart.py)
+- **TypeScript / JS:** zero-dependency `fetch` & typed `openapi-fetch` — see [examples/ts_quickstart.ts](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/ts_quickstart.ts)
+- **Editor & Workflow Examples:** [Claude Code](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/claude_code.md), [Cursor](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/cursor_mcp.json), [Windsurf](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/windsurf_mcp.json), [LangChain](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/langchain_tool.py), [n8n](https://github.com/Abhinay-kal/Api-everything/blob/main/examples/n8n_http_node.json)
+- **MCP Registry Manifests:** [server.json](https://github.com/Abhinay-kal/Api-everything/blob/main/server.json) and [smithery.yaml](https://github.com/Abhinay-kal/Api-everything/blob/main/smithery.yaml)
+- **Chrome MV3 1-Click Recorder:** Load [extension/](https://github.com/Abhinay-kal/Api-everything/blob/main/extension/README.md) unpacked in `chrome://extensions` to capture XHR/fetch URLs from your active tab and send them to `serve --ui` (early: not yet tested by hand).
 
 ## Why Not X?
 
-Modern web apps hydrate via internal JSON APIs, but traditional tools either parse fragile HTML, burn LLM tokens per page, or break when single-use anti-CSRF tokens cannot be replayed.
-
-| Dimension | **Api-everything** | [Crawl4AI](https://github.com/unclecode/crawl4ai) / [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai) | [Browser-Use](https://github.com/browser-use/browser-use) | [Scrapy](https://github.com/scrapy/scrapy) / [BeautifulSoup](https://www.crummy.com/software/BeautifulSoup/) | Direct `curl` / `httpx` |
-|---|---|---|---|---|---|
-| **Output Type** | **Native wire JSON** (exact server schema) | LLM-parsed Markdown / extracted JSON | Agent text, actions, or screenshots | Scraped HTML / CSS-selected text | Raw HTTP response |
-| **DOM Fragility** | **0%** (ignores HTML/CSS; breaks only on API schema drift) | **Medium** (depends on HTML-to-Markdown / DOM chunks) | **Medium–High** (relies on accessibility/DOM state) | **Very High** (breaks on any CSS class or layout change) | **0%** (no browser) |
-| **LLM Cost / Run** | **$0** (0 runtime tokens; optional `repair` only on breakage) | **~$0.005–$0.02+ / page** (cloud LLM extraction; $0 with local Ollama) | **~$0.01–$0.05+ / task** (multi-step DOM/vision loops) | **$0** | **$0** |
-| **Step Latency** | **Single browser lease** (warm pool, no LLM round-trips) | Browser render + LLM inference latency | **~3,000–8,000 ms / step** (LLM round-trip per action) | **< 100 ms** (HTTP only; fails on JS-rendered SPAs) | **< 50 ms** (fails on JS hydration) |
-| **Request Forging** | **Never (100% passive)** — browser mints real tokens natively | N/A (renders page or replays) | Simulates user clicks via CDP | Manual header/cookie replay (403 on single-use tokens) | Manual replay (403 on single-use tokens) |
-| **Determinism** | **100% deterministic** (same input -> same bytes; pinned by `check`) | Probabilistic when LLM extraction is used | Non-deterministic multi-step trajectories | Deterministic until HTML changes | Deterministic until tokens expire |
-| **AI / MCP Tooling** | **Built-in stdio [MCP](https://modelcontextprotocol.io/) server** + `/v1` REST API | Python SDK + community MCP wrappers | Python agent framework | Custom Python pipelines | Custom scripts |
+Many web apps load their data from internal JSON endpoints. Api-everything is for that case; other
+tools are better for others.
 
 **When to choose what:**
-- **Use Api-everything** when the target site already fetches clean JSON in the browser and you want a deterministic, zero-token REST API or [MCP](https://modelcontextprotocol.io/) tool.
+- **Use Api-everything** when the target site already fetches clean JSON in the browser and you want a zero-token REST API or [MCP](https://modelcontextprotocol.io/) tool.
 - **Use [Crawl4AI](https://github.com/unclecode/crawl4ai) / [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai)** when data lives only in server-rendered HTML/articles and you want LLM-ready Markdown.
 - **Use [Browser-Use](https://github.com/browser-use/browser-use)** for open-ended, multi-step tasks (filling out arbitrary forms or navigating unfamiliar sites).
 - **Use [Scrapy](https://github.com/scrapy/scrapy)** for high-volume static HTML crawling where JS hydration and single-use request tokens are not required.
@@ -165,12 +159,12 @@ Modern web apps hydrate via internal JSON APIs, but traditional tools either par
 
 The agreed rule is: a reference recipe must pass its live check five times in a row, or ship
 labelled experimental with its status written down. All five flagship recipes above (plus 239
-more `stable` developer recipes in [docs/CATALOG.md](docs/CATALOG.md)) passed five consecutive
+more `stable` developer recipes in [docs/CATALOG.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md)) passed five consecutive
 live checks; `reddit.search` and `quora.answers` did not pass and stay `experimental`. This project
 deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those
 blocks. `check --all` skips experimental recipes unless you pass `--include-experimental`. To write
-a recipe that works, see [docs/RECIPES.md](docs/RECIPES.md), or use the
-[100-site catalog](docs/CATALOG.md) with `probe`, `scaffold`, and `promote`.
+a recipe that works, see [docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md), or use the
+[100-site catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md) with `probe`, `scaffold`, and `promote`.
 
 ## Scheduling live checks
 
@@ -241,9 +235,12 @@ It re-runs the recipe's check, loads the page again, and drafts a fix: the one r
 satisfies the recipe's old assertions (**no AI**), or one Claude call that has **no tools** and sees
 only structure (key names and types, never values). The draft is replayed live and saved only if it
 works; it can change just the matcher and the assertions. It never tries to get around a site that
-blocks you or an expired login. A recipe that reshapes its result (`extract`, `collect: all`) is refused. See [docs/RECIPES.md](docs/RECIPES.md#when-a-recipe-breaks-repair-it).
+blocks you or an expired login. A recipe that reshapes its result (`extract`, `collect: all`) is refused. See [docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md#when-a-recipe-breaks-repair-it).
 
 ## Get shared recipes
+
+The default community recipe repository is not public yet, so `recipes pull` fails for others until
+it is. Point `recipe_sources` at a git repository of your own, or set it to `[]` to turn this off.
 
 ```bash
 uv run api-everything recipes pull     # fetch (changes nothing you use)
@@ -255,7 +252,7 @@ Recipes come from git repositories in `recipe_sources` (default: the community r
 into a managed folder *below* your own recipes, which always win by name. Anything risky (a new
 recipe, a new site, any change to a logged-in recipe, new actions) needs you to type the recipe's name; recipes
 using `eval` are never applied. Nothing verifies who wrote a recipe, so read the diff. See
-[docs/RECIPES.md](docs/RECIPES.md#getting-shared-recipes).
+[docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md#getting-shared-recipes).
 
 ## Record a recipe instead of writing it
 
@@ -267,7 +264,7 @@ A visible browser opens; let the page load and press Enter. You pick which JSON 
 data you want (the list shows key names and types, not values), and the recipe is replayed once
 in a fresh browser before it is written and compared with what you picked, so a file on disk has either been verified or is marked
 experimental. It captures network responses only, not your clicks or typing. See
-[docs/RECIPES.md](docs/RECIPES.md#the-quick-way-record-it).
+[docs/RECIPES.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/RECIPES.md#the-quick-way-record-it).
 
 ## Use it from an AI agent (MCP)
 
@@ -340,8 +337,8 @@ reason to pick `chromium`: it has not been measured against Chrome on a quiet ma
 
 ## Development
 
-Want to add a recipe in 2 minutes or contribute code? See [CONTRIBUTING.md](CONTRIBUTING.md).
-Working with an AI coding agent (Antigravity, Claude Code, ...)? Point it at [AGENTS.md](AGENTS.md)
+Want to add a recipe in 2 minutes or contribute code? See [CONTRIBUTING.md](https://github.com/Abhinay-kal/Api-everything/blob/main/CONTRIBUTING.md).
+Working with an AI coding agent (Antigravity, Claude Code, ...)? Point it at [AGENTS.md](https://github.com/Abhinay-kal/Api-everything/blob/main/AGENTS.md)
 first, and use `scripts/check` to verify a change (lint + fast tests in about 15 seconds;
 `scripts/check full` for everything).
 
@@ -367,4 +364,4 @@ imports or tests that hang.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/Abhinay-kal/Api-everything/blob/main/LICENSE).
