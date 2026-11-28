@@ -56,6 +56,14 @@ dev = [
 [tool.hatch.version]
 path = "src/api_everything/__init__.py"
 
+# Kept out of both the sdist and the wheel: macOS/iCloud duplicate copies ("name 2.py").
+[tool.hatch.build]
+exclude = ["* [2-9]", "* [2-9].*"]
+
+# Working notes for contributors and AI agents live in the repository, not in the download.
+[tool.hatch.build.targets.sdist]
+exclude = ["* [2-9]", "* [2-9].*", "/AI-LOG.md", "/AGENTS.md", "/CLAUDE.md", "/.ai", "/.claude"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/api_everything"]
 
