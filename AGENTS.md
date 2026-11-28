@@ -113,17 +113,13 @@ in that conversation. Never push the default branch, force-push or delete branch
   `repair apply`.
 - Stop what you start: mock-site and Chrome processes from experiments, scratch folders.
 
-## Handoff (state on 2026-11-28)
+## Handoff (state on 2026-11-29)
 
-Everything on the roadmap through v0.5 is merged to `main` (PRs 1, 6 to 12 merged; 2 to 5 were
-closed as superseded; the community recipe repo `Abhinay-kal/api-everything-recipes` is private and
-seeded).
-Update this section and its date when you change the state.
-
-The recipe URL origin rule is hardened and merged to `main` (PR 17, which replaces PR 14). PR 16
-(growth-pack) has `main` merged into it; the full suite there passed on 2026-11-29 (693 tests). It is
-not merged to `main` yet. The user is preparing the public launch and chose to keep the full git
-history.
+Everything on the roadmap through v0.5 plus the growth pack is merged to `main` (PRs 16 and 17; PR 14
+is superseded by 17). Version 0.7.0 is prepared for the public launch but not yet published; PyPI
+has 0.5.0. The repo and the community recipe repo `Abhinay-kal/api-everything-recipes` are private.
+The user chose to keep the full git history when going public. Update this section and its date when
+you change the state.
 
 Open items, none started:
 
@@ -132,8 +128,11 @@ Open items, none started:
 2. **Fix GitHub Actions billing** (the user's account), then confirm CI is green; the Linux path is
    unverified for everything.
 3. **`quora.answers`** is untested (needs the user to sign in by hand and pass Cloudflare).
-4. Before going public: PyPI metadata/workflow prepared for `0.5.0` (`.github/workflows/pypi.yml`); confirm `api-everything` availability in browser before `uv publish`, decide when to make the recipes
-   repo public, and review the README disclaimer.
+4. **Launch, in order (the user does the publishing):** merge the cleanup PR; make the repo public;
+   `uv build` from a clean clone and `uv publish` 0.7.0; run the README's first commands against the
+   public package; publish `server.json` to the MCP Registry; only then announce. The user writes any
+   Hacker News text themselves (HN bans generated text). No published Docker image and the community
+   recipe repo is private, so the README says so; restore the CI badge once Actions runs.
 5. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
    typing into `actions`, a daemon that reloads recipes without restart.
 

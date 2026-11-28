@@ -1,3 +1,11 @@
+## 2026-11-29 00:12 | Claude Code | Launch cleanup and version 0.7.0
+- Changed: `README.md`, `pyproject.toml`, `server.json`, `__init__.py`, `extension/manifest.json`, `AGENTS.md`, `AI-LOG.md`
+- Why: remove broken or unproven claims (incl. the busy-machine speed table), fit MCP Registry limits, trim the package
+- Verify: built wheel served `hackernews.search` (HTTP 200) from an empty folder; `server.json` validates; full tests and Docker build, see PR
+- Undo: close the PR, or revert its commits after merge
+- Risks/unknown: public links and images 404 until the repo is public; 244 recipes not re-checked; Linux unverified
+- Git: branch docs/launch-cleanup
+
 ## 2026-11-29 00:02 | Claude Code | Update PR 16 with main and fix the clash with PR 17
 - Changed: merge of `main`, `src/api_everything/server.py`, `tests/test_server.py`, `AI-LOG.md`, `AGENTS.md`
 - Why: PR 16's UI endpoints imported the removed `_LITERAL_ORIGIN`, so the merged program could not start
