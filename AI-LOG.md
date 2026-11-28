@@ -1,3 +1,11 @@
+## 2026-11-29 01:22 | Claude Code | Act on the live recipe checks
+- Changed: `npmtrends`, `sequelize_docs`, `techempower` recipes, `catalog/sites.yaml`, `docs/CATALOG.md`, `README.md`, `AGENTS.md`
+- Why: 240/244 passed; npmtrends had fixed dates in its matcher, two others failed twice and are now experimental
+- Verify: `check --all` run; npmtrends passed 5 times in a row; tests, see PR
+- Undo: close the PR, or revert its commits after merge
+- Risks/unknown: sequelize and techempower causes not confirmed; posthog_docs failed once then passed
+- Git: branch bugfix/recipe-check-failures
+
 ## 2026-11-29 00:12 | Claude Code | Launch cleanup and version 0.7.0
 - Changed: `README.md`, `pyproject.toml`, `server.json`, `__init__.py`, `extension/manifest.json`, `AGENTS.md`, `AI-LOG.md`
 - Why: remove broken or unproven claims (incl. the busy-machine speed table), fit MCP Registry limits, trim the package
