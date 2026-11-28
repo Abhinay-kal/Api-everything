@@ -1,7 +1,7 @@
 schema_version: 1
 name: techempower.results
 recipe_version: '1'
-status: stable
+status: experimental
 description: Fetch TechEmpower web framework benchmark Round 23 JSON results.
 session: none
 url: https://www.techempower.com/benchmarks/results/round23/ph.json

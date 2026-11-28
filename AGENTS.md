@@ -121,6 +121,10 @@ has 0.5.0. The repo and the community recipe repo `Abhinay-kal/api-everything-re
 The user chose to keep the full git history when going public. Update this section and its date when
 you change the state.
 
+Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it still only works when
+`react` is one of the compared packages); `sequelize_docs.search` and `techempower.results` are now
+`experimental`, cause not confirmed; `posthog_docs.search` failed once and passed on retry.
+
 Open items, none started:
 
 1. **Measure latency** on a quiet machine: `uv run python bench/benchmark.py --wait-for-quiet`

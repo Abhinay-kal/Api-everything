@@ -31,11 +31,12 @@ browser and reading its own response works. Watch it from a clone with
   public API does what you need, calling it directly is simpler and faster.
 
 **Status: alpha.** The core works end to end (the daemon, warm browser pool with backpressure,
-recipes, checks, logins, and the recipe-scaffolding pipeline). **244 real-site recipes ship marked
-`stable`** (the 5 reference recipes below plus 239 from the
+recipes, checks, logins, and the recipe-scaffolding pipeline). **242 real-site recipes ship marked
+`stable`** (the 5 reference recipes below plus 237 from the
 [developer catalog](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md)), each after 5 consecutive passing live checks when it was
 added (last additions 2026-11-26). Sites change, so run `api-everything check` to see how they do
-today. The mock-site latency targets have not been validly measured on a quiet machine yet; see
+today. `sequelize_docs.search` and `techempower.results` failed their check on 2026-11-29 and are
+marked `experimental`. The mock-site latency targets have not been validly measured on a quiet machine yet; see
 [bench/README.md](https://github.com/Abhinay-kal/Api-everything/blob/main/bench/README.md) for every run.
 
 - Design: [docs/PRD.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/PRD.md)
@@ -148,7 +149,7 @@ tools are better for others.
 | `quora.answers` | experimental, unverified | 2026-11-15 | HTTP 403 with a Cloudflare "security verification" page; its matcher is a placeholder |
 
 The agreed rule is: a reference recipe must pass its live check five times in a row, or ship
-labelled experimental with its status written down. All five flagship recipes above (plus 239
+labelled experimental with its status written down. All five flagship recipes above (plus 237
 more `stable` developer recipes in [docs/CATALOG.md](https://github.com/Abhinay-kal/Api-everything/blob/main/docs/CATALOG.md)) passed five consecutive
 live checks; `reddit.search` and `quora.answers` did not pass and stay `experimental`. This project
 deliberately does not solve CAPTCHAs or evade bot detection, so it does not try to get past those

@@ -1,6 +1,6 @@
 # Developer Target Catalog (240 Sites)
 
-Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **240** (`stable`: 188, `experimental`: 33, `candidate`: 1, `blocked`: 18).
+Generated from [`catalog/sites.yaml`](../catalog/sites.yaml). Total sites: **240** (`stable`: 186, `experimental`: 35, `candidate`: 1, `blocked`: 18).
 
 Use the built-in pipeline to turn any site into a verified recipe:
 
@@ -97,7 +97,7 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 83 | `w3c` | W3C Specifications | docs-reference | `stable` | `json_endpoint` | `w3c.specs` | W3C web standards catalog and specification status. |
 | 84 | `peps` | Python PEPs | docs-reference | `stable` | `json_endpoint` | `peps.list` | Complete machine-readable index of Python Enhancement Proposals. |
 | 85 | `tc39` | TC39 Proposals | docs-reference | `stable` | `json_endpoint` | `tc39.proposals` | ECMAScript standardization proposals and stage tracking. |
-| 86 | `techempower` | TechEmpower Benchmarks | docs-reference | `stable` | `json_endpoint` | `techempower.results` | TechEmpower web framework benchmark Round 23 JSON results. |
+| 86 | `techempower` | TechEmpower Benchmarks | docs-reference | `experimental` | `json_endpoint` | `techempower.results` | TechEmpower web framework benchmark Round 23 JSON results. |
 | 87 | `db_engines` | DB-Engines Ranking | docs-reference | `experimental` | `unknown` | `db_engines.ranking` (planned) | db-engines.com/en/ranking is server-rendered HTML with no JSON XHR. |
 | 88 | `apis_guru` | APIs.guru Directory | apis-standards | `stable` | `json_endpoint` | `apis_guru.providers` | OpenAPI/Swagger directory providers list (list.json exceeds 5 MB cap). |
 | 89 | `remoteok` | RemoteOK | productivity-jobs | `stable` | `json_endpoint` | `remoteok.jobs` | Remote software engineering job listings with tags and salary ranges. |
@@ -237,7 +237,7 @@ uv run api-everything promote <site>.<endpoint> --recipes-dir recipes_staging
 | 223 | `puppeteer_docs` | Puppeteer Docs | docs-reference | `stable` | `xhr` | `puppeteer_docs.search` | Captures search modal XHR on Puppeteer Docs. |
 | 224 | `react_hook_form_docs` | React Hook Form Docs | docs-reference | `stable` | `xhr` | `react_hook_form_docs.search` | Captures search modal XHR on React Hook Form Docs. |
 | 225 | `rollup_docs` | Rollup Docs | docs-reference | `stable` | `xhr` | `rollup_docs.search` | Captures search modal XHR on Rollup Docs. |
-| 226 | `sequelize_docs` | Sequelize Docs | docs-reference | `stable` | `xhr` | `sequelize_docs.search` | Captures search modal XHR on Sequelize Docs. |
+| 226 | `sequelize_docs` | Sequelize Docs | docs-reference | `experimental` | `xhr` | `sequelize_docs.search` | Captures search modal XHR on Sequelize Docs. |
 | 227 | `strawberry_docs` | Strawberry GraphQL Docs | docs-reference | `stable` | `xhr` | `strawberry_docs.search` | Captures search modal XHR on Strawberry GraphQL Docs. |
 | 228 | `swr_docs` | SWR Docs | docs-reference | `stable` | `xhr` | `swr_docs.search` | Captures search modal XHR on SWR Docs. |
 | 229 | `testing_library_docs` | Testing Library Docs | docs-reference | `stable` | `xhr` | `testing_library_docs.search` | Captures search modal XHR on Testing Library Docs. |
