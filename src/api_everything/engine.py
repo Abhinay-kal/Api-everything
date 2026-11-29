@@ -13,6 +13,10 @@ Shape of a run, all inside one end-to-end deadline:
 4. the run ends when the first match arrives (`collect: first`), or when the actions are done
    and the page has been quiet for `settle_ms` (`collect: all`);
 5. extraction and the optional hook reshape the result.
+
+A caller of a `collect: all` run can also pass `on_item` to be handed each item as soon as it
+is captured (this is how `/v1/stream` works). It is the same run with the same limits and
+errors: if the run fails after some items were handed out, the error is still raised.
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ import itertools
 import json
 import re
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -46,7 +50,18 @@ _SEEN_LIMIT = 20
 # How often the waiting loop re-checks its end conditions when nothing has happened.
 _TICK = 0.05
 
-__all__ = ["Hook", "RunError", "RunResult", "precheck", "run_recipe", "stream_recipe"]
+# Receives one shaped item and its metadata while a `collect: all` run is still working.
+ItemSink = Callable[[Any, dict[str, Any]], None]
+
+__all__ = [
+    "Hook",
+    "ItemSink",
+    "RunError",
+    "RunResult",
+    "precheck",
+    "run_recipe",
+    "stream_recipe",
+]
 
 
 def _reject_constant(name: str) -> None:
@@ -101,12 +116,14 @@ class _RunState:
         limits: LimitsConfig,
         *,
         stream_queue: asyncio.Queue[_Match | None] | None = None,
+        on_match: Callable[[_Match], None] | None = None,
         cap: int = 1,
     ) -> None:
         self.recipe = recipe
         self.limits = limits
         self.cap = cap
         self.stream_queue = stream_queue
+        self.on_match = on_match
         self.pattern = re.compile(recipe.matcher.url_regex)
         self.matches: dict[int, _Match] = {}  # keyed by arrival order
         self.rejected: list[tuple[str, int, str | None]] = []  # matched URL, status, retry-after
@@ -129,6 +146,8 @@ class _RunState:
         self.matches[order] = match
         if self.stream_queue is not None:
             self.stream_queue.put_nowait(match)
+        if self.on_match is not None:
+            self.on_match(match)
 
     def meta(self, **extra: Any) -> dict[str, Any]:
         return {"recipe": self.recipe.name, **extra}
@@ -322,14 +341,40 @@ def _dedupe_matches(ordered: list[_Match], dedupe_by: str | None) -> list[_Match
     if not dedupe_by:
         return ordered
     seen: set[str] = set()
-    out: list[_Match] = []
-    for match in ordered:
-        keys = find_all(dedupe_by, match.data)
-        marker = json.dumps(keys, sort_keys=True, default=str) if keys else str(id(match))
-        if marker not in seen:
-            seen.add(marker)
-            out.append(match)
-    return out
+    return [match for match in ordered if _first_sighting(match, dedupe_by, seen)]
+
+
+def _first_sighting(match: _Match, dedupe_by: str, seen: set[str]) -> bool:
+    """Remember what `dedupe_by` selects in this match; False if it was seen before."""
+    keys = find_all(dedupe_by, match.data)
+    marker = json.dumps(keys, sort_keys=True, default=str) if keys else str(id(match))
+    if marker in seen:
+        return False
+    seen.add(marker)
+    return True
+
+
+def _item_sender(recipe: Recipe, cap: int, on_item: ItemSink) -> Callable[[_Match], None]:
+    """Turn each new match into an item for the caller, deduplicated and capped like the
+    final result. Items go out in the order their bodies finished arriving."""
+    dedupe_by = recipe.paginate.dedupe_by if recipe.paginate else None
+    seen: set[str] = set()
+    sent = 0
+
+    def send(match: _Match) -> None:
+        nonlocal sent
+        if sent >= cap or (dedupe_by and not _first_sighting(match, dedupe_by, seen)):
+            return
+        sent += 1
+        meta = {
+            "recipe": recipe.name,
+            "matched_url": match.url,
+            "status": match.status,
+            "seq": sent,
+        }
+        on_item(_shape(recipe, match.data), meta)
+
+    return send
 
 
 async def run_recipe(
@@ -344,13 +389,18 @@ async def run_recipe(
     action_timeout_seconds: float = 10.0,
     lease: Lease | None = None,
     debug_capture: bool = False,
+    on_item: ItemSink | None = None,
 ) -> RunResult:
     started = time.perf_counter()
     values = precheck(recipe, params, allow_eval)
 
     start_url = render(recipe.url, values, url_encode=True)
     cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1
-    state = _RunState(recipe, limits, cap=cap)
+    # A `collect: first` run has exactly one item, and it is the result itself.
+    send = None
+    if on_item is not None and recipe.collect == "all":
+        send = _item_sender(recipe, cap, on_item)
+    state = _RunState(recipe, limits, on_match=send, cap=cap)
 
     def elapsed_ms() -> int:
         return int((time.perf_counter() - started) * 1000)
