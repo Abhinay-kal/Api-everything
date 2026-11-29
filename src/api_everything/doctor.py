@@ -43,7 +43,7 @@ def _check_playwright() -> DoctorCheck:
 
 
 async def _probe_browser(config: Config) -> DoctorCheck:
-    driver_cls = shared_driver_class(config)
+    driver_cls = shared_driver_class(config.browser)
     driver = driver_cls()
     try:
         await driver.start()
