@@ -53,15 +53,7 @@ _TICK = 0.05
 # Receives one shaped item and its metadata while a `collect: all` run is still working.
 ItemSink = Callable[[Any, dict[str, Any]], None]
 
-__all__ = [
-    "Hook",
-    "ItemSink",
-    "RunError",
-    "RunResult",
-    "precheck",
-    "run_recipe",
-    "stream_recipe",
-]
+__all__ = ["Hook", "ItemSink", "RunError", "RunResult", "precheck", "run_recipe"]
 
 
 def _reject_constant(name: str) -> None:
@@ -115,14 +107,12 @@ class _RunState:
         recipe: Recipe,
         limits: LimitsConfig,
         *,
-        stream_queue: asyncio.Queue[_Match | None] | None = None,
         on_match: Callable[[_Match], None] | None = None,
         cap: int = 1,
     ) -> None:
         self.recipe = recipe
         self.limits = limits
         self.cap = cap
-        self.stream_queue = stream_queue
         self.on_match = on_match
         self.pattern = re.compile(recipe.matcher.url_regex)
         self.matches: dict[int, _Match] = {}  # keyed by arrival order
@@ -144,8 +134,6 @@ class _RunState:
 
     def _record_match(self, order: int, match: _Match) -> None:
         self.matches[order] = match
-        if self.stream_queue is not None:
-            self.stream_queue.put_nowait(match)
         if self.on_match is not None:
             self.on_match(match)
 
@@ -453,68 +441,6 @@ async def run_recipe(
     if debug_capture:
         meta["debug_capture"] = list(state.seen_events)
     return RunResult(data=data, meta=meta)
-
-
-async def stream_recipe(
-    driver: BrowserDriver,
-    recipe: Recipe,
-    params: Mapping[str, Any] | None = None,
-    *,
-    limits: LimitsConfig,
-    deadline_seconds: float,
-    allow_eval: bool = False,
-    action_timeout_seconds: float = 10.0,
-) -> AsyncIterator[dict[str, Any]]:
-    """Stream captured JSON frames live as they arrive (for `ws`, `sse`, or `http`)."""
-    values = precheck(recipe, params, allow_eval)
-    start_url = render(recipe.url, values, url_encode=True)
-    cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1
-    queue: asyncio.Queue[_Match | None] = asyncio.Queue()
-    state = _RunState(recipe, limits, stream_queue=queue, cap=cap)
-
-    async def _run_browser() -> None:
-        try:
-            async with asyncio.timeout(deadline_seconds):
-                async with driver.lease() as active:
-                    page = active.page
-                    page.set_default_timeout(action_timeout_seconds * 1000)
-                    page.on("response", state.on_response)
-                    if recipe.matcher.transport == "ws":
-                        page.on("websocket", state.on_websocket)
-                    page.on("framenavigated", state.on_navigated)
-                    driving = asyncio.create_task(_drive(page, state, start_url, values))
-                    try:
-                        await _wait_for_outcome(state, cap)
-                    finally:
-                        driving.cancel()
-                        await asyncio.gather(
-                            driving, *state.cancel_tasks(), return_exceptions=True
-                        )
-        except Exception:
-            pass
-        finally:
-            await queue.put(None)
-
-    runner = asyncio.create_task(_run_browser())
-    seq = 0
-    try:
-        while seq < cap:
-            item = await queue.get()
-            if item is None:
-                break
-            seq += 1
-            yield {
-                "data": _shape(recipe, item.data),
-                "meta": {
-                    "recipe": recipe.name,
-                    "matched_url": item.url,
-                    "status": item.status,
-                    "seq": seq,
-                },
-            }
-    finally:
-        runner.cancel()
-        await asyncio.gather(runner, return_exceptions=True)
 
 
 async def _wait_for_outcome(state: _RunState, cap: int) -> None:
