@@ -193,7 +193,7 @@ depend on promotion, not on the code.
   | `action_failed` | 502 | The page or an action failed; `meta.step` names it |
   | `browser_crashed` | 502 | Chrome died mid-run; it is restarted automatically |
   | `browser_unavailable` | 503 | The browser will not start; retried with a capped backoff |
-  | `browser_not_installed` | 503 | The configured browser is not installed; the message names the install command; not retried with a backoff |
+  | `browser_not_installed` | 503 | The configured browser is not installed, or lacks system libraries; the message names the install command; not retried with a backoff |
   | `deadline_exceeded` | 504 | The deadline ran out while executing; `meta.seen` lists response paths |
   | `login_required` | 401 | The run landed on a logged-out page (the recipe sets `logged_out_url_regex`); the message names the exact `login` command |
   | `unauthorized` | 401 | Missing or wrong API token (server) |

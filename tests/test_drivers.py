@@ -221,6 +221,30 @@ def test_only_a_missing_binary_counts_as_a_missing_browser():
     assert not is_missing_browser(OSError("Executable doesn't exist"))  # not a Playwright error
 
 
+# The words of a real launch on Debian 12 without the libraries, shortened.
+_UNLOADABLE = (
+    "BrowserType.launch: Target page, context or browser has been closed\n"
+    "Browser logs:\n"
+    "[pid=469][err] /home/u/chrome-headless-shell: error while loading shared libraries: "
+    "libglib-2.0.so.0: cannot open shared object file: No such file or directory"
+)
+
+
+async def test_missing_system_libraries_say_how_to_install_them(monkeypatch):
+    from playwright.async_api import BrowserType
+    from playwright.async_api import Error as PlaywrightError
+
+    async def launch(self, **kwargs):
+        raise PlaywrightError(_UNLOADABLE)
+
+    monkeypatch.setattr(BrowserType, "launch", launch)
+    with pytest.raises(BrowserNotInstalled) as err:
+        await ChromiumDriver().start()
+    message = str(err.value)
+    assert "system libraries are missing" in message and "libglib-2.0.so.0" in message
+    assert f"{sys.executable} -m playwright install-deps chromium" in message
+
+
 async def test_a_missing_installed_browser_channel_is_reported_the_same_way():
     """Real Playwright asked for a channel that is not installed (Chrome Canary here).
 
