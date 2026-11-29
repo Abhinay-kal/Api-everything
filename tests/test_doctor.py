@@ -57,7 +57,8 @@ def test_doctor_warns_about_a_config_file_it_is_not_reading(tmp_path, monkeypatc
 
     checks, code = run_doctor(check_browser=False)
     by_name = {c.name: c for c in checks}
-    assert by_name["config_file"].status == "warn" and code == 0
+    assert by_name["config_file"].status == "warn"
+    assert code == 0  # a warning does not fail the diagnosis
     assert by_name["config"].detail == "browser=chrome"  # still the defaults
 
     checks, _ = run_doctor(config, check_browser=False)

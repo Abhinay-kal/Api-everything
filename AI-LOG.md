@@ -1,3 +1,11 @@
+## 2026-11-30 01:33 | Claude Code | Split two test assertions SonarQube flagged on PR 24
+- Changed: `tests/test_doctor.py`, `tests/test_drivers.py`
+- Why: each assertion checked two things at once; no change in what is tested
+- Verify: lint and both test files, run
+- Undo: revert the `test:` commit
+- Risks/unknown: SonarQube not re-run locally
+- Git: branch bugfix/linux-no-chrome, PR #24
+
 ## 2026-11-30 01:28 | Claude Code | Make Linux without Google Chrome work (0.8.1)
 - Changed: `doctor.py`, `driver/chrome.py`, `config.py`, `cli.py`, `README.md`, `api-everything.example.yaml`, `docs/PRD.md`, version files, tests, `AGENTS.md`
 - Why: following the README on Debian failed; `doctor` ignored `browser:` and errors did not say what to do

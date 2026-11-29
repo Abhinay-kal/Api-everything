@@ -241,7 +241,8 @@ async def test_missing_system_libraries_say_how_to_install_them(monkeypatch):
     with pytest.raises(BrowserNotInstalled) as err:
         await ChromiumDriver().start()
     message = str(err.value)
-    assert "system libraries are missing" in message and "libglib-2.0.so.0" in message
+    assert "system libraries are missing" in message
+    assert "libglib-2.0.so.0" in message
     assert f"{sys.executable} -m playwright install-deps chromium" in message
 
 
