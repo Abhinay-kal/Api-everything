@@ -1,3 +1,11 @@
+## 2026-11-29 14:34 | Claude Code | Let the MCP bridge offer only chosen sites (0.8.0)
+- Changed: `mcp_bridge.py`, `cli.py`, `test_mcp_bridge.py`, `server.json`, `smithery.yaml`, `examples/`, `README.md`, ADR 0005, version files, `AGENTS.md`
+- Why: a plain `mcp` gave an agent 243 tools; `--sites` narrows it and the launch files pass 22
+- Verify: `scripts/check full` 703 passed; 4 deliberate breaks made tests fail; real daemon: 22 tools; built wheel passes `twine check`; all run
+- Undo: close the PR, or revert its commits after merge (a published 0.8.0 cannot be re-uploaded)
+- Risks/unknown: client handling of the registry default unverified; Smithery untried; Linux unverified; CI cannot run
+- Git: branch feature/mcp-sites
+
 ## 2026-11-29 13:54 | Claude Code | Record the public release of 0.7.0
 - Changed: `AGENTS.md` (handoff, one publishing gotcha), `AI-LOG.md`
 - Why: the repo went public and the user published 0.7.0 to PyPI; the notes still said private
