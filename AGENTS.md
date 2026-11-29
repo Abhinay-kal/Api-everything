@@ -112,14 +112,22 @@ in that conversation. Never push the default branch, force-push or delete branch
 - `serve` and the MCP bridge load recipes at startup: restart them after `recipes apply` or
   `repair apply`.
 - Stop what you start: mock-site and Chrome processes from experiments, scratch folders.
+- Publishing by hand: run `uv publish` with no flags from a fresh clone after `uv build`, then answer
+  `__token__` and paste the token (the user does this, never an agent). With `--username` it does not
+  ask for a password and PyPI answers 403.
 
 ## Handoff (state on 2026-11-29)
 
-Everything on the roadmap through v0.5 plus the growth pack is merged to `main` (PRs 16 and 17; PR 14
-is superseded by 17). Version 0.7.0 is prepared for the public launch but not yet published; PyPI
-has 0.5.0. The repo and the community recipe repo `Abhinay-kal/api-everything-recipes` are private.
-The user chose to keep the full git history when going public. Update this section and its date when
-you change the state.
+**0.7.0 is public.** The GitHub repo is public (full history kept) and 0.7.0 is on PyPI, published by
+hand because Actions is blocked. No `v0.7.0` tag exists; pushing a `v*` tag would start the Docker and
+PyPI workflows. Not yet announced and not listed in the MCP Registry. The community recipe repo
+`Abhinay-kal/api-everything-recipes` is still private. Update this section and its date when you change
+the state.
+
+Checked on macOS after publishing, from an empty folder with an empty uv cache: `uvx api-everything
+serve` and the README's `hackernews.search` request (HTTP 200); `doctor`; the MCP bridge (tool list,
+one call, and a clear message when no daemon is running); the PyPI files match the local build and the
+page's links load. Not checked: Linux, the no-Chrome `playwright install` path, Smithery.
 
 Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it still only works when
 `react` is one of the compared packages); `sequelize_docs.search` and `techempower.results` are now
@@ -127,17 +135,19 @@ Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it s
 
 Open items, none started:
 
-1. **Measure latency** on a quiet machine: `uv run python bench/benchmark.py --wait-for-quiet`
+1. **MCP tool count, decide before the registry listing:** `api-everything mcp` offers every stable
+   no-login recipe (243 tools, about 97,000 characters of tool list) and has no way to pick a few.
+2. **Launch, in order (the user does the publishing):** publish `server.json` to the MCP Registry (the
+   entry runs only `mcp`, so users also need `serve` running); have a few developers try the install;
+   only then announce. The user writes any Hacker News text themselves (HN bans generated text). No
+   published Docker image and the recipe repo is private, so the README says so.
+3. **Fix GitHub Actions billing** (the user's account), then confirm CI is green and restore the CI
+   badge; the Linux path is unverified for everything.
+4. **PR 14** is still open although PR 17 superseded it.
+5. **Measure latency** on a quiet machine: `uv run python bench/benchmark.py --wait-for-quiet`
    (targets are in the PRD; no valid measurement exists yet; do not claim speed without one).
-2. **Fix GitHub Actions billing** (the user's account), then confirm CI is green; the Linux path is
-   unverified for everything.
-3. **`quora.answers`** is untested (needs the user to sign in by hand and pass Cloudflare).
-4. **Launch, in order (the user does the publishing):** merge the cleanup PR; make the repo public;
-   `uv build` from a clean clone and `uv publish` 0.7.0; run the README's first commands against the
-   public package; publish `server.json` to the MCP Registry; only then announce. The user writes any
-   Hacker News text themselves (HN bans generated text). No published Docker image and the community
-   recipe repo is private, so the README says so; restore the CI badge once Actions runs.
-5. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
+6. **`quora.answers`** is untested (needs the user to sign in by hand and pass Cloudflare).
+7. Not built: a scheduled `check --all --repair`, opening a PR from `repair`, recording clicks and
    typing into `actions`, a daemon that reloads recipes without restart.
 
 Ask the user before choosing among these; they like decisions settled one question at a time, each

@@ -1,3 +1,11 @@
+## 2026-11-29 13:54 | Claude Code | Record the public release of 0.7.0
+- Changed: `AGENTS.md` (handoff, one publishing gotcha), `AI-LOG.md`
+- Why: the repo went public and the user published 0.7.0 to PyPI; the notes still said private
+- Verify: fresh `uvx` install, README request, `doctor`, MCP stdio and PyPI links checked on macOS; `scripts/check` run for this change
+- Undo: close the PR, or revert its commit after merge (does not unpublish the release)
+- Risks/unknown: Linux, no-Chrome path and Smithery untested; CI cannot run; 243 MCP tools with no picker
+- Git: branch docs/record-release
+
 ## 2026-11-29 01:22 | Claude Code | Act on the live recipe checks
 - Changed: `npmtrends`, `sequelize_docs`, `techempower` recipes, `catalog/sites.yaml`, `docs/CATALOG.md`, `README.md`, `AGENTS.md`
 - Why: 240/244 passed; npmtrends had fixed dates in its matcher, two others failed twice and are now experimental
