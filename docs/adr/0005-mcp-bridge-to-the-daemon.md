@@ -25,6 +25,14 @@ Decisions:
   Experimental recipes and logged-in `profile:` recipes (which would act as the user on an
   account) need `--include-experimental` and `--include-profiles`. A call is checked against the
   same filter, so guessing a hidden tool's name does not run it.
+- **Narrowing by site (added in 0.8.0).** Offering every stable recipe gave an agent 243 tools
+  (about 97,000 characters of tool list, measured on 0.7.0). `--sites` offers only the named
+  sites. It is part of the same filter as the safety rules, so it applies to listing and calling
+  and can only narrow. A bare `mcp` still offers everything, so a user's own recipes keep
+  appearing without a flag; the registry entry, `smithery.yaml` and the examples pass a starter
+  list of the five reference sites. A name that matches nothing is reported, not silently empty.
+  Rejected: a small default (it would hide the user's own recipes, and the daemon's recipe list
+  does not say which recipes are bundled) and picking single recipes (more rules for little gain).
 - **The daemon stays the authority.** The bridge builds only a basic JSON Schema (types,
   required, defaults). Patterns, lengths, rate limits and deadlines are enforced by the daemon,
   and its errors (`invalid_params`, `queue_full`, `rate_limited`, `login_required`) reach the agent

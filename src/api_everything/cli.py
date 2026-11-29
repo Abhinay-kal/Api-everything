@@ -231,6 +231,12 @@ def build_parser() -> argparse.ArgumentParser:
         "limits and token are shared. It never starts a daemon. By default it offers only "
         "stable recipes that need no login.",
     )
+    mcp.add_argument(
+        "--sites",
+        action="append",
+        metavar="NAMES",
+        help="offer only these sites' recipes, comma-separated (for example hackernews,github)",
+    )
     mcp.add_argument("--url", help="the daemon's address (default: from the config file)")
     mcp.add_argument(
         "--include-experimental", action="store_true", help="also offer experimental recipes"
@@ -859,11 +865,18 @@ def _mcp_command(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"configuration error: {exc}", file=sys.stderr)
         return 2
+    sites = None
+    if args.sites is not None:
+        names = (name.strip().lower() for value in args.sites for name in value.split(","))
+        sites = frozenset(name for name in names if name)
+        if not sites:  # never fall back to "everything" for a list that was asked for
+            print("--sites needs at least one site name", file=sys.stderr)
+            return 2
     base_url = args.url or daemon_base_url(config)
     bridge = Bridge(
         base_url,
         token=config.token.get_secret_value() if config.token else None,
-        exposure=Exposure(args.include_experimental, args.include_profiles),
+        exposure=Exposure(args.include_experimental, args.include_profiles, sites),
     )
     # stdout belongs to the MCP protocol, so anything said to a person goes to stderr.
     print(f"api-everything mcp: bridging to the daemon at {base_url}", file=sys.stderr, flush=True)

@@ -6,12 +6,12 @@
     "url": "https://github.com/Abhinay-kal/Api-everything",
     "source": "github"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "api-everything",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "transport": {
         "type": "stdio"
       },
@@ -20,6 +20,12 @@
           "type": "positional",
           "value": "mcp",
           "description": "Run the stdio MCP bridge to a running `api-everything serve` daemon."
+        },
+        {
+          "type": "named",
+          "name": "--sites",
+          "description": "Comma-separated sites to offer as tools. Leave it out to offer every site.",
+          "default": "hackernews,github,wikipedia,mastodon,substack"
         }
       ],
       "environmentVariables": [

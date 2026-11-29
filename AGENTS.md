@@ -118,11 +118,12 @@ in that conversation. Never push the default branch, force-push or delete branch
 
 ## Handoff (state on 2026-11-29)
 
-**0.7.0 is public.** The GitHub repo is public (full history kept) and 0.7.0 is on PyPI, published by
-hand because Actions is blocked. No `v0.7.0` tag exists; pushing a `v*` tag would start the Docker and
-PyPI workflows. Not yet announced and not listed in the MCP Registry. The community recipe repo
-`Abhinay-kal/api-everything-recipes` is still private. Update this section and its date when you change
-the state.
+**0.7.0 is public; 0.8.0 is prepared but not published.** The GitHub repo is public (full history
+kept) and 0.7.0 is on PyPI, published by hand because Actions is blocked. 0.8.0 adds `mcp --sites`;
+until it is on PyPI, the README and examples name a flag the published package lacks. No `v*` tag
+exists; pushing one would start the Docker and PyPI workflows. Not yet announced and not listed in the
+MCP Registry. The community recipe repo `Abhinay-kal/api-everything-recipes` is still private. Update
+this section and its date when you change the state.
 
 Checked on macOS after publishing, from an empty folder with an empty uv cache: `uvx api-everything
 serve` and the README's `hackernews.search` request (HTTP 200); `doctor`; the MCP bridge (tool list,
@@ -135,11 +136,12 @@ Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it s
 
 Open items, none started:
 
-1. **MCP tool count, decide before the registry listing:** `api-everything mcp` offers every stable
-   no-login recipe (243 tools, about 97,000 characters of tool list) and has no way to pick a few.
-2. **Launch, in order (the user does the publishing):** publish `server.json` to the MCP Registry (the
-   entry runs only `mcp`, so users also need `serve` running); have a few developers try the install;
-   only then announce. The user writes any Hacker News text themselves (HN bans generated text). No
+1. **Publish 0.8.0 (the user):** from a fresh clone of `main`, `uv build` then `uv publish`; repeat
+   the empty-folder install check, including `mcp --sites`.
+2. **Launch, in order (the user does the publishing):** publish `server.json` to the MCP Registry (its
+   `--sites` default is the five reference sites: 22 tools and 9,186 characters of tool list, against
+   243 and 97,318 without it; whether a given client applies the default is unverified; users also
+   need `serve` running); have a few developers try the install; only then announce. The user writes any Hacker News text themselves (HN bans generated text). No
    published Docker image and the recipe repo is private, so the README says so.
 3. **Fix GitHub Actions billing** (the user's account), then confirm CI is green and restore the CI
    badge; the Linux path is unverified for everything.

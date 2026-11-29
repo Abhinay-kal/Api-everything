@@ -2,7 +2,7 @@
   "mcpServers": {
     "api-everything": {
       "command": "uvx",
-      "args": ["api-everything", "mcp"]
+      "args": ["api-everything", "mcp", "--sites", "hackernews,github,wikipedia,mastodon,substack"]
     }
   }
 }
