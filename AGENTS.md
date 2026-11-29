@@ -134,6 +134,10 @@ mostly downloading on a slow connection. `doctor` was run on 0.7.0. The registry
 listing as active. Not checked: an install made from the registry listing (so also whether a client
 applies the `--sites` default), Linux, the no-Chrome `playwright install` path, Smithery.
 
+**`/v1/stream` changed after 0.8.0** and is in no published release yet: it now goes through the
+pool (0.8.0's version skips the rate limit and queue and answers failures with an empty 200).
+`stream_recipe` was removed from `engine.py`. See `docs/PRD.md`, "Streaming".
+
 Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it still only works when
 `react` is one of the compared packages); `sequelize_docs.search` and `techempower.results` are now
 `experimental`, cause not confirmed; `posthog_docs.search` failed once and passed on retry.

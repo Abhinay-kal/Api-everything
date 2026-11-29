@@ -1,3 +1,19 @@
+## 2026-11-29 23:05 | Claude Code | Clear two SonarQube complexity findings on PR 23
+- Changed: `engine.py` (`_item_sender` decides when to send), `pool.py` (new `_runner_options`), `tests/test_stream_items.py`
+- Why: the new conditions pushed `run_recipe` and `_call_runner` over the limit of 15; no behaviour change
+- Verify: `scripts/check full` 723 passed, run; SonarQube not re-run locally
+- Undo: revert the `refactor(engine)` commit
+- Risks/unknown: `create_app` stays far over the limit (it was before); the Sonar and Actions checks also fail on `main`
+- Git: branch bugfix/stream-shared-limits, PR #23
+
+## 2026-11-29 22:08 | Claude Code | Make /v1/stream obey the same limits as /v1/run
+- Changed: `server.py`, `pool.py`, `engine.py` (`stream_recipe` removed), `tests/test_server_stream.py`, `tests/test_stream_items.py`, `scripts/check`, `docs/PRD.md`, `AGENTS.md`
+- Why: stream skipped the rate limit, queue, run log, profile, hook and `browser:` setting, and answered failures with an empty 200
+- Verify: 10 reproductions failed before and pass now; 5 deliberate breaks made tests fail; `scripts/check full` 722 passed; all run
+- Undo: close the PR, or revert its commits after merge
+- Risks/unknown: built on 0.8.0 (0.8.1 not on GitHub yet, may clash in `server.py`); Docker, Linux and real ws/sse sites not run; a disconnected stream is logged but not counted in `/v1/stats`
+- Git: branch bugfix/stream-shared-limits
+
 ## 2026-11-29 15:58 | Claude Code | Record the 0.8.0 release and MCP Registry listing
 - Changed: `AGENTS.md` (handoff, one registry publishing note), `AI-LOG.md`
 - Why: the user published 0.8.0 to PyPI; the listing was published to the MCP Registry with their sign-in

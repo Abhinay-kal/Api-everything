@@ -1,6 +1,7 @@
 """The HTTP surface, versioned under /v1.
 
     GET|POST /v1/run/{recipe}   run a recipe (params as query string, or a JSON body on POST)
+    GET      /v1/stream/{recipe} the same run, delivered item by item (SSE or NDJSON)
     GET      /v1/recipes        list recipes: name, params, session mode, flags
     GET      /v1/recipes/{name} one recipe's full definition
     GET      /v1/stats          queue depth, leases, latency percentiles, memory (token only)
@@ -31,7 +32,7 @@ import hmac
 import json
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -43,14 +44,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Str
 from api_everything import __version__
 from api_everything.cache import ResponseCache, Singleflight, make_cache_key
 from api_everything.config import Config
-from api_everything.driver import shared_driver_class
-from api_everything.engine import stream_recipe
+from api_everything.engine import ItemSink, RunResult
 from api_everything.errors import RunError
 from api_everything.hooks import load_hooks
 from api_everything.metrics import PROMETHEUS_CONTENT_TYPE, render_prometheus
 from api_everything.openapi import enrich_openapi_schema
 from api_everything.pipeline import PipelineError, probe_target, scaffold_recipe
 from api_everything.pool import Pool
+from api_everything.recipe import Recipe
 from api_everything.recipe.loader import LoadedRecipes
 from api_everything.recipe.params import bind_params
 from api_everything.recipe.schema import plain_origin
@@ -200,6 +201,49 @@ def _summary(recipe) -> dict[str, Any]:
             for name, spec in recipe.params.items()
         },
     }
+
+
+async def _stream_items(
+    recipe: Recipe, run: Callable[[ItemSink | None], Awaitable[RunResult]]
+) -> AsyncIterator[dict[str, Any]]:
+    """Yield the items of one run as they are captured, then raise whatever the run raised.
+
+    A `collect: first` run has one item: its result, with the hook already applied. Closing
+    this generator early (the client went away) cancels the run, which frees its browser slot.
+    """
+    queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+    def send(data: Any, meta: dict[str, Any]) -> None:
+        queue.put_nowait({"data": data, "meta": meta})
+
+    async def produce() -> None:
+        try:
+            if recipe.collect == "all":
+                await run(send)
+                return
+            result = await run(None)
+            send(
+                result.data,
+                {
+                    "recipe": recipe.name,
+                    "matched_url": result.meta.get("matched_url"),
+                    "status": result.meta.get("status"),
+                    "seq": 1,
+                },
+            )
+        finally:
+            queue.put_nowait(None)
+
+    task = asyncio.create_task(produce())
+    # If the client leaves first, nobody awaits the task; read its error so it is not reported
+    # as "never retrieved".
+    task.add_done_callback(lambda done: done.cancelled() or done.exception())
+    try:
+        while (item := await queue.get()) is not None:
+            yield item
+        await task  # raises what the run raised
+    finally:
+        task.cancel()
 
 
 def create_app(
@@ -483,49 +527,112 @@ def create_app(
 
     @app.get("/v1/stream/{name}")
     async def stream_endpoint(name: str, request: Request):
+        """`/v1/run` delivered item by item: same pool, limits, errors and run log.
+
+        A failure before the first item is an ordinary HTTP error. After that the status has
+        already been sent, so a failure arrives as a last line shaped like the error envelope.
+        """
         recipe = recipes.recipes.get(name)
         if recipe is None:
             return _error("recipe_not_found", f"no recipe named {name!r}", 404)
-        if recipe.profile_name and config.token is None:
-            return _error(
-                "token_required",
-                "this recipe runs in a logged-in profile, so an API token must be set "
-                "(API_EVERYTHING_TOKEN) even on localhost",
-                403,
-                {"recipe": name},
+
+        started = time.perf_counter()
+        params: dict[str, Any] = {}
+        fmt = "sse"
+
+        def log(outcome: str, http_status: int, meta: Mapping[str, Any]) -> None:
+            log_run(
+                recipe=name,
+                session=recipe.session,
+                outcome=outcome,
+                http_status=http_status,
+                duration_ms=int((time.perf_counter() - started) * 1000),
+                site_status=meta.get("status"),
+                count=meta.get("seq"),
+                params=params,
             )
+
+        def line(payload: Mapping[str, Any]) -> str:
+            text = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+            return f"{text}\n" if fmt == "ndjson" else f"data: {text}\n\n"
+
+        def failure(err: RunError) -> str:
+            error = {"code": err.code, "message": err.message}
+            return line({"error": error, "meta": err.meta})
+
+        def unexpected(exc: Exception) -> RunError:  # never leak details
+            return RunError(
+                "internal_error",
+                f"unexpected {type(exc).__name__}",
+                http_status=500,
+                meta={"recipe": name},
+            )
+
         try:
+            if recipe.profile_name and config.token is None:
+                raise RunError(
+                    "token_required",
+                    "this recipe runs in a logged-in profile, so an API token must be set "
+                    "(API_EVERYTHING_TOKEN) even on localhost",
+                    http_status=403,
+                    meta={"recipe": name},
+                )
             params = await _collect_params(request)
-            deadline = _parse_deadline(request) or config.deadline.default_seconds
-            deadline = min(deadline, config.deadline.max_seconds)
-            if recipe.deadline_seconds is not None:
-                deadline = min(deadline, recipe.deadline_seconds)
-        except RunError as err:
+            # `format` belongs to this endpoint, unless the recipe has a parameter by that name.
+            if "format" not in recipe.params:
+                wanted = str(params.pop("format", "sse")).lower()
+                if wanted not in ("sse", "ndjson"):
+                    raise RunError(
+                        "invalid_params",
+                        "format must be sse or ndjson",
+                        http_status=400,
+                        meta={"param": "format"},
+                    )
+                fmt = wanted
+            hook = hooks.get(name)
+            if hook is not None and recipe.collect == "all":
+                raise RunError(
+                    "not_streamable",
+                    f"this recipe's hook needs the whole list; use /v1/run/{name}",
+                    http_status=400,
+                    meta={"recipe": name},
+                )
+            deadline = _parse_deadline(request)
+
+            async def run_once(on_item: ItemSink | None) -> RunResult:
+                extra = {} if on_item is None else {"on_item": on_item}
+                return await pool.run(
+                    recipe, params, deadline_seconds=deadline, hook=hook, **extra
+                )
+
+            # Wait for the first item before answering, so an early failure keeps its status.
+            items = _stream_items(recipe, run_once)
+            first = await anext(items)
+            first_line = line(first)
+        except Exception as exc:
+            err = exc if isinstance(exc, RunError) else unexpected(exc)
+            log(err.code, err.http_status, err.meta)
             return _from_run_error(err)
 
-        fmt = request.query_params.get("format", "sse").lower()
-        ndjson = fmt == "ndjson"
-        media_type = "application/x-ndjson" if ndjson else "text/event-stream"
-        driver_cls = shared_driver_class(config)
-
-        async def _events():
-            driver = driver_cls()
-            await driver.start()
+        async def body() -> AsyncIterator[str]:
+            outcome, last = "client_disconnected", first["meta"]
             try:
-                async for item in stream_recipe(
-                    driver,
-                    recipe,
-                    params,
-                    limits=config.limits,
-                    deadline_seconds=deadline,
-                    allow_eval=config.allow_eval,
-                ):
-                    line = json.dumps(item, ensure_ascii=False)
-                    yield f"{line}\n" if ndjson else f"data: {line}\n\n"
+                yield first_line
+                try:
+                    async for item in items:
+                        last = item["meta"]
+                        yield line(item)
+                    outcome = "ok"
+                except Exception as exc:
+                    err = exc if isinstance(exc, RunError) else unexpected(exc)
+                    outcome = err.code
+                    yield failure(err)
             finally:
-                await driver.stop()
+                log(outcome, 200, last)
+                await items.aclose()
 
-        return StreamingResponse(_events(), media_type=media_type)
+        media_type = "application/x-ndjson" if fmt == "ndjson" else "text/event-stream"
+        return StreamingResponse(body(), media_type=media_type)
 
     if docs:
 

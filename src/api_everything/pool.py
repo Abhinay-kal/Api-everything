@@ -40,7 +40,7 @@ from api_everything.driver import (
     Lease,
     shared_driver_class,
 )
-from api_everything.engine import RunResult, precheck, run_recipe
+from api_everything.engine import ItemSink, RunResult, precheck, run_recipe
 from api_everything.errors import RunError
 from api_everything.hooks import Hook
 from api_everything.metrics import LATENCY_BUCKETS_SECONDS
@@ -376,8 +376,13 @@ class Pool:
         deadline_seconds: float | None = None,
         hook: Hook | None = None,
         debug_capture: bool = False,
+        on_item: ItemSink | None = None,
     ) -> RunResult:
-        """Run a recipe within one end-to-end deadline, covering waiting and execution."""
+        """Run a recipe within one end-to-end deadline, covering waiting and execution.
+
+        `on_item` hands a `collect: all` run's items to the caller as they are captured. It
+        changes nothing else: same queue, rate limit, deadline, errors and counting.
+        """
         limits = self._config.deadline
         wanted = limits.default_seconds if deadline_seconds is None else deadline_seconds
         if recipe.deadline_seconds is not None:
@@ -387,7 +392,14 @@ class Pool:
         info = _RunInfo()
         try:
             result = await self._execute(
-                recipe, params, budget, started, hook, info, debug_capture=debug_capture
+                recipe,
+                params,
+                budget,
+                started,
+                hook,
+                info,
+                debug_capture=debug_capture,
+                on_item=on_item,
             )
         except RunError as err:
             self._record(err.code, started, info)
@@ -405,6 +417,7 @@ class Pool:
         info: _RunInfo,
         *,
         debug_capture: bool = False,
+        on_item: ItemSink | None = None,
     ) -> RunResult:
         # Fail fast: bad parameters or a forbidden eval cost no queue place, token or Chrome.
         precheck(recipe, params, self._config.allow_eval)
@@ -434,7 +447,13 @@ class Pool:
             try:
                 info.executed = True
                 return await self._call_runner(
-                    browser, recipe, params, max(left(), 0.001), hook, debug_capture=debug_capture
+                    browser,
+                    recipe,
+                    params,
+                    max(left(), 0.001),
+                    hook,
+                    debug_capture=debug_capture,
+                    on_item=on_item,
                 )
             finally:
                 lane.holder.release(browser)
@@ -478,6 +497,28 @@ class Pool:
                 pass
         await browser.driver.close_lease(lease)
 
+    def _runner_options(
+        self,
+        remaining: float,
+        hook: Hook | None,
+        lease: Lease,
+        debug_capture: bool,
+        on_item: ItemSink | None,
+    ) -> dict[str, Any]:
+        """The engine's keyword arguments; the optional ones are left out unless asked for."""
+        options: dict[str, Any] = {
+            "limits": self._config.limits,
+            "deadline_seconds": remaining,
+            "allow_eval": self._config.allow_eval,
+            "hook": hook,
+            "lease": lease,
+        }
+        if debug_capture:
+            options["debug_capture"] = True
+        if on_item is not None:
+            options["on_item"] = on_item
+        return options
+
     async def _call_runner(
         self,
         browser: _Browser,
@@ -487,21 +528,14 @@ class Pool:
         hook: Hook | None,
         *,
         debug_capture: bool = False,
+        on_item: ItemSink | None = None,
     ) -> RunResult:
         lease: Lease | None = None
         clean_ok = False
         try:
             lease = await browser.take()
-            kwargs: dict[str, Any] = {
-                "limits": self._config.limits,
-                "deadline_seconds": remaining,
-                "allow_eval": self._config.allow_eval,
-                "hook": hook,
-                "lease": lease,
-            }
-            if debug_capture:
-                kwargs["debug_capture"] = True
-            result = await self._runner(browser.driver, recipe, params, **kwargs)
+            options = self._runner_options(remaining, hook, lease, debug_capture, on_item)
+            result = await self._runner(browser.driver, recipe, params, **options)
             clean_ok = True
             return result
         except RunError as err:
