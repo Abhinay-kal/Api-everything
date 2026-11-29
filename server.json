@@ -20,6 +20,12 @@
           "type": "positional",
           "value": "mcp",
           "description": "Run the stdio MCP bridge to a running `api-everything serve` daemon."
+        },
+        {
+          "type": "named",
+          "name": "--sites",
+          "description": "Comma-separated sites to offer as tools. Leave it out to offer every site.",
+          "default": "hackernews,github,wikipedia,mastodon,substack"
         }
       ],
       "environmentVariables": [

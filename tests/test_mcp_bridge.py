@@ -5,14 +5,17 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 import httpx
 import pytest
 import uvicorn
+import yaml
 from mcp import Client, StdioServerParameters
 from pydantic import SecretStr
 
@@ -26,12 +29,13 @@ from api_everything.mcp_bridge import (
     Bridge,
     Exposure,
     input_schema,
+    site_of,
     tool_name,
 )
 from api_everything.mock_site.app import ITEMS
 from api_everything.pool import Pool
 from api_everything.recipe import Recipe
-from api_everything.recipe.loader import LoadedRecipes
+from api_everything.recipe.loader import LoadedRecipes, bundled_recipes_dir, load_recipes
 from api_everything.server import create_app
 
 BASE = "http://127.0.0.1:8750"
@@ -270,6 +274,32 @@ def test_an_empty_sites_list_is_refused_instead_of_offering_everything(
     code, started = run_mcp_command(monkeypatch, tmp_path, "--sites", " , ")
     assert code == 2 and started == []
     assert "at least one site" in capsys.readouterr().err
+
+
+def test_the_starter_list_in_every_launch_file_names_real_sites_with_tools():
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "server.json").read_text())
+    (in_manifest,) = [
+        a["default"] for a in manifest["packages"][0]["packageArguments"] if a.get("name")
+    ]
+    lists = {"server.json": in_manifest}
+    for name in ("cursor_mcp.json", "windsurf_mcp.json"):
+        config = json.loads((root / "examples" / name).read_text())
+        args = config["mcpServers"]["api-everything"]["args"]
+        lists[name] = args[args.index("--sites") + 1]
+    smithery = yaml.safe_load((root / "smithery.yaml").read_text())
+    lists["smithery.yaml"] = smithery["startCommand"]["configSchema"]["properties"]["sites"][
+        "default"
+    ]
+    claude = (root / "examples" / "claude_code.md").read_text()
+    lists["claude_code.md"] = re.search(r"mcp --sites (\S+)", claude).group(1)
+    readme = (root / "README.md").read_text()
+    lists["README.md"] = re.search(r"start with\n`([a-z0-9_,-]+)`", readme)[1]
+
+    assert len(set(lists.values())) == 1, lists
+    recipes = load_recipes(bundled_recipes_dir()).recipes.values()
+    offered = {site_of(r.name) for r in recipes if r.status == "stable" and r.session == "none"}
+    assert set(in_manifest.split(",")) <= offered
 
 
 # --- calling a tool -----------------------------------------------------------------------

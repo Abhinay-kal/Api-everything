@@ -8,6 +8,10 @@ startCommand:
         type: string
         default: "http://127.0.0.1:8750"
         description: "URL of the running `api-everything serve` daemon."
+      sites:
+        type: string
+        default: "hackernews,github,wikipedia,mastodon,substack"
+        description: "Comma-separated sites to offer as tools. Empty offers every site."
       includeExperimental:
         type: boolean
         default: false
@@ -20,6 +24,7 @@ startCommand:
     (config) => {
       const args = ["api-everything", "mcp"];
       if (config.daemonUrl) args.push("--url", config.daemonUrl);
+      if (config.sites) args.push("--sites", config.sites);
       if (config.includeExperimental) args.push("--include-experimental");
       if (config.includeProfiles) args.push("--include-profiles");
       return { command: "uvx", args };
