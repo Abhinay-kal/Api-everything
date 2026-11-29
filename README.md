@@ -47,12 +47,33 @@ marked `experimental`. The mock-site latency targets have not been validly measu
 
 ## Try it
 
-Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome. No Chrome (a Linux
-server, say)? Run `uvx --from api-everything playwright install --only-shell chromium` once and set
-`browser: chromium` in your config; see [Choosing a browser](#choosing-a-browser).
+Needs Python 3.11+, [uv](https://docs.astral.sh/uv/) and Google Chrome.
 
 ```bash
 uvx api-everything serve                      # the daemon on 127.0.0.1:8750 (no clone needed)
+```
+
+**No Google Chrome** (a Linux server, say)? Use Playwright's managed Chromium instead. Download it
+once (about 106 MB):
+
+```bash
+uvx --from api-everything playwright install --only-shell chromium
+```
+
+(On a minimal Linux image, if this stops at `libatomic.so.1`, run `sudo apt-get install libatomic1`
+first.)
+
+On Linux, also install the system libraries it needs, once (this asks for your administrator
+password):
+
+```bash
+sudo "$(command -v uvx)" --from api-everything playwright install-deps chromium
+```
+
+Then start the daemon with that browser:
+
+```bash
+API_EVERYTHING__BROWSER=chromium uvx api-everything serve
 ```
 
 ```bash
@@ -104,7 +125,9 @@ docker run --rm --init -p 8750:8750 \
 
 Endpoints: `GET|POST /v1/run/{recipe}`, `GET /v1/recipes`, `GET /v1/recipes/{name}`,
 `GET /v1/stats` (token only), `GET /metrics` (Prometheus), and `GET /healthz`. Pass `--docs` to `serve` to expose per-recipe typed `/openapi.json` (ready for `openapi-typescript` or Python client generators) and `/docs`. Settings live in an optional
-`api-everything.yaml` (see `api-everything.example.yaml`).
+config file (see `api-everything.example.yaml`). It is read **only** when you name it, as in
+`serve --config api-everything.yaml`; a file that merely sits in the current folder is ignored,
+and `serve` and `doctor` warn you about it.
 
 ### Web Playground (`--ui`)
 
@@ -323,12 +346,13 @@ in a logged-in profile.
 ## Choosing a browser
 
 Runs that need no login (`session: none`) use one shared browser. Which one is the operator's
-choice, in the config file (or `API_EVERYTHING__BROWSER`), never in a recipe:
+choice, set with `API_EVERYTHING__BROWSER` or in a config file passed with `--config`, never in a
+recipe:
 
 | `browser:` | What runs | Needs |
 |---|---|---|
 | `chrome` (default) | your installed Google Chrome, in Chrome's new headless mode | Google Chrome |
-| `chromium` | Playwright's managed Chromium (the headless shell) | `uv run playwright install --only-shell chromium`, about 106 MB, once |
+| `chromium` | Playwright's managed Chromium (the headless shell) | A one-time download, plus system libraries on Linux: see [Try it](#try-it). From a clone, write `uv run` in place of `uvx --from api-everything` |
 
 If the chosen browser is missing, `serve` exits with one line naming the fix (and a request
 gets `503 browser_not_installed`) instead of retrying forever. Both options are plain
