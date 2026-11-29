@@ -1,3 +1,11 @@
+## 2026-11-29 15:58 | Claude Code | Record the 0.8.0 release and MCP Registry listing
+- Changed: `AGENTS.md` (handoff, one registry publishing note), `AI-LOG.md`
+- Why: the user published 0.8.0 to PyPI; the listing was published to the MCP Registry with their sign-in
+- Verify: fresh `uvx` install of 0.8.0 and the registry search checked; `scripts/check` run for this change
+- Undo: close the PR, or revert its commit after merge (does not remove the release or listing)
+- Risks/unknown: no install made from the listing; Smithery and Linux untested; not yet announced
+- Git: branch docs/record-registry-listing
+
 ## 2026-11-29 14:34 | Claude Code | Let the MCP bridge offer only chosen sites (0.8.0)
 - Changed: `mcp_bridge.py`, `cli.py`, `test_mcp_bridge.py`, `server.json`, `smithery.yaml`, `examples/`, `README.md`, ADR 0005, version files, `AGENTS.md`
 - Why: a plain `mcp` gave an agent 243 tools; `--sites` narrows it and the launch files pass 22
