@@ -181,6 +181,7 @@ depend on promotion, not on the code.
   |---|---|---|
   | `invalid_params` | 400 | Unknown, missing or badly typed parameter (`meta.param` names it) |
   | `eval_not_allowed` | 403 | The recipe uses `eval` and the operator has not allowed it |
+  | `not_streamable` | 400 | `/v1/stream` of a `collect: all` recipe with a hook, which needs the whole list (server) |
   | `queue_full` | 429 | The lane's running slots and waiting line are both full: backpressure |
   | `queue_timeout` | 429 | The deadline ran out while waiting in line |
   | `rate_limited` | 429 | The per-domain limiter would make the run wait too long |
@@ -201,6 +202,15 @@ depend on promotion, not on the code.
   | `recipe_not_found` | 404 | No recipe with that name (server) |
   | `body_too_large` | 413 | The JSON request body exceeds 64 KB (server) |
   | `unsupported_media_type` | 415 | A POST that is not `application/json` (server) |
+- Streaming: `GET /v1/stream/{recipe}` is the same run delivered item by item, as SSE
+  (default) or NDJSON (`?format=ndjson`, unless the recipe has its own `format` parameter).
+  It goes through the same queue, rate limit, warm browser or profile, deadline, token
+  rules and run log as `/v1/run`, and does not use the response cache. With `collect: all`
+  each line is one item, sent as it is captured; with `collect: first` there is one line.
+  A failure before the first item is the same HTTP status and error envelope as `/v1/run`;
+  a failure after it ends the stream with a line holding that envelope. A client that
+  disconnects once items are flowing cancels its run; one that leaves before the first item
+  does not (the run ends by itself, as with `/v1/run`).
 - Recipe sources: the package bundles the reference recipes (`reddit.search`,
   `quora.answers`) plus a demo recipe for the mock site, so first run works with zero
   setup. Users add their own in a configured `recipes_dir`; a user recipe with the same
