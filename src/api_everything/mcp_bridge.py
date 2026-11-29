@@ -6,7 +6,8 @@ are shared and nothing is duplicated. The bridge never starts a daemon or a brow
 daemon answers, it still starts, and says so in the tool list and in every tool call.
 
 By default only recipes that are `stable` and need no login are offered. Experimental recipes
-and logged-in (`profile:`) recipes, which would act as you on an account, are opt-in.
+and logged-in (`profile:`) recipes, which would act as you on an account, are opt-in. `--sites`
+narrows that further to the named sites; it never widens it.
 
 Nothing here writes to stdout: on stdio, stdout belongs to the protocol.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,6 +31,8 @@ from api_everything import __version__
 
 # Offered instead of the recipe tools while the daemon cannot be reached, so an agent sees why.
 NOT_RUNNING_TOOL = "api_everything_not_running"
+# Offered when `--sites` leaves nothing, so a typo does not look like an empty server.
+NO_MATCH_TOOL = "api_everything_no_matching_sites"
 RUN_TIMEOUT_SECONDS = 120.0  # longer than the daemon's own deadline cap, which stays in charge
 
 
@@ -41,12 +45,19 @@ def tool_name(recipe_name: str) -> str:
     return recipe_name.replace(".", "_")
 
 
+def site_of(recipe_name: str) -> str:
+    return recipe_name.partition(".")[0]
+
+
 @dataclass(frozen=True)
 class Exposure:
     include_experimental: bool = False
     include_profiles: bool = False
+    sites: frozenset[str] | None = None  # None means every site
 
     def allows(self, summary: dict[str, Any]) -> bool:
+        if self.sites is not None and site_of(str(summary.get("name", ""))) not in self.sites:
+            return False
         if summary.get("status") != "stable" and not self.include_experimental:
             return False
         return summary.get("session") == "none" or self.include_profiles
@@ -121,6 +132,8 @@ class Bridge:
         self._client = client or httpx.AsyncClient()
         # True after a call showed the agent's tool list is out of date (see `call_tool`).
         self.tools_stale = False
+        # What is wrong with `--sites`, if anything; said once on stderr.
+        self.sites_problem = ""
         # Newer clients ask to be told about changes through `subscriptions/listen`.
         self._bus = InMemorySubscriptionBus()
 
@@ -149,11 +162,45 @@ class Bridge:
         if response.status_code != 200:
             raise BridgeProblem(f"the daemon at {self._base} answered {response.status_code}.")
         listed = response.json().get("recipes", [])
-        return [summary for summary in listed if self._exposure.allows(summary)]
+        offered = [summary for summary in listed if self._exposure.allows(summary)]
+        self._check_sites(listed, offered)
+        return offered
+
+    def _check_sites(
+        self, listed: list[dict[str, Any]], offered: list[dict[str, Any]]
+    ) -> None:
+        """Say which requested sites give no tools, and why. The daemon may have been down
+        when the bridge started, so this can only be known once it answers."""
+        wanted = self._exposure.sites
+        if wanted is None:
+            return
+        served = {site_of(str(s.get("name", ""))) for s in listed}
+        shown = {site_of(str(s.get("name", ""))) for s in offered}
+        problems = []
+        if unknown := sorted(wanted - served):
+            problems.append(f"the daemon has no site named {', '.join(unknown)}")
+        if hidden := sorted((wanted & served) - shown):
+            problems.append(
+                f"{', '.join(hidden)}: only experimental or logged-in recipes, which also need "
+                "--include-experimental or --include-profiles"
+            )
+        problem = "; ".join(problems)
+        if problem and problem != self.sites_problem:
+            print(f"api-everything mcp: --sites: {problem}", file=sys.stderr, flush=True)
+        self.sites_problem = problem
 
     async def list_tools(self) -> list[types.Tool]:
         try:
-            return [to_tool(summary) for summary in await self.recipes()]
+            tools = [to_tool(summary) for summary in await self.recipes()]
+            if not tools and self._exposure.sites is not None:
+                return [
+                    types.Tool(
+                        name=NO_MATCH_TOOL,
+                        description=self._no_match_text(),
+                        input_schema={"type": "object", "properties": {}},
+                    )
+                ]
+            return tools
         except BridgeProblem as problem:
             return [
                 types.Tool(
@@ -162,6 +209,10 @@ class Bridge:
                     input_schema={"type": "object", "properties": {}},
                 )
             ]
+
+    def _no_match_text(self) -> str:
+        reason = self.sites_problem or "no recipe matches"
+        return f"api-everything offers no tools for the chosen --sites: {reason}."
 
     async def call_tool(
         self, name: str, arguments: dict[str, Any] | None
@@ -173,6 +224,8 @@ class Bridge:
             return _error(str(problem))
         summary = offered.get(name)
         if summary is None:
+            if name == NO_MATCH_TOOL and not offered:
+                return _error(self._no_match_text())
             # The daemon answers, so the agent's list is stale: it was built while the daemon
             # was down, or recipes changed. Tell the client to list again.
             self.tools_stale = True

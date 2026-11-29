@@ -16,10 +16,12 @@ import uvicorn
 from mcp import Client, StdioServerParameters
 from pydantic import SecretStr
 
+from api_everything import cli, mcp_bridge
 from api_everything.config import Config, RateLimitConfig
 from api_everything.engine import RunResult
 from api_everything.errors import RunError
 from api_everything.mcp_bridge import (
+    NO_MATCH_TOOL,
     NOT_RUNNING_TOOL,
     Bridge,
     Exposure,
@@ -170,6 +172,104 @@ def test_tool_names_are_valid_and_a_recipe_with_no_params_has_an_empty_schema():
     assert input_schema({"params": {}}) == {
         "type": "object", "properties": {}, "additionalProperties": False,
     }
+
+
+# --- choosing sites -----------------------------------------------------------------------
+
+
+def only(*sites, **flags) -> Exposure:
+    return Exposure(sites=frozenset(sites), **flags)
+
+
+async def listed(client, exposure) -> list:
+    async with Client(bridge_for(client, exposure=exposure).server()) as agent:
+        return (await agent.list_tools()).tools
+
+
+async def test_sites_narrows_the_tools_to_the_named_sites():
+    client, _ = daemon()
+    names = sorted(t.name for t in await listed(client, only("shop", "blog")))
+    assert names == ["blog_latest", "shop_search"]
+
+
+async def test_a_left_out_site_cannot_be_called_by_guessing_its_tool_name():
+    client, pool = daemon()
+    async with Client(bridge_for(client, exposure=only("shop")).server()) as agent:
+        result = await agent.call_tool("blog_latest", {})
+        assert result.is_error and "unknown tool" in await text_of(result)
+    assert pool.calls == []
+
+
+async def test_naming_a_site_never_unhides_experimental_or_logged_in_recipes():
+    client, pool = daemon()
+    async with Client(bridge_for(client, exposure=only("shop", "flaky", "acct")).server()) as agent:
+        assert [t.name for t in (await agent.list_tools()).tools] == ["shop_search"]
+        for hidden in ("flaky_thing", "acct_inbox"):
+            assert (await agent.call_tool(hidden, {})).is_error
+    assert pool.calls == []
+    opted_in = await listed(client, only("flaky", include_experimental=True))
+    assert [t.name for t in opted_in] == ["flaky_thing"]
+
+
+async def test_a_mistyped_site_is_explained_to_the_agent_and_said_once_on_stderr(capsys):
+    client, pool = daemon()
+    async with Client(bridge_for(client, exposure=only("shopp")).server()) as agent:
+        (placeholder,) = (await agent.list_tools(cache_mode="refresh")).tools
+        await agent.list_tools(cache_mode="refresh")
+        assert placeholder.name == NO_MATCH_TOOL
+        assert "no site named shopp" in placeholder.description
+        result = await agent.call_tool(NO_MATCH_TOOL, {})
+        assert result.is_error and "no site named shopp" in await text_of(result)
+    captured = capsys.readouterr()
+    assert captured.err.count("no site named shopp") == 1
+    assert captured.out == ""  # stdout belongs to the protocol
+    assert pool.calls == []
+
+
+async def test_a_site_with_only_hidden_recipes_says_which_flag_it_needs():
+    client, _ = daemon()
+    (placeholder,) = await listed(client, only("flaky"))
+    assert placeholder.name == NO_MATCH_TOOL
+    assert "--include-experimental" in placeholder.description
+
+
+async def test_one_wrong_name_among_good_ones_is_reported_and_the_rest_still_work(capsys):
+    client, _ = daemon()
+    assert [t.name for t in await listed(client, only("shop", "shopp"))] == ["shop_search"]
+    assert "no site named shopp" in capsys.readouterr().err
+
+
+def run_mcp_command(monkeypatch, tmp_path, *args) -> tuple[int, list[Bridge]]:
+    started: list[Bridge] = []
+
+    async def fake_serve(bridge):
+        started.append(bridge)
+        await bridge.aclose()
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mcp_bridge, "serve_stdio", fake_serve)
+    return cli.main(["mcp", *args]), started
+
+
+def test_the_sites_flag_accepts_commas_repeats_spaces_and_capitals(monkeypatch, tmp_path):
+    code, (bridge,) = run_mcp_command(
+        monkeypatch, tmp_path, "--sites", " Shop, blog,,", "--sites", "calc"
+    )
+    assert code == 0
+    assert bridge._exposure.sites == {"shop", "blog", "calc"}
+
+
+def test_without_the_sites_flag_every_site_is_offered(monkeypatch, tmp_path):
+    code, (bridge,) = run_mcp_command(monkeypatch, tmp_path)
+    assert code == 0 and bridge._exposure.sites is None
+
+
+def test_an_empty_sites_list_is_refused_instead_of_offering_everything(
+    monkeypatch, tmp_path, capsys
+):
+    code, started = run_mcp_command(monkeypatch, tmp_path, "--sites", " , ")
+    assert code == 2 and started == []
+    assert "at least one site" in capsys.readouterr().err
 
 
 # --- calling a tool -----------------------------------------------------------------------
@@ -346,7 +446,7 @@ def live_daemon(mock_site):
 async def test_an_agent_calls_a_recipe_over_real_stdio_through_a_real_daemon(live_daemon):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "api_everything", "mcp", "--url", live_daemon],
+        args=["-m", "api_everything", "mcp", "--url", live_daemon, "--sites", "mock"],
         env={**os.environ, "API_EVERYTHING_TOKEN": TOKEN},
     )
     async with Client(params) as agent:
