@@ -39,6 +39,7 @@ browser_tests=(
   tests/test_record_session.py
   tests/test_repair.py
   tests/test_server_chrome.py
+  tests/test_server_stream.py
 )
 
 if [[ "$mode" == "full" ]]; then
