@@ -38,6 +38,11 @@ def test_items_are_deduplicated_like_the_final_result():
     assert sent_by(paged, 5, [1, 1, 2]) == [({"id": 1}, 1), ({"id": 2}, 2)]
 
 
+def test_nothing_is_sent_early_without_a_caller_or_for_collect_first():
+    assert _item_sender(recipe(), 5, None) is None
+    assert _item_sender(recipe(collect="first"), 1, lambda data, meta: None) is None
+
+
 def test_items_are_shaped_by_extract():
     shaped = recipe(extract={"ids": "$.id"})
     assert sent_by(shaped, 5, [3]) == [({"ids": [3]}, 1)]

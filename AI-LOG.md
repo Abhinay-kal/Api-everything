@@ -1,3 +1,11 @@
+## 2026-11-29 23:05 | Claude Code | Clear two SonarQube complexity findings on PR 23
+- Changed: `engine.py` (`_item_sender` decides when to send), `pool.py` (new `_runner_options`), `tests/test_stream_items.py`
+- Why: the new conditions pushed `run_recipe` and `_call_runner` over the limit of 15; no behaviour change
+- Verify: `scripts/check full` 723 passed, run; SonarQube not re-run locally
+- Undo: revert the `refactor(engine)` commit
+- Risks/unknown: `create_app` stays far over the limit (it was before); the Sonar and Actions checks also fail on `main`
+- Git: branch bugfix/stream-shared-limits, PR #23
+
 ## 2026-11-29 22:08 | Claude Code | Make /v1/stream obey the same limits as /v1/run
 - Changed: `server.py`, `pool.py`, `engine.py` (`stream_recipe` removed), `tests/test_server_stream.py`, `tests/test_stream_items.py`, `scripts/check`, `docs/PRD.md`, `AGENTS.md`
 - Why: stream skipped the rate limit, queue, run log, profile, hook and `browser:` setting, and answered failures with an empty 200

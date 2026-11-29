@@ -342,9 +342,17 @@ def _first_sighting(match: _Match, dedupe_by: str, seen: set[str]) -> bool:
     return True
 
 
-def _item_sender(recipe: Recipe, cap: int, on_item: ItemSink) -> Callable[[_Match], None]:
+def _item_sender(
+    recipe: Recipe, cap: int, on_item: ItemSink | None
+) -> Callable[[_Match], None] | None:
     """Turn each new match into an item for the caller, deduplicated and capped like the
-    final result. Items go out in the order their bodies finished arriving."""
+    final result. Items go out in the order their bodies finished arriving.
+
+    None if there is nothing to send early: no caller wants items, or this is a
+    `collect: first` run, whose one item is the result itself.
+    """
+    if on_item is None or recipe.collect != "all":
+        return None
     dedupe_by = recipe.paginate.dedupe_by if recipe.paginate else None
     seen: set[str] = set()
     sent = 0
@@ -384,11 +392,7 @@ async def run_recipe(
 
     start_url = render(recipe.url, values, url_encode=True)
     cap = min(recipe.max_count, limits.max_collect_count) if recipe.collect == "all" else 1
-    # A `collect: first` run has exactly one item, and it is the result itself.
-    send = None
-    if on_item is not None and recipe.collect == "all":
-        send = _item_sender(recipe, cap, on_item)
-    state = _RunState(recipe, limits, on_match=send, cap=cap)
+    state = _RunState(recipe, limits, on_match=_item_sender(recipe, cap, on_item), cap=cap)
 
     def elapsed_ms() -> int:
         return int((time.perf_counter() - started) * 1000)

@@ -497,6 +497,28 @@ class Pool:
                 pass
         await browser.driver.close_lease(lease)
 
+    def _runner_options(
+        self,
+        remaining: float,
+        hook: Hook | None,
+        lease: Lease,
+        debug_capture: bool,
+        on_item: ItemSink | None,
+    ) -> dict[str, Any]:
+        """The engine's keyword arguments; the optional ones are left out unless asked for."""
+        options: dict[str, Any] = {
+            "limits": self._config.limits,
+            "deadline_seconds": remaining,
+            "allow_eval": self._config.allow_eval,
+            "hook": hook,
+            "lease": lease,
+        }
+        if debug_capture:
+            options["debug_capture"] = True
+        if on_item is not None:
+            options["on_item"] = on_item
+        return options
+
     async def _call_runner(
         self,
         browser: _Browser,
@@ -512,18 +534,8 @@ class Pool:
         clean_ok = False
         try:
             lease = await browser.take()
-            kwargs: dict[str, Any] = {
-                "limits": self._config.limits,
-                "deadline_seconds": remaining,
-                "allow_eval": self._config.allow_eval,
-                "hook": hook,
-                "lease": lease,
-            }
-            if debug_capture:
-                kwargs["debug_capture"] = True
-            if on_item is not None:
-                kwargs["on_item"] = on_item
-            result = await self._runner(browser.driver, recipe, params, **kwargs)
+            options = self._runner_options(remaining, hook, lease, debug_capture, on_item)
+            result = await self._runner(browser.driver, recipe, params, **options)
             clean_ok = True
             return result
         except RunError as err:
