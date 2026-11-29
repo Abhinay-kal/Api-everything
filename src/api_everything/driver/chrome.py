@@ -15,6 +15,8 @@ browser process. Neither flavour hides that it is automated.
 from __future__ import annotations
 
 import contextlib
+import shlex
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -28,7 +30,10 @@ from playwright.async_api import Error as PlaywrightError
 
 from api_everything.driver.base import BrowserDriver, Lease
 
-CHROMIUM_INSTALL_COMMAND = "uv run playwright install --only-shell chromium"
+# The Playwright of the environment that is running, so the commands work the same from a
+# clone, `uvx` or `pip`, and download the browser version this install expects.
+_PLAYWRIGHT = f"{shlex.quote(sys.executable)} -m playwright"
+CHROMIUM_INSTALL_COMMAND = f"{_PLAYWRIGHT} install --only-shell chromium"
 
 # Playwright reports a missing browser as a plain Error. These phrases are how it words it:
 # "Executable doesn't exist at ..." for its own downloads, "Chromium distribution 'chrome' is
@@ -58,8 +63,9 @@ class ChromeDriver(BrowserDriver):
     channel: str | None = "chrome"
     browser_name = "Google Chrome"
     install_hint = (
-        "Install Google Chrome, or set `browser: chromium` in the config to use the managed "
-        f"Chromium instead (then run `{CHROMIUM_INSTALL_COMMAND}`)."
+        "Install Google Chrome, or use the managed Chromium instead: run "
+        f"`{CHROMIUM_INSTALL_COMMAND}` once, then start with API_EVERYTHING__BROWSER=chromium "
+        "(or `browser: chromium` in a config file passed with --config)."
     )
 
     def __init__(self, *, headless: bool = True) -> None:

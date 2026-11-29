@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
 
 import psutil
@@ -208,6 +209,7 @@ async def test_a_missing_managed_chromium_says_how_to_install_it(monkeypatch, tm
         await ChromiumDriver().start()
     assert CHROMIUM_INSTALL_COMMAND in str(err.value)
     assert "--only-shell" in err.value.hint
+    assert sys.executable in err.value.hint  # not `uv run`, which only works in a clone
 
 
 def test_only_a_missing_binary_counts_as_a_missing_browser():
