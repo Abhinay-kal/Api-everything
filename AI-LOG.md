@@ -1,3 +1,11 @@
+## 2026-11-30 01:28 | Claude Code | Make Linux without Google Chrome work (0.8.1)
+- Changed: `doctor.py`, `driver/chrome.py`, `config.py`, `cli.py`, `README.md`, `api-everything.example.yaml`, `docs/PRD.md`, version files, tests, `AGENTS.md`
+- Why: following the README on Debian failed; `doctor` ignored `browser:` and errors did not say what to do
+- Verify: `scripts/check full` 730 passed; the `doctor` and missing-libraries tests fail without their fixes; printed install command run on Debian 12; all run
+- Undo: close the PR, or revert its commits after merge (a published 0.8.1 cannot be re-uploaded)
+- Risks/unknown: fresh-container README walk-through still running at push time; Ubuntu, x86 and Linux with Chrome untested
+- Git: branch bugfix/linux-no-chrome
+
 ## 2026-11-29 23:05 | Claude Code | Clear two SonarQube complexity findings on PR 23
 - Changed: `engine.py` (`_item_sender` decides when to send), `pool.py` (new `_runner_options`), `tests/test_stream_items.py`
 - Why: the new conditions pushed `run_recipe` and `_call_runner` over the limit of 15; no behaviour change
