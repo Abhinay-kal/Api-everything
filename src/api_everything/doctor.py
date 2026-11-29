@@ -14,7 +14,13 @@ from typing import Literal
 import httpx
 
 from api_everything import __version__
-from api_everything.config import Config, ConfigError, load_config
+from api_everything.config import (
+    CONFIG_FILE_NAME,
+    Config,
+    ConfigError,
+    load_config,
+    unused_config_warning,
+)
 from api_everything.driver import BrowserNotInstalled, shared_driver_class
 from api_everything.recipe.loader import RecipeLoadError, bundled_recipes_dir, load_recipes
 
@@ -154,6 +160,9 @@ def run_doctor(
     except ConfigError as exc:
         checks.append(DoctorCheck("config", "fail", str(exc), "Fix api-everything.yaml"))
         return checks, 1
+    if warning := unused_config_warning(config_path):
+        fix = f"Run `api-everything doctor --config {CONFIG_FILE_NAME}`"
+        checks.append(DoctorCheck("config_file", "warn", warning, fix))
 
     if check_browser:
         checks.append(asyncio.run(_probe_browser(config)))

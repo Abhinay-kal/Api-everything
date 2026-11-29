@@ -299,6 +299,24 @@ def _read_token(env: Mapping[str, str]) -> str | None:
     return token or None
 
 
+CONFIG_FILE_NAME = "api-everything.yaml"
+
+
+def unused_config_warning(given: Path | None) -> str | None:
+    """A warning when this folder holds a config file that nothing will read.
+
+    The file is only read when named with `--config`, on purpose: a downloaded folder must not
+    be able to point the daemon at code to run, or loosen its safety settings. Only the file's
+    presence is looked at, never its content.
+    """
+    if given is not None or not Path(CONFIG_FILE_NAME).is_file():
+        return None
+    return (
+        f"{CONFIG_FILE_NAME} in this folder is not being read; "
+        f"add `--config {CONFIG_FILE_NAME}` to use it"
+    )
+
+
 def load_config(path: Path | None = None, env: Mapping[str, str] | None = None) -> Config:
     """Build the configuration from an optional YAML file plus the environment."""
     env = os.environ if env is None else env

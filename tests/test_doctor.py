@@ -48,3 +48,17 @@ def test_doctor_probes_the_configured_browser(tmp_path, monkeypatch, setting, dr
     config.write_text(f"browser: {setting}\n")
     run_doctor(config)
     assert started == [driver]
+
+
+def test_doctor_warns_about_a_config_file_it_is_not_reading(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "api-everything.yaml"
+    config.write_text("browser: chromium\n")
+
+    checks, code = run_doctor(check_browser=False)
+    by_name = {c.name: c for c in checks}
+    assert by_name["config_file"].status == "warn" and code == 0
+    assert by_name["config"].detail == "browser=chrome"  # still the defaults
+
+    checks, _ = run_doctor(config, check_browser=False)
+    assert "config_file" not in {c.name for c in checks}
