@@ -405,3 +405,25 @@ def test_mcp_reports_a_bad_config_instead_of_starting(tmp_path, capsys):
     bad.write_text("pool:\n  queue_dept: 3\n")
     assert main(["mcp", "--config", str(bad)]) == 2
     assert "configuration error" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("file_here", "extra", "warned"),
+    [
+        (True, [], True),
+        (True, ["--config", "api-everything.yaml"], False),
+        (False, [], False),
+    ],
+)
+def test_serve_warns_about_a_config_file_it_is_not_reading(
+    monkeypatch, tmp_path, capsys, file_here, extra, warned
+):
+    monkeypatch.chdir(tmp_path)
+    if file_here:
+        (tmp_path / "api-everything.yaml").write_text("server:\n  port: 8761\n")
+    seen: dict = {}
+    fake_serving(monkeypatch, seen)
+    assert main(["serve", *extra]) == 0
+    assert ("is not being read" in capsys.readouterr().err) is warned
+    # The warning never means the file was read after all.
+    assert seen["port"] == (8761 if extra else 8750)

@@ -15,6 +15,9 @@ browser process. Neither flavour hides that it is automated.
 from __future__ import annotations
 
 import contextlib
+import re
+import shlex
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -28,22 +31,28 @@ from playwright.async_api import Error as PlaywrightError
 
 from api_everything.driver.base import BrowserDriver, Lease
 
-CHROMIUM_INSTALL_COMMAND = "uv run playwright install --only-shell chromium"
+# The Playwright of the environment that is running, so the commands work the same from a
+# clone, `uvx` or `pip`, and download the browser version this install expects.
+_PLAYWRIGHT = f"{shlex.quote(sys.executable)} -m playwright"
+CHROMIUM_INSTALL_COMMAND = f"{_PLAYWRIGHT} install --only-shell chromium"
 
 # Playwright reports a missing browser as a plain Error. These phrases are how it words it:
 # "Executable doesn't exist at ..." for its own downloads, "Chromium distribution 'chrome' is
 # not found at ..." for an installed channel such as Google Chrome.
 _MISSING_MARKERS = ("Executable doesn't exist", "is not found at")
+# A browser that is there but cannot load on this machine (usual on a fresh Linux server). The
+# first is the Linux loader's own words, in the browser's log; the second is Playwright's.
+_LIBRARY_MARKERS = ("error while loading shared libraries", "Host system is missing dependencies")
 
 
 class BrowserNotInstalled(Exception):
-    """The browser to launch is not on this machine. `hint` says exactly how to get it.
+    """The browser cannot be used until something is installed. `hint` says exactly how.
 
     Retrying cannot help, so callers fail fast instead of backing off and trying again.
     """
 
-    def __init__(self, browser: str, hint: str) -> None:
-        super().__init__(f"{browser} is not installed. {hint}")
+    def __init__(self, browser: str, hint: str, *, problem: str = "is not installed") -> None:
+        super().__init__(f"{browser} {problem}. {hint}")
         self.browser = browser
         self.hint = hint
 
@@ -53,13 +62,29 @@ def is_missing_browser(exc: BaseException) -> bool:
     return isinstance(exc, PlaywrightError) and any(m in str(exc) for m in _MISSING_MARKERS)
 
 
+def missing_libraries(browser: str, channel: str | None, exc: BaseException):
+    """The error to raise if a launch failed for want of system libraries, else None."""
+    text = str(exc)
+    if not isinstance(exc, PlaywrightError) or not any(m in text for m in _LIBRARY_MARKERS):
+        return None
+    first = re.search(r"error while loading shared libraries: ([^\s:]+)", text)
+    named = f" (the first one missing is {first[1]})" if first else ""
+    return BrowserNotInstalled(
+        browser,
+        "Install them once, as administrator: "
+        f"`sudo {_PLAYWRIGHT} install-deps {channel or 'chromium'}`, then start again.",
+        problem=f"cannot start because system libraries are missing{named}",
+    )
+
+
 class ChromeDriver(BrowserDriver):
     # `None` means Playwright's own Chromium; a name such as "chrome" means an installed browser.
     channel: str | None = "chrome"
     browser_name = "Google Chrome"
     install_hint = (
-        "Install Google Chrome, or set `browser: chromium` in the config to use the managed "
-        f"Chromium instead (then run `{CHROMIUM_INSTALL_COMMAND}`)."
+        "Install Google Chrome, or use the managed Chromium instead: run "
+        f"`{CHROMIUM_INSTALL_COMMAND}` once, then start with API_EVERYTHING__BROWSER=chromium "
+        "(or `browser: chromium` in a config file passed with --config)."
     )
 
     def __init__(self, *, headless: bool = True) -> None:
@@ -78,6 +103,8 @@ class ChromeDriver(BrowserDriver):
             self._playwright = None
             if is_missing_browser(exc):
                 raise BrowserNotInstalled(self.browser_name, self.install_hint) from exc
+            if unloadable := missing_libraries(self.browser_name, self.channel, exc):
+                raise unloadable from exc
             raise
 
     async def stop(self) -> None:

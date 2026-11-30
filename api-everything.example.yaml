@@ -1,4 +1,6 @@
-# Example configuration. Copy to api-everything.yaml (git-ignored) and edit.
+# Example configuration. Copy to api-everything.yaml (git-ignored), edit, and pass it:
+#   api-everything serve --config api-everything.yaml
+# The file is read only when named with --config, never just because it is in the folder.
 # Every value shown is the built-in default, so first run works with no file at all.
 # Any single value can be overridden by an environment variable, for example
 #   API_EVERYTHING__POOL__NONE_SIZE=20
@@ -6,8 +8,9 @@
 
 # Which browser the shared (`session: none`) lane launches:
 #   chrome    your installed Google Chrome (the default)
-#   chromium  Playwright's managed Chromium; run `uv run playwright install --only-shell chromium`
-#             once first. Logged-in `profile:<name>` recipes always use real Chrome.
+#   chromium  Playwright's managed Chromium; download it once first, and on Linux install its
+#             system libraries (README, "Try it"). Logged-in `profile:<name>` recipes always
+#             use real Chrome.
 browser: chrome
 
 server:

@@ -40,7 +40,7 @@ from api_everything.check import (
     select_recipes,
 )
 from api_everything.chrome_cmd import ChromeCommandError, start_chrome
-from api_everything.config import Config, ConfigError, load_config
+from api_everything.config import Config, ConfigError, load_config, unused_config_warning
 from api_everything.delivery_git import DeliveryError
 from api_everything.driver import BrowserNotInstalled, BrowserNotRunning
 from api_everything.errors import RunError
@@ -442,6 +442,8 @@ def _serve(args: argparse.Namespace) -> int:
     if isinstance(loaded_or_code, int):
         return loaded_or_code
     config, loaded = loaded_or_code
+    if warning := unused_config_warning(args.config):
+        print(f"warning: {warning}", file=sys.stderr)
     if _port_in_use(config.server.host, config.server.port):
         print(
             f"error: port {config.server.port} on {config.server.host} is already in use by "
