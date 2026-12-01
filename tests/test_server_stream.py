@@ -234,6 +234,7 @@ async def test_collect_all_streams_one_line_per_item(mock_site, settings):
         items = lines_of(resp)
         assert [item["meta"]["seq"] for item in items] == [1, 2]
         assert sorted(key for item in items for key in item["data"]["data"]) == ["first", "second"]
+        assert {item["meta"]["matched_url"].split("/", 3)[3] for item in items} == {"api/dual?n=*"}
 
 
 async def test_a_failure_after_the_first_item_ends_the_stream_with_an_error_line(

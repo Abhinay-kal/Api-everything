@@ -53,7 +53,34 @@ _TICK = 0.05
 # Receives one shaped item and its metadata while a `collect: all` run is still working.
 ItemSink = Callable[[Any, dict[str, Any]], None]
 
-__all__ = ["Hook", "ItemSink", "RunError", "RunResult", "precheck", "run_recipe"]
+__all__ = ["Hook", "ItemSink", "RunError", "RunResult", "precheck", "public_url", "run_recipe"]
+
+
+def public_url(url: str) -> str:
+    """The form of a captured URL that a caller may see as `meta.matched_url`.
+
+    `matched_url` reaches API callers, stream readers and MCP agents, and a site can put a key
+    or token in a query string (Algolia's search key, for one). So only structure is kept:
+    scheme, host, port, path and the query's parameter names. Every value becomes `*`, a
+    query piece without `=` (which could itself be a token) becomes `*` whole, and any login
+    in the authority part and any fragment are dropped. A token inside the path is not hidden.
+    """
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"  # an IPv6 address
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    shown = f"{parts.scheme}://{host}{f':{port}' if port is not None else ''}{parts.path}"
+    pieces = [_mask_query_piece(piece) for piece in parts.query.split("&") if piece]
+    return f"{shown}?{'&'.join(pieces)}" if pieces else shown
+
+
+def _mask_query_piece(piece: str) -> str:
+    name, equals, _value = piece.partition("=")
+    return f"{name}=*" if equals else "*"
 
 
 def _reject_constant(name: str) -> None:
@@ -94,7 +121,7 @@ class RunResult:
 
 @dataclass
 class _Match:
-    url: str
+    url: str  # already passed through `public_url`: the run never keeps the full URL
     status: int
     data: Any
 
@@ -219,13 +246,14 @@ class _RunState:
             except (UnicodeDecodeError, ValueError):
                 return
             self.total_bytes += len(raw)
-            self._record_match(next(self._order), _Match(ws.url, 200, data))
+            self._record_match(next(self._order), _Match(public_url(ws.url), 200, data))
             self.touch()
 
         ws.on("framereceived", on_frame)
 
     async def _capture(self, order: int, response: Response) -> None:
-        url, status = response.url, response.status
+        # Matching used the full URL; from here on only the public form is kept.
+        url, status = public_url(response.url), response.status
         try:
             if not self.recipe.matcher.accepts_status(status):
                 self.rejected.append((url, status, response.headers.get("retry-after")))

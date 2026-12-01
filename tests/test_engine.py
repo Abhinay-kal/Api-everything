@@ -81,11 +81,12 @@ async def test_an_oversized_body_is_an_error_not_truncated(driver, mock_site):
 
 
 async def test_a_non_2xx_match_is_an_upstream_error_with_the_status(driver, mock_site):
-    recipe = recipe_for(mock_site, target="/api/error", url_regex=r"/api/error")
+    recipe = recipe_for(mock_site, target="/api/error?key=SECRET", url_regex=r"/api/error")
     with pytest.raises(RunError) as err:
         await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=15)
     assert err.value.code == "upstream_error"
     assert err.value.meta["status"] == 500
+    assert err.value.meta["matched_url"].endswith("/api/error?key=*")  # the value never shows
 
 
 async def test_accept_status_allows_a_deliberate_non_2xx_capture(driver, mock_site):

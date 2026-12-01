@@ -162,7 +162,8 @@ async def test_params_fill_the_url_and_are_url_encoded(driver, mock_site):
 
     nasty = await run(driver, recipe, {"q": "a&b=c"})
     assert nasty.data == {"items": []}
-    assert nasty.meta["matched_url"].endswith("q=a%26b%3Dc")  # it could not add a new query part
+    # It could not add a new query part: the site saw only `q` (values are masked in meta).
+    assert nasty.meta["matched_url"].endswith("/api/items?q=*")
 
 
 async def test_params_fill_action_fields(driver, mock_site):
