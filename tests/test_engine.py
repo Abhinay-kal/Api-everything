@@ -34,6 +34,13 @@ async def test_capture_returns_the_json_the_page_received(driver, mock_site):
     assert result.meta["matched_url"].endswith("/api/items")
 
 
+async def test_matching_sees_the_full_url_but_meta_shows_only_its_structure(driver, mock_site):
+    recipe = recipe_for(mock_site, target="/api/items?q=item%202", url_regex=r"/api/items\?q=item")
+    result = await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=15)
+    assert result.data == {"items": [ITEMS[1]]}  # the pattern needed the query value to match
+    assert result.meta["matched_url"].endswith("/api/items?q=*")
+
+
 async def test_replaying_the_captured_request_fails_but_capture_keeps_working(driver, mock_site):
     """The core claim: a replayed request is rejected, a fresh browser load is not."""
     # What a HAR-replay tool sees: the exact request the browser sent, token included.

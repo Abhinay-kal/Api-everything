@@ -1,7 +1,7 @@
 ## 2026-12-01 16:10 | Claude Code | Mask query values in meta.matched_url
 - Changed: `engine.py` (new `public_url`, applied where a captured URL is first kept), new `tests/test_public_url.py`, 4 browser tests, `README.md`, `docs/PRD.md`, `AGENTS.md`
 - Why: `hackernews.search` showed Algolia's API key in `matched_url` to API, stream and MCP callers
-- Verify: `scripts/check full` 740 passed, 8 failed (the `serve` tests in `test_cli.py` hit a real daemon on port 8750; branch does not touch them); 4 mutations each caught; live run, stream and MCP show `x-algolia-api-key=*`; all run
+- Verify: `scripts/check full` 740 passed, 8 failed (the `serve` tests in `test_cli.py` hit a real daemon on port 8750; branch does not touch them); 5 mutations each caught; live run, stream and MCP show `x-algolia-api-key=*` and never the key's value; all run
 - Undo: close the PR, or revert its commits after merge
 - Risks/unknown: tokens in a URL path are not masked; version not bumped; no CI (Actions blocked)
 - Git: branch bugfix/mask-matched-url-query
