@@ -118,7 +118,7 @@ in that conversation. Never push the default branch, force-push or delete branch
 - MCP Registry: publish the version to PyPI first, then run `mcp-publisher validate`, `login github`
   (the user approves the device code), `publish` and `logout`, from a folder outside the repo.
 
-## Handoff (state on 2026-11-29)
+## Handoff (state on 2026-12-01)
 
 **0.8.0 is public:** on GitHub (full history kept), on PyPI and in the official MCP Registry as
 `io.github.Abhinay-kal/api-everything`. It was published by hand because Actions is blocked. No `v*`
@@ -134,13 +134,17 @@ mostly downloading on a slow connection. `doctor` was run on 0.7.0. The registry
 listing as active. Not checked: an install made from the registry listing (so also whether a client
 applies the `--sites` default), Linux, the no-Chrome `playwright install` path, Smithery.
 
-**0.8.1 is prepared but not published** (the user runs `uv publish`; the registry listing can stay
-at 0.8.0). It fixes Linux without Google Chrome (`doctor` ignored the `browser:` setting; missing
+**0.8.1 is on PyPI** (published by hand; the MCP Registry listing is still 0.8.0). It fixes Linux without Google Chrome (`doctor` ignored the `browser:` setting; missing
 system libraries read as `TargetClosedError; try again`; install commands assumed a clone; the
 README omitted `--config` and `install-deps`) and puts `/v1/stream` behind the pool (0.8.0's skips
 the rate limit and queue and answers failures with an empty 200; `stream_recipe` was removed).
 `api-everything.yaml` is still read only with `--config`, on purpose; `serve` and `doctor` warn.
 Linux was tried in Debian 12 arm64 containers only, not Ubuntu or x86.
+
+**After 0.8.1, unreleased:** `meta.matched_url` (API, stream, MCP, error responses) now masks
+every query value (`?x-algolia-api-key=*&q=*`) and drops `user:password@`, via `engine.public_url`,
+so a site's key never reaches a caller or agent. Tokens in the path are not masked. Matching still
+sees the full URL. It needs a version bump and a release by the user.
 
 Live checks on 2026-11-29: 240 of 244 passed. `npmtrends.compare` is fixed (it still only works when
 `react` is one of the compared packages); `sequelize_docs.search` and `techempower.results` are now

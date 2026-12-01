@@ -231,8 +231,12 @@ depend on promotion, not on the code.
   `api-everything validate` runs the same check without starting. A recipe with an
   unknown future `schema_version` is rejected with a clear message.
 - Response shape: `{"data": <captured JSON or extracted fields>, "meta": {"recipe",
-  "matched_url", "status", "duration_ms", "count"}}`. The site's JSON stays untouched
-  inside `data` (an ordered list with `collect: all`). Errors use the same envelope
+  "matched_url", "status", "duration_ms", "count"}}`. `matched_url` keeps only scheme, host,
+  port, path and query parameter names: each query value is shown as `*`, a query piece with
+  no `=` becomes `*`, and any `user:password@` part and fragment are dropped, because a site
+  can carry a key in its URLs (Algolia's search key, for one). The same form is used in
+  stream items and in error responses; a token in the path is not hidden. The site's JSON
+  stays untouched inside `data` (an ordered list with `collect: all`). Errors use the same envelope
   with a stable `error` code (the full list is the error-code table above). A matcher
   requires a 2xx response by default (a recipe may set `accept_status` to allow others). If the only matches are
   non-2xx, the run returns HTTP 502 with `error: upstream_error` and `meta.status` set to

@@ -64,6 +64,7 @@ async def test_the_full_stack_over_http(mock_site, tmp_path):
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"] == {"items": [ITEMS[1]]}
             assert resp.json()["meta"]["recipe"] == "mock.items"
+            assert resp.json()["meta"]["matched_url"].endswith("/api/items?q=*")  # no value shown
 
             # The same recipe as a POST with a JSON body.
             posted = await client.post("/v1/run/mock.items", json={"q": "item 4"}, headers=AUTH)

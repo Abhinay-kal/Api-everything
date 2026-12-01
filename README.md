@@ -333,6 +333,9 @@ tells the agent to start it. The tool list comes from the daemon. If you start t
 - A busy daemon says so (HTTP 429 with `Retry-After`) instead of queueing without limit, and
   every run has one deadline covering the wait and the work.
 - Logs hold metadata only: never response bodies, cookies, tokens or raw parameter values.
+- `meta.matched_url` shows a captured URL's structure only: every query value is masked
+  (`?api_key=*&q=*`) and any login part is dropped, so a key a site puts in its URLs does not
+  reach the caller or an AI agent. A token inside the URL path is not masked.
 
 ## Responsible use
 

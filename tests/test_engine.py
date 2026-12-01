@@ -34,6 +34,13 @@ async def test_capture_returns_the_json_the_page_received(driver, mock_site):
     assert result.meta["matched_url"].endswith("/api/items")
 
 
+async def test_matching_sees_the_full_url_but_meta_shows_only_its_structure(driver, mock_site):
+    recipe = recipe_for(mock_site, target="/api/items?q=item%202", url_regex=r"/api/items\?q=item")
+    result = await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=15)
+    assert result.data == {"items": [ITEMS[1]]}  # the pattern needed the query value to match
+    assert result.meta["matched_url"].endswith("/api/items?q=*")
+
+
 async def test_replaying_the_captured_request_fails_but_capture_keeps_working(driver, mock_site):
     """The core claim: a replayed request is rejected, a fresh browser load is not."""
     # What a HAR-replay tool sees: the exact request the browser sent, token included.
@@ -81,11 +88,12 @@ async def test_an_oversized_body_is_an_error_not_truncated(driver, mock_site):
 
 
 async def test_a_non_2xx_match_is_an_upstream_error_with_the_status(driver, mock_site):
-    recipe = recipe_for(mock_site, target="/api/error", url_regex=r"/api/error")
+    recipe = recipe_for(mock_site, target="/api/error?key=SECRET", url_regex=r"/api/error")
     with pytest.raises(RunError) as err:
         await run_recipe(driver, recipe, limits=LIMITS, deadline_seconds=15)
     assert err.value.code == "upstream_error"
     assert err.value.meta["status"] == 500
+    assert err.value.meta["matched_url"].endswith("/api/error?key=*")  # the value never shows
 
 
 async def test_accept_status_allows_a_deliberate_non_2xx_capture(driver, mock_site):
